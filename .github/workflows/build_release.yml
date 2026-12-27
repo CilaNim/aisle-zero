@@ -134,9 +134,11 @@ jobs:
           cd build/ios
           ls -la
           xcodebuild -list -project AISLE_ZERO.xcodeproj
-          xcodebuild -project AISLE_ZERO.xcodeproj -scheme AISLE_ZERO -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath derived
+          SCHEME="$(xcodebuild -list -project AISLE_ZERO.xcodeproj | awk '/Schemes:/{flag=1;next} flag && NF{$1=$1; print; exit}')"
+          echo "Detected Xcode scheme: ${SCHEME}"
+          xcodebuild -project AISLE_ZERO.xcodeproj -scheme "${SCHEME}" -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath derived
           mkdir -p Payload
-          cp -r derived/Build/Products/Release-iphoneos/AISLE_ZERO.app Payload/
+          cp -r derived/Build/Products/Release-iphoneos/*.app Payload/
           zip -r ../AISLE_ZERO_arm64.ipa Payload
           ls -lh ../AISLE_ZERO_arm64.ipa
 
