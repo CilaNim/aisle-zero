@@ -161,8 +161,11 @@ jobs:
 
       - name: Generate SHA256SUMS.txt
         run: |
+          find release_assets -mindepth 2 -type f \( -name '*.zip' -o -name '*.apk' -o -name '*.ipa' \) -exec mv -f {} release_assets/ \;
           cd release_assets
+          ls -lh
           sha256sum AISLE_ZERO_Win64.zip AISLE_ZERO_arm64.apk AISLE_ZERO_arm64.ipa > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
