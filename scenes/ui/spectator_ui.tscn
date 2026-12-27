@@ -1,0 +1,126 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/spectator_ui.gd" id="1_sui"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area_margin.gd" id="2_sam"]
+
+[node name="SpectatorUI" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_sui")
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 28
+script = ExtResource("2_sam")
+
+[node name="TopLeft" type="PanelContainer" parent="SafeMargin"]
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/TopLeft"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="RecRow" type="HBoxContainer" parent="SafeMargin/TopLeft/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="RecLabel" type="Label" parent="SafeMargin/TopLeft/VBox/RecRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.22, 0.2, 1)
+theme_override_font_sizes/font_size = 18
+text = "● REC"
+
+[node name="ClockLabel" type="Label" parent="SafeMargin/TopLeft/VBox/RecRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.84, 0.9, 0.86, 0.92)
+theme_override_font_sizes/font_size = 16
+text = "00:00:00"
+
+[node name="CamLabel" type="Label" parent="SafeMargin/TopLeft/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.45, 0.92, 0.62, 1)
+theme_override_font_sizes/font_size = 20
+text = "CAM-02 // AISLE 00"
+
+[node name="DeadstockLabel" type="Label" parent="SafeMargin/TopLeft/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.65, 0.22, 0.95)
+theme_override_font_sizes/font_size = 14
+text = "РЕЖИМ НАБЛЮДЕНИЯ (ВЫ СПИСАНЫ В DEADSTOCK)"
+
+[node name="TopRight" type="PanelContainer" parent="SafeMargin"]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/TopRight"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="SquadLabel" type="Label" parent="SafeMargin/TopRight/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.85, 0.9, 0.95, 1)
+theme_override_font_sizes/font_size = 16
+text = "ЖИВЫХ: 1 / 2"
+horizontal_alignment = 2
+
+[node name="TasksLabel" type="Label" parent="SafeMargin/TopRight/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.78, 0.34, 1)
+theme_override_font_sizes/font_size = 16
+text = "ЗАДАЧИ: 0 / 6"
+horizontal_alignment = 2
+
+[node name="BottomCenter" type="CenterContainer" parent="SafeMargin"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 8
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="SafeMargin/BottomCenter"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/BottomCenter/Panel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 8
+
+[node name="ControlsLabel" type="Label" parent="SafeMargin/BottomCenter/Panel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.94, 0.9, 0.95)
+theme_override_font_sizes/font_size = 15
+text = "[A/D] Камеры | [1-6] Сектор | [Space] Напарники | [F] Пинг | [G] Интерком"
+horizontal_alignment = 1

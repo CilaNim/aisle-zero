@@ -1,0 +1,442 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area_margin.gd" id="2_sam"]
+
+[node name="HUD" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_hud")
+
+[node name="Crosshair" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -1.5
+offset_top = -1.5
+offset_right = 1.5
+offset_bottom = 1.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.88, 0.86, 0.8, 0.7)
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 28
+script = ExtResource("2_sam")
+
+[node name="TopLeftAnchor" type="Control" parent="SafeMargin"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ClipboardPanel" type="PanelContainer" parent="SafeMargin/TopLeftAnchor"]
+layout_mode = 0
+offset_right = 560.0
+offset_bottom = 260.0
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/TopLeftAnchor/ClipboardPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/TopLeftAnchor/ClipboardPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 7
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/TopLeftAnchor/ClipboardPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 19
+text = "СМЕНА 01 // СТАНДАРТ (0/6) [TAB]"
+
+[node name="AssistBadgeLabel" type="Label" parent="SafeMargin/TopLeftAnchor/ClipboardPanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.49, 0.85, 0.56, 0.92)
+theme_override_font_sizes/font_size = 14
+text = "ПОМОЩЬ: ВКЛ (1-Я СМЕНА)"
+
+[node name="TaskList" type="VBoxContainer" parent="SafeMargin/TopLeftAnchor/ClipboardPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="ProtocolLabel" type="Label" parent="SafeMargin/TopLeftAnchor/ClipboardPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.42, 0.86, 1, 0.92)
+theme_override_font_sizes/font_size = 14
+text = "ПРОТОКОЛ: ..."
+autowrap_mode = 2
+
+[node name="AirlockBanner" type="Label" parent="SafeMargin/TopLeftAnchor/ClipboardPanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 16
+text = "ШЛЮЗ РАЗБЛОКИРОВАН — ВЕРНИТЕСЬ В SECURITY POST"
+autowrap_mode = 2
+
+[node name="FpsLabel" type="Label" parent="SafeMargin"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.88, 0.65, 0.88)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 16
+text = "FPS: 60 | 16.7 ms"
+horizontal_alignment = 2
+
+[node name="SquadPanel" type="PanelContainer" parent="SafeMargin"]
+visible = false
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/SquadPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="SquadVBox" type="VBoxContainer" parent="SafeMargin/SquadPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="TopCenterVBox" type="VBoxContainer" parent="SafeMargin"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="CountdownPanel" type="PanelContainer" parent="SafeMargin/TopCenterVBox"]
+visible = false
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/TopCenterVBox/CountdownPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 8
+
+[node name="CountdownLabel" type="Label" parent="SafeMargin/TopCenterVBox/CountdownPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.96, 0.78, 0.34, 1)
+theme_override_font_sizes/font_size = 20
+text = "КРИО-СБРОС: 07:30"
+horizontal_alignment = 1
+
+[node name="HintPanel" type="PanelContainer" parent="SafeMargin/TopCenterVBox"]
+visible = false
+custom_minimum_size = Vector2(720, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/TopCenterVBox/HintPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="HintLabel" type="Label" parent="SafeMargin/TopCenterVBox/HintPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.92, 0.9, 0.85, 1)
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="IntroAlertPanel" type="PanelContainer" parent="SafeMargin/TopCenterVBox"]
+visible = false
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/TopCenterVBox/IntroAlertPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="IntroAlertLabel" type="Label" parent="SafeMargin/TopCenterVBox/IntroAlertPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.36, 0.32, 1)
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BottomLeftAnchor" type="VBoxContainer" parent="SafeMargin"]
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 8
+mouse_filter = 2
+
+[node name="TelemetryPanel" type="PanelContainer" parent="SafeMargin/BottomLeftAnchor"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/BottomLeftAnchor/TelemetryPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/BottomLeftAnchor/TelemetryPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 7
+
+[node name="NoiseLabel" type="Label" parent="SafeMargin/BottomLeftAnchor/TelemetryPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+text = "ШУМ: 00 dB"
+
+[node name="SensorLabel" type="Label" parent="SafeMargin/BottomLeftAnchor/TelemetryPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+text = "ДАТЧИК: CLEAR"
+
+[node name="BatteryLabel" type="Label" parent="SafeMargin/BottomLeftAnchor/TelemetryPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 18
+text = "ФОНАРЬ: 100%"
+
+[node name="FlashModeLabel" type="Label" parent="SafeMargin/BottomLeftAnchor/TelemetryPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.76, 0.82, 0.92, 0.95)
+theme_override_font_sizes/font_size = 14
+text = "[T] СВЕТ | [V] ВСПЫШКА: ГОТОВА"
+
+[node name="StaminaTitle" type="Label" parent="SafeMargin/BottomLeftAnchor/TelemetryPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.7, 0.74, 0.78, 1)
+theme_override_font_sizes/font_size = 14
+text = "ВЫНОСЛИВОСТЬ"
+
+[node name="StaminaBar" type="ProgressBar" parent="SafeMargin/BottomLeftAnchor/TelemetryPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 11)
+layout_mode = 2
+mouse_filter = 2
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="CarryHintLabel" type="Label" parent="SafeMargin"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 8
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 18
+text = "[Q] Поставить тихо  |  [G] Бросить (отвлечь)  |  [R] Динамо-зарядка"
+horizontal_alignment = 1
+
+[node name="BriefingPanel" type="PanelContainer" parent="SafeMargin"]
+visible = false
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 8
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/BriefingPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin/BriefingPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="CodeLabel" type="Label" parent="SafeMargin/BriefingPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+
+[node name="TextLabel" type="Label" parent="SafeMargin/BriefingPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.94, 0.95)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="LoreToastPanel" type="PanelContainer" parent="SafeMargin"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="SafeMargin/LoreToastPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="ToastLabel" type="Label" parent="SafeMargin/LoreToastPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.37, 0.85, 0.53, 1)
+theme_override_font_sizes/font_size = 16
+text = "ЗАПИСЬ ДОБАВЛЕНА В ДОСЬЕ (1 / 10)"
+
+[node name="CenterStack" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = 34.0
+offset_right = 320.0
+offset_bottom = 112.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="PromptLabel" type="Label" parent="CenterStack"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.92, 0.86, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+
+[node name="HoldProgressBar" type="ProgressBar" parent="CenterStack"]
+visible = false
+custom_minimum_size = Vector2(300, 14)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+max_value = 100.0
+show_percentage = false
+
+[node name="BreathPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -190.0
+offset_top = -132.0
+offset_right = 190.0
+offset_bottom = -70.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="BreathPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="BreathPanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="BreathLabel" type="Label" parent="BreathPanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.9, 1, 0.96)
+theme_override_font_sizes/font_size = 15
+text = "[SPACE] ЗАДЕРЖКА ДЫХАНИЯ"
+horizontal_alignment = 1
+
+[node name="BreathBar" type="ProgressBar" parent="BreathPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+mouse_filter = 2
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="PelengatorArc" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -160.0
+offset_top = -160.0
+offset_right = 160.0
+offset_bottom = 160.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

@@ -1,0 +1,319 @@
+extends Node
+
+const SOUND_NAMES: Array[String] = [
+	"ambient_hum",
+	"footstep_1",
+	"footstep_2",
+	"footstep_3",
+	"flashlight_click",
+	"crank_charge",
+	"scanner_beep",
+	"fuse_spark",
+	"breaker_switch",
+	"vent_hiss",
+	"crate_drop",
+	"locker_door",
+	"entity_step",
+	"entity_sonar",
+	"entity_alert",
+	"jumpscare",
+	"heartbeat",
+	"airlock_unlock",
+	"glass_slam",
+	"shutter_open",
+	"ui_hover",
+	"ui_click",
+	"eye_contact_sting",
+	"capture_crunch",
+	"brownout_powerdown",
+	"override_siren",
+	"upload_ping",
+	"generator_crank",
+	"beacon_lock",
+	"pipe_rattle",
+	"breath_hold_in",
+	"breath_gasp",
+	"flash_overload",
+	"entity_stun",
+	"glass_crunch",
+	"intercom_horn",
+	"fire_shutter_slam",
+	"book_open",
+	"page_flip",
+	"cctv_switch",
+	"cctv_ping",
+	"drone_hum",
+	"sentinel_alarm",
+	"drone_disable",
+	"vent_crawl_grate",
+]
+
+const OCCLUDED_SFX_NAMES: Array[String] = [
+	"entity_step",
+	"entity_alert",
+	"entity_sonar",
+]
+
+const POOL_SIZE_2D: int = 12
+const POOL_SIZE_3D: int = 12
+
+var _streams: Dictionary = {}
+var _pool_2d: Array[AudioStreamPlayer] = []
+var _pool_3d: Array[AudioStreamPlayer3D] = []
+var _ambient_player: AudioStreamPlayer
+var _next_2d: int = 0
+var _next_3d: int = 0
+var _occlusion_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_audio_buses()
+	_build_pools()
+	_load_all_streams()
+	_occlusion_query.collision_mask = 1
+	set_master_volume(0.85)
+
+
+func _ensure_bus(bus_name: String, send_to: String = "Master") -> int:
+	var idx: int = AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		idx = AudioServer.bus_count
+		AudioServer.add_bus(idx)
+		AudioServer.set_bus_name(idx, bus_name)
+	AudioServer.set_bus_send(idx, send_to)
+	return idx
+
+
+func _setup_audio_buses() -> void:
+	var wh_idx: int = _ensure_bus("WarehouseSFX", "Master")
+	if AudioServer.get_bus_effect_count(wh_idx) == 0:
+		var wh_rev: AudioEffectReverb = AudioEffectReverb.new()
+		wh_rev.room_size = 0.68
+		wh_rev.damping = 0.42
+		wh_rev.wet = 0.24
+		wh_rev.dry = 0.88
+		AudioServer.add_bus_effect(wh_idx, wh_rev)
+
+	var occ_idx: int = _ensure_bus("OccludedSFX", "Master")
+	if AudioServer.get_bus_effect_count(occ_idx) == 0:
+		var lp: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = 1150.0
+		AudioServer.add_bus_effect(occ_idx, lp)
+		var occ_rev: AudioEffectReverb = AudioEffectReverb.new()
+		occ_rev.room_size = 0.72
+		occ_rev.damping = 0.55
+		occ_rev.wet = 0.30
+		occ_rev.dry = 0.82
+		AudioServer.add_bus_effect(occ_idx, occ_rev)
+
+	var radio_idx: int = _ensure_bus("RadioVoice", "Master")
+	if AudioServer.get_bus_effect_count(radio_idx) == 0:
+		var bp: AudioEffectBandPassFilter = AudioEffectBandPassFilter.new()
+		bp.cutoff_hz = 1450.0
+		bp.resonance = 0.62
+		AudioServer.add_bus_effect(radio_idx, bp)
+
+	var cap_idx: int = _ensure_bus("VoiceCapture", "Master")
+	AudioServer.set_bus_mute(cap_idx, true)
+	if AudioServer.get_bus_effect_count(cap_idx) == 0:
+		var cap: AudioEffectCapture = AudioEffectCapture.new()
+		cap.buffer_length = 0.25
+		AudioServer.add_bus_effect(cap_idx, cap)
+
+
+func _build_pools() -> void:
+	for i: int in range(POOL_SIZE_2D):
+		var p: AudioStreamPlayer = AudioStreamPlayer.new()
+		p.name = "Sfx2D_%d" % i
+		p.bus = "Master"
+		add_child(p)
+		_pool_2d.append(p)
+
+	for i: int in range(POOL_SIZE_3D):
+		var p3: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		p3.name = "Sfx3D_%d" % i
+		p3.bus = "WarehouseSFX"
+		p3.unit_size = 4.0
+		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		add_child(p3)
+		_pool_3d.append(p3)
+
+	_ambient_player = AudioStreamPlayer.new()
+	_ambient_player.name = "AmbientPlayer"
+	_ambient_player.bus = "Master"
+	_ambient_player.volume_db = -12.0
+	add_child(_ambient_player)
+
+
+func _load_all_streams() -> void:
+	for sound_name: String in SOUND_NAMES:
+		var path: String = "res://assets/audio/%s.wav" % sound_name
+		var should_loop: bool = (sound_name == "ambient_hum" or sound_name == "drone_hum")
+		var stream: AudioStream = _load_wav_stream(path, should_loop)
+		if stream != null:
+			_streams[sound_name] = stream
+		else:
+			push_warning("AudioManager: failed to load %s" % path)
+
+
+func get_stream(sound_name: String) -> AudioStream:
+	if _streams.has(sound_name):
+		return _streams[sound_name] as AudioStream
+	return null
+
+
+func _load_wav_stream(res_path: String, loop_enabled: bool) -> AudioStream:
+	if ResourceLoader.exists(res_path):
+		var loaded: Resource = load(res_path)
+		if loaded is AudioStreamWAV:
+			var wav: AudioStreamWAV = loaded as AudioStreamWAV
+			if loop_enabled:
+				var dup: AudioStreamWAV = wav.duplicate() as AudioStreamWAV
+				dup.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				dup.loop_begin = 0
+				var sample_bytes: int = 2
+				if dup.format == AudioStreamWAV.FORMAT_8_BITS:
+					sample_bytes = 1
+				var channels: int = 2 if dup.stereo else 1
+				dup.loop_end = int(dup.data.size() / (sample_bytes * channels))
+				return dup
+			return wav
+		elif loaded is AudioStream:
+			return loaded as AudioStream
+
+	return _parse_wav_raw(res_path, loop_enabled)
+
+
+func _parse_wav_raw(res_path: String, loop_enabled: bool) -> AudioStreamWAV:
+	if not FileAccess.file_exists(res_path):
+		return null
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(res_path)
+	if bytes.size() < 44:
+		return null
+	if bytes.slice(0, 4).get_string_from_ascii() != "RIFF":
+		return null
+	if bytes.slice(8, 12).get_string_from_ascii() != "WAVE":
+		return null
+
+	var channels: int = 1
+	var sample_rate: int = 22050
+	var bits_per_sample: int = 16
+	var pcm_data: PackedByteArray = PackedByteArray()
+
+	var offset: int = 12
+	while offset + 8 <= bytes.size():
+		var chunk_id: String = bytes.slice(offset, offset + 4).get_string_from_ascii()
+		var chunk_size: int = bytes.decode_u32(offset + 4)
+		var data_start: int = offset + 8
+		var data_end: int = min(data_start + chunk_size, bytes.size())
+		if chunk_id == "fmt " and chunk_size >= 16 and data_end >= data_start + 16:
+			channels = bytes.decode_u16(data_start + 2)
+			sample_rate = bytes.decode_u32(data_start + 4)
+			bits_per_sample = bytes.decode_u16(data_start + 14)
+		elif chunk_id == "data":
+			pcm_data = bytes.slice(data_start, data_end)
+		offset = data_start + chunk_size + (chunk_size % 2)
+
+	if pcm_data.is_empty():
+		return null
+
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.mix_rate = sample_rate
+	wav.stereo = channels == 2
+	wav.format = AudioStreamWAV.FORMAT_16_BITS if bits_per_sample == 16 else AudioStreamWAV.FORMAT_8_BITS
+	wav.data = pcm_data
+	if loop_enabled:
+		var bytes_per_sample: int = 2 if bits_per_sample == 16 else 1
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(pcm_data.size() / (bytes_per_sample * max(1, channels)))
+	return wav
+
+
+func has_sound(sound_name: String) -> bool:
+	return _streams.has(sound_name)
+
+
+func get_loaded_count() -> int:
+	return _streams.size()
+
+
+func play_sfx_2d(sound_name: String, volume_db: float = 0.0, pitch_scale: float = 1.0) -> void:
+	if not _streams.has(sound_name) or _pool_2d.is_empty():
+		return
+	var player: AudioStreamPlayer = _pool_2d[_next_2d]
+	_next_2d = (_next_2d + 1) % _pool_2d.size()
+	player.stream = _streams[sound_name] as AudioStream
+	player.volume_db = volume_db
+	player.pitch_scale = pitch_scale
+	player.play()
+
+
+func play_sfx_3d(sound_name: String, pos: Vector3, max_distance: float = 25.0, volume_db: float = 0.0, pitch_scale: float = 1.0, bus_name: String = "WarehouseSFX") -> void:
+	if not _streams.has(sound_name) or _pool_3d.is_empty():
+		return
+	var target_bus: String = bus_name
+	var target_vol: float = volume_db
+	if sound_name in OCCLUDED_SFX_NAMES and get_viewport() != null:
+		var cam: Camera3D = get_viewport().get_camera_3d()
+		if cam != null and cam.get_world_3d() != null and cam.get_world_3d().direct_space_state != null:
+			var cam_pos: Vector3 = cam.global_position
+			var src_pos: Vector3 = pos + Vector3(0.0, 1.2, 0.0)
+			if cam_pos.distance_squared_to(src_pos) > 2.25:
+				_occlusion_query.from = cam_pos
+				_occlusion_query.to = src_pos
+				if not cam.get_world_3d().direct_space_state.intersect_ray(_occlusion_query).is_empty():
+					target_bus = "OccludedSFX"
+					target_vol -= 3.5
+	var player: AudioStreamPlayer3D = _pool_3d[_next_3d]
+	_next_3d = (_next_3d + 1) % _pool_3d.size()
+	player.stream = _streams[sound_name] as AudioStream
+	player.bus = target_bus
+	player.global_position = pos
+	player.max_distance = max_distance
+	player.unit_size = 4.0
+	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	player.volume_db = target_vol
+	player.pitch_scale = pitch_scale
+	player.play()
+
+
+func play_sfx_3d_synced(sound_name: String, pos: Vector3, max_distance: float = 25.0, volume_db: float = 0.0, pitch_scale: float = 1.0) -> void:
+	if not NetworkManager.is_online():
+		play_sfx_3d(sound_name, pos, max_distance, volume_db, pitch_scale)
+		return
+	_rpc_play_sfx_3d.rpc(sound_name, pos, max_distance, volume_db, pitch_scale)
+
+
+@rpc("any_peer", "call_local", "unreliable")
+func _rpc_play_sfx_3d(sound_name: String, pos: Vector3, max_distance: float, volume_db: float, pitch_scale: float) -> void:
+	play_sfx_3d(sound_name, pos, max_distance, volume_db, pitch_scale)
+
+
+func start_ambient() -> void:
+	if not _streams.has("ambient_hum") or _ambient_player == null:
+		return
+	if _ambient_player.playing:
+		return
+	_ambient_player.stream = _streams["ambient_hum"] as AudioStream
+	_ambient_player.volume_db = -12.0
+	_ambient_player.play()
+
+
+func stop_ambient() -> void:
+	if _ambient_player != null and _ambient_player.playing:
+		_ambient_player.stop()
+
+
+func set_master_volume(linear_val: float) -> void:
+	var clamped: float = clampf(linear_val, 0.0, 1.0)
+	var bus_idx: int = AudioServer.get_bus_index("Master")
+	if bus_idx < 0:
+		return
+	if clamped <= 0.001:
+		AudioServer.set_bus_mute(bus_idx, true)
+		AudioServer.set_bus_volume_db(bus_idx, -80.0)
+	else:
+		AudioServer.set_bus_mute(bus_idx, false)
+		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(clamped))

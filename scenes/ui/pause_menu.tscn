@@ -1,0 +1,329 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="1_pm"]
+
+[node name="PauseMenu" type="Control"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_pm")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.025, 0.035, 0.62)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PausePanel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/PausePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="Center/PausePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 34
+text = "ПАУЗА"
+horizontal_alignment = 1
+
+[node name="ShiftInfoLabel" type="Label" parent="Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.8, 0.85, 1)
+theme_override_font_sizes/font_size = 16
+text = "СМЕНА 01 // СТАНДАРТ"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "ПРОДОЛЖИТЬ"
+
+[node name="SettingsButton" type="Button" parent="Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "НАСТРОЙКИ"
+
+[node name="RestartButton" type="Button" parent="Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "ЗАНОВО"
+
+[node name="MenuButton" type="Button" parent="Center/PausePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "В ГЛАВНОЕ МЕНЮ"
+
+[node name="SettingsPanel" type="PanelContainer" parent="Center"]
+visible = false
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 30
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 30
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="Center/SettingsPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Center/SettingsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 28
+text = "НАСТРОЙКИ"
+horizontal_alignment = 1
+
+[node name="Tabs" type="TabContainer" parent="Center/SettingsPanel/Margin/VBox"]
+layout_mode = 2
+current_tab = 0
+
+[node name="ЭКРАН" type="VBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs"]
+layout_mode = 2
+theme_override_constants/separation = 12
+metadata/_tab_index = 0
+
+[node name="WinModeRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/WinModeRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Режим окна"
+
+[node name="WinModeOpt" type="OptionButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/WinModeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ResRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/ResRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Разрешение"
+
+[node name="ResOpt" type="OptionButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/ResRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="QualityRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/QualityRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Качество графики"
+
+[node name="GraphicsQualityOpt" type="OptionButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/QualityRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FpsRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/FpsRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Лимит FPS"
+
+[node name="FpsLimitOpt" type="OptionButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/FpsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RenderScaleRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/RenderScaleRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Масштаб 3D-рендера"
+
+[node name="RenderScaleOpt" type="OptionButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/RenderScaleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="UiScaleRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/UiScaleRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Масштаб UI"
+
+[node name="UiScaleSlider" type="HSlider" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/UiScaleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.85
+max_value = 1.2
+step = 0.05
+value = 1.0
+
+[node name="UiScaleValue" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/UiScaleRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "100%"
+horizontal_alignment = 2
+
+[node name="VsyncCheck" type="CheckButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+button_pressed = true
+text = "Вертикальная синхронизация (VSync)"
+
+[node name="ShowFpsCheck" type="CheckButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+button_pressed = false
+text = "Показывать счётчик FPS"
+
+[node name="ApplyDisplayBtn" type="Button" parent="Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ПРИМЕНИТЬ"
+
+[node name="ИГРА И ЗВУК" type="VBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 14
+metadata/_tab_index = 1
+
+[node name="VolRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="VolLabel" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VolRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Громкость"
+
+[node name="VolSlider" type="HSlider" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VolRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.85
+
+[node name="VolValue" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VolRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "85%"
+horizontal_alignment = 2
+
+[node name="SensRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SensLabel" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/SensRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Чувствительность"
+
+[node name="SensSlider" type="HSlider" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/SensRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.8
+max_value = 6.0
+step = 0.1
+value = 2.2
+
+[node name="SensValue" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/SensRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "2.2"
+horizontal_alignment = 2
+
+[node name="FovRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FovLabel" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/FovRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "FOV (70..95)"
+
+[node name="FovSlider" type="HSlider" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/FovRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 70.0
+max_value = 95.0
+step = 1.0
+value = 78.0
+
+[node name="FovValue" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/FovRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "78°"
+horizontal_alignment = 2
+
+[node name="CrtCheck" type="CheckButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+button_pressed = true
+text = "CRT-фильтр"
+
+[node name="LangRow" type="HBoxContainer" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК"]
+layout_mode = 2
+
+[node name="LangLabel" type="Label" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/LangRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Язык / Language"
+
+[node name="LanguageOpt" type="OptionButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/LangRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AssistCheck" type="CheckButton" parent="Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+button_pressed = true
+text = "Помощь новичкам (линии)"
+
+[node name="BackButton" type="Button" parent="Center/SettingsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "НАЗАД"

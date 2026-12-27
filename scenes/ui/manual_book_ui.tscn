@@ -1,0 +1,227 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/manual_book_ui.gd" id="1_mbui"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area_margin.gd" id="2_sam"]
+
+[node name="ManualBookUI" type="Control"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_mbui")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.016, 0.024, 0.039, 0.78)
+
+[node name="OuterMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 24
+script = ExtResource("2_sam")
+
+[node name="Center" type="CenterContainer" parent="OuterMargin"]
+layout_mode = 2
+
+[node name="BookPanel" type="PanelContainer" parent="OuterMargin/Center"]
+custom_minimum_size = Vector2(1180, 650)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="OuterMargin/Center/BookPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="OuterMargin/Center/BookPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderRow" type="HBoxContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="StampLabel" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 18
+text = "VECTRA LOGISTICS // CONTRACTOR MANUAL #09"
+
+[node name="PauseBadgeLabel" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox/HeaderRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.88, 0.56, 1)
+theme_override_font_sizes/font_size = 15
+text = "[ПАУЗА: БЕЗОПАСНОЕ ЧТЕНИЕ]"
+horizontal_alignment = 2
+
+[node name="TabGrid" type="GridContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="PageTitleLabel" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.92, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+text = "СЮЖЕТ И ОБЪЕКТ"
+horizontal_alignment = 1
+
+[node name="SpreadRow" type="HBoxContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="LeftPage" type="PanelContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Margin" type="MarginContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/LeftPage"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="Scroll" type="ScrollContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/LeftPage/Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/LeftPage/Margin/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="LeftHeading" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/LeftPage/Margin/Scroll/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.69, 0.24, 1)
+theme_override_font_sizes/font_size = 16
+text = "ЗАГОЛОВОК"
+autowrap_mode = 2
+
+[node name="LeftBody" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/LeftPage/Margin/Scroll/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.87, 0.83, 0.96)
+theme_override_font_sizes/font_size = 18
+text = "..."
+autowrap_mode = 2
+
+[node name="SpineDivider" type="ColorRect" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow"]
+custom_minimum_size = Vector2(3, 0)
+layout_mode = 2
+color = Color(0.02, 0.024, 0.032, 0.95)
+
+[node name="RightPage" type="PanelContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Margin" type="MarginContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/RightPage"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="Scroll" type="ScrollContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/RightPage/Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="VBox" type="VBoxContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/RightPage/Margin/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="RightHeading" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/RightPage/Margin/Scroll/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.69, 0.24, 1)
+theme_override_font_sizes/font_size = 16
+text = "ЗАГОЛОВОК"
+autowrap_mode = 2
+
+[node name="RightBody" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox/SpreadRow/RightPage/Margin/Scroll/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.87, 0.83, 0.96)
+theme_override_font_sizes/font_size = 18
+text = "..."
+autowrap_mode = 2
+
+[node name="MarginNotePanel" type="PanelContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/MarginNotePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox/MarginNotePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="NoteAuthor" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox/MarginNotePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.45, 0.39, 1)
+theme_override_font_sizes/font_size = 14
+text = "Е. Калинин"
+
+[node name="NoteBody" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox/MarginNotePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.86, 0.78, 0.95)
+theme_override_font_sizes/font_size = 15
+text = "..."
+autowrap_mode = 2
+
+[node name="FooterRow" type="HBoxContainer" parent="OuterMargin/Center/BookPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="PrevButton" type="Button" parent="OuterMargin/Center/BookPanel/Margin/VBox/FooterRow"]
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "← НАЗАД [A]"
+
+[node name="PageCounterLabel" type="Label" parent="OuterMargin/Center/BookPanel/Margin/VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.76, 0.81, 0.88, 1)
+theme_override_font_sizes/font_size = 16
+text = "СТРАНИЦА 1 ИЗ 8"
+horizontal_alignment = 1
+
+[node name="NextButton" type="Button" parent="OuterMargin/Center/BookPanel/Margin/VBox/FooterRow"]
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "ДАЛЕЕ [D] →"
+
+[node name="CloseButton" type="Button" parent="OuterMargin/Center/BookPanel/Margin/VBox/FooterRow"]
+custom_minimum_size = Vector2(230, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "[E / ESC] ЗАКРЫТЬ КНИГУ"

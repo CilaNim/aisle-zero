@@ -1,0 +1,948 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_mm"]
+[ext_resource type="Shader" path="res://shaders/aisle_zero_crt.gdshader" id="2_crt"]
+[ext_resource type="PackedScene" path="res://scenes/ui/coop_lobby_ui.tscn" id="3_coop"]
+[ext_resource type="PackedScene" path="res://scenes/ui/achievement_toast.tscn" id="4_at"]
+[ext_resource type="PackedScene" path="res://scenes/ui/achievements_ui.tscn" id="5_aui"]
+[ext_resource type="PackedScene" path="res://scenes/ui/mutators_panel.tscn" id="6_mp"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area_margin.gd" id="7_sam"]
+
+[sub_resource type="Environment" id="Environment_menu"]
+background_mode = 1
+background_color = Color(0.012, 0.016, 0.024, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.0392157, 0.0588235, 0.0941176, 1)
+ambient_light_energy = 0.1
+tonemap_mode = 4
+tonemap_exposure = 1.05
+tonemap_agx_contrast = 1.24
+ssao_enabled = false
+ssao_radius = 1.2
+ssao_intensity = 1.35
+glow_enabled = true
+glow_intensity = 0.48
+glow_bloom = 0.14
+glow_hdr_threshold = 1.05
+fog_enabled = true
+fog_light_color = Color(0.027451, 0.0392157, 0.0627451, 1)
+fog_density = 0.042
+volumetric_fog_enabled = false
+volumetric_fog_density = 0.024
+volumetric_fog_albedo = Color(0.05, 0.07, 0.11, 1)
+volumetric_fog_anisotropy = 0.62
+volumetric_fog_length = 32.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_menu_crt"]
+shader = ExtResource("2_crt")
+shader_parameter/crt_enabled = true
+shader_parameter/fast_mode = false
+shader_parameter/danger_pulse = 0.0
+shader_parameter/grain_strength = 0.032
+
+[node name="MainMenu" type="Node3D"]
+script = ExtResource("1_mm")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_menu")
+
+[node name="BgCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 2.4)
+current = true
+fov = 66.0
+
+[node name="BgWorld" type="Node3D" parent="."]
+
+[node name="LampPivot" type="Node3D" parent="BgWorld"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.8, -9.5)
+
+[node name="FlickerLight" type="SpotLight3D" parent="BgWorld/LampPivot"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, -1.0, 0)
+light_color = Color(0.76, 0.86, 0.84, 1)
+light_energy = 5.2
+shadow_enabled = false
+shadow_bias = 0.035
+shadow_normal_bias = 1.5
+spot_range = 18.0
+spot_angle = 58.0
+spot_angle_attenuation = 1.35
+
+[node name="FillLight" type="OmniLight3D" parent="BgWorld/LampPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.2, 0)
+light_color = Color(0.72, 0.85, 0.82, 1)
+light_energy = 1.05
+omni_range = 14.0
+
+[node name="BackLight" type="OmniLight3D" parent="BgWorld"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, -22.0)
+light_color = Color(0.85, 0.14, 0.12, 1)
+light_energy = 1.35
+omni_range = 16.0
+
+[node name="CrtLayer" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="CrtRect" type="ColorRect" parent="CrtLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_menu_crt")
+
+[node name="CctvOverlay" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="OverlayRoot" type="Control" parent="CctvOverlay"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BracketTLH" type="ColorRect" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 80.0
+offset_bottom = 26.0
+mouse_filter = 2
+color = Color(0.82, 0.86, 0.9, 0.35)
+
+[node name="BracketTLV" type="ColorRect" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 26.0
+offset_bottom = 80.0
+mouse_filter = 2
+color = Color(0.82, 0.86, 0.9, 0.35)
+
+[node name="BracketTRH" type="ColorRect" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -80.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 26.0
+grow_horizontal = 0
+mouse_filter = 2
+color = Color(0.82, 0.86, 0.9, 0.35)
+
+[node name="BracketTRV" type="ColorRect" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -26.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 80.0
+grow_horizontal = 0
+mouse_filter = 2
+color = Color(0.82, 0.86, 0.9, 0.35)
+
+[node name="BracketBLH" type="ColorRect" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -26.0
+offset_right = 80.0
+offset_bottom = -24.0
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.82, 0.86, 0.9, 0.35)
+
+[node name="BracketBLV" type="ColorRect" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -80.0
+offset_right = 26.0
+offset_bottom = -24.0
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.82, 0.86, 0.9, 0.35)
+
+[node name="BracketBRH" type="ColorRect" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -80.0
+offset_top = -26.0
+offset_right = -24.0
+offset_bottom = -24.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.82, 0.86, 0.9, 0.35)
+
+[node name="BracketBRV" type="ColorRect" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -26.0
+offset_top = -80.0
+offset_right = -24.0
+offset_bottom = -24.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.82, 0.86, 0.9, 0.35)
+
+[node name="CctvTopRight" type="VBoxContainer" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 38.0
+offset_right = -44.0
+offset_bottom = 152.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="RecRow" type="HBoxContainer" parent="CctvOverlay/OverlayRoot/CctvTopRight"]
+layout_mode = 2
+mouse_filter = 2
+alignment = 2
+theme_override_constants/separation = 12
+
+[node name="RecLabel" type="Label" parent="CctvOverlay/OverlayRoot/CctvTopRight/RecRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.92, 0.16, 0.14, 1)
+theme_override_font_sizes/font_size = 18
+text = "● REC"
+
+[node name="CamLabel" type="Label" parent="CctvOverlay/OverlayRoot/CctvTopRight/RecRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.84, 0.88, 0.92, 0.88)
+theme_override_font_sizes/font_size = 18
+text = "CAM-00 // AISLE ZERO"
+
+[node name="ClockLabel" type="Label" parent="CctvOverlay/OverlayRoot/CctvTopRight"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.75, 0.8, 0.86, 0.8)
+theme_override_font_sizes/font_size = 16
+text = "00:00:00"
+horizontal_alignment = 2
+
+[node name="SignalLabel" type="Label" parent="CctvOverlay/OverlayRoot/CctvTopRight"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.45, 0.82, 0.56, 0.82)
+theme_override_font_sizes/font_size = 15
+text = "SIGNAL: 94%"
+horizontal_alignment = 2
+
+[node name="StatusBottomRight" type="Label" parent="CctvOverlay/OverlayRoot"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -760.0
+offset_top = -66.0
+offset_right = -44.0
+offset_bottom = -38.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.74, 0.82, 0.82)
+theme_override_font_sizes/font_size = 15
+text = "РЕКОРД СМЕН: 00  |  ЭКРАН: 1920x1080 (ПОЛНЫЙ)  |  v1.3"
+horizontal_alignment = 2
+
+[node name="UI" type="CanvasLayer" parent="."]
+layer = 3
+
+[node name="Root" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SafeMargin" type="MarginContainer" parent="UI/Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 40
+script = ExtResource("7_sam")
+
+[node name="Layout" type="HBoxContainer" parent="UI/Root/SafeMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 36
+
+[node name="LeftAnchor" type="CenterContainer" parent="UI/Root/SafeMargin/Layout"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="MainPanel" type="PanelContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor"]
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 30
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 30
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="LogoRect" type="TextureRect" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(440, 108)
+layout_mode = 2
+expand_mode = 2
+stretch_mode = 5
+
+[node name="RedDivider" type="ColorRect" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+color = Color(0.85, 0.15, 0.15, 0.9)
+
+[node name="SubTitle" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.76, 0.84, 0.82)
+theme_override_font_sizes/font_size = 14
+text = "SUB-LEVEL 09 // NIGHT SHIFT PROTOCOL"
+
+[node name="LangSwitchRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RuLangBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LangSwitchRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "RU // РУССКИЙ"
+
+[node name="EnLangBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LangSwitchRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "EN // ENGLISH"
+
+[node name="SpacerTop" type="Control" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+
+[node name="DiffTitle" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 0.95)
+theme_override_font_sizes/font_size = 14
+text = "ВЫБОР СЛОЖНОСТИ"
+
+[node name="DiffRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="EasyBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "ЛЁГКИЙ"
+
+[node name="StdBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "СТАНДАРТ"
+
+[node name="HardBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "ЖЁСТКИЙ"
+
+[node name="NightBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "КОШМАР"
+
+[node name="DiffCard" type="PanelContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="CardMargin" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="DiffCardLabel" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffCard/CardMargin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.87, 0.9, 0.94)
+theme_override_font_sizes/font_size = 14
+text = "Профиль: КЛАДОВЩИК"
+autowrap_mode = 2
+
+[node name="SpacerMid" type="Control" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+
+[node name="ShiftTitle" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 0.95)
+theme_override_font_sizes/font_size = 14
+text = "КАМПАНИЯ // ВЫБОР СМЕНЫ"
+
+[node name="ShiftRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PrevShiftBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow"]
+custom_minimum_size = Vector2(40, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "<"
+
+[node name="ShiftNameLabel" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.92, 0.94, 0.97, 1)
+theme_override_font_sizes/font_size = 15
+text = "01 // АКТ I — Допуск стажёра"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="NextShiftBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow"]
+custom_minimum_size = Vector2(40, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = ">"
+
+[node name="ShiftModLabel" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.86, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "АР-визор включён принудительно"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="StartButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "НАЧАТЬ СМЕНУ"
+
+[node name="CoopButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "КООПЕРАТИВ (2–4)"
+
+[node name="SettingsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "НАСТРОЙКИ"
+
+[node name="BriefingButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "ИНСТРУКТАЖ"
+
+[node name="DossierButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "ДОСЬЕ (0/10)"
+
+[node name="MutatorsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "МУТАТОРЫ"
+
+[node name="AchievementsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ДОСТИЖЕНИЯ (0/12)"
+
+[node name="QuitButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "ВЫХОД"
+
+[node name="RightArea" type="CenterContainer" parent="UI/Root/SafeMargin/Layout"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="SettingsPanel" type="PanelContainer" parent="UI/Root/SafeMargin/Layout/RightArea"]
+visible = false
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 28
+text = "НАСТРОЙКИ"
+
+[node name="Tabs" type="TabContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 445)
+layout_mode = 2
+current_tab = 0
+
+[node name="ЭКРАН" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+metadata/_tab_index = 0
+
+[node name="VBox" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН"]
+layout_mode = 2
+theme_override_constants/separation = 11
+
+[node name="QualityRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/QualityRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Качество графики"
+
+[node name="GraphicsQualityOption" type="OptionButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/QualityRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+
+[node name="FpsRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/FpsRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Лимит FPS"
+
+[node name="FpsLimitOption" type="OptionButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/FpsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+
+[node name="ModeRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ModeRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Режим окна"
+
+[node name="WindowModeOption" type="OptionButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ModeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+
+[node name="ResRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ResRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Разрешение"
+
+[node name="ResolutionOption" type="OptionButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ResRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+
+[node name="ScaleRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ScaleRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Масштаб рендера"
+
+[node name="RenderScaleOption" type="OptionButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ScaleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+
+[node name="VsyncCheck" type="CheckButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox"]
+layout_mode = 2
+button_pressed = true
+theme_override_font_sizes/font_size = 17
+text = "Вертикальная синхронизация (VSync)"
+
+[node name="ShowFpsCheck" type="CheckButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox"]
+layout_mode = 2
+button_pressed = false
+theme_override_font_sizes/font_size = 17
+text = "Показывать счётчик FPS"
+
+[node name="UiScaleRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/UiScaleRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Масштаб UI"
+
+[node name="UiScaleSlider" type="HSlider" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/UiScaleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.85
+max_value = 1.2
+step = 0.05
+value = 1.0
+
+[node name="UiScaleValue" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/UiScaleRow"]
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "100%"
+horizontal_alignment = 2
+
+[node name="ApplyDisplayBtn" type="Button" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ПРИМЕНИТЬ"
+
+[node name="ИГРА И ЗВУК" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+metadata/_tab_index = 1
+
+[node name="VBox" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="VolRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="VolLabel" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/VolRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Громкость"
+
+[node name="VolSlider" type="HSlider" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/VolRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.85
+
+[node name="VolValue" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/VolRow"]
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "85%"
+horizontal_alignment = 2
+
+[node name="SensRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SensLabel" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/SensRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Чувствительность"
+
+[node name="SensSlider" type="HSlider" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/SensRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.8
+max_value = 6.0
+step = 0.1
+value = 2.2
+
+[node name="SensValue" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/SensRow"]
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "2.2"
+horizontal_alignment = 2
+
+[node name="FovRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FovLabel" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/FovRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Поле зрения (FOV)"
+
+[node name="FovSlider" type="HSlider" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/FovRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 70.0
+max_value = 95.0
+step = 1.0
+value = 78.0
+
+[node name="FovValue" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/FovRow"]
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "78°"
+horizontal_alignment = 2
+
+[node name="CrtCheck" type="CheckButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox"]
+layout_mode = 2
+button_pressed = true
+theme_override_font_sizes/font_size = 17
+text = "CRT-фильтр и зерно"
+
+[node name="LangRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LangLabel" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/LangRow"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Язык / Language"
+
+[node name="LanguageOption" type="OptionButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/LangRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+
+[node name="AssistCheck" type="CheckButton" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox"]
+layout_mode = 2
+button_pressed = true
+theme_override_font_sizes/font_size = 17
+text = "Помощь новичкам (линии)"
+
+[node name="CloseSettingsBtn" type="Button" parent="UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ЗАКРЫТЬ"
+
+[node name="BriefingPanel" type="PanelContainer" parent="UI/Root/SafeMargin/Layout/RightArea"]
+visible = false
+custom_minimum_size = Vector2(660, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 28
+text = "ИНСТРУКТАЖ // ПРОТОКОЛ СМЕНЫ"
+
+[node name="RedDivider" type="ColorRect" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+color = Color(0.85, 0.15, 0.15, 0.75)
+
+[node name="ControlsHeader" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.92, 0.95, 1)
+theme_override_font_sizes/font_size = 17
+text = "УПРАВЛЕНИЕ"
+
+[node name="ControlsText" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.83, 0.88, 0.94)
+theme_override_font_sizes/font_size = 15
+text = "WASD — движение   |   Shift — бег   |   Ctrl / C — присед
+E — взаимодействие / подбор / удержание (вентиль, сканер)
+F — фонарик   |   R — динамо-зарядка фонаря (громко!)
+Q — аккуратно поставить груз   |   G — бросить (отвлечение)
+Tab — планшет задач   |   Esc — пауза"
+autowrap_mode = 2
+
+[node name="NoiseHeader" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.92, 0.95, 1)
+theme_override_font_sizes/font_size = 17
+text = "ШКАЛА ШУМА (dB)"
+
+[node name="NoiseText" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.83, 0.88, 0.94)
+theme_override_font_sizes/font_size = 15
+text = "12 dB — присед (безопасно)   |   25 dB — фонарик / дыхание
+35 dB — шаг / дверца шкафчика   |   60 dB — динамо-зарядка (14 м)
+75 dB — бег (16 м)   |   80 dB — сканер   |   90–95 dB — бросок / пар"
+autowrap_mode = 2
+
+[node name="SensorHeader" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.92, 0.95, 1)
+theme_override_font_sizes/font_size = 17
+text = "АКУСТИЧЕСКИЙ ДАТЧИК И UNIT-00"
+
+[node name="SensorText" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.83, 0.88, 0.94)
+theme_override_font_sizes/font_size = 15
+text = "• Индикатор близости реагирует на дистанцию и состояние UNIT-00.
+• UNIT-00 слышит шаги, зарядку и технику; на высоких сложностях замечает луч фонаря.
+• При повторе бросков коробок он перестаёт надолго отвлекаться и проверяет фланги.
+• В шкафчике выключайте фонарь (F) и не шумите — иначе дверца будет вскрыта."
+autowrap_mode = 2
+
+[node name="CloseBriefingBtn" type="Button" parent="UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ЗАКРЫТЬ"
+
+[node name="DossierPanel" type="PanelContainer" parent="UI/Root/SafeMargin/Layout/RightArea"]
+visible = false
+custom_minimum_size = Vector2(780, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 26
+text = "АРХИВ VECTRA LOGISTICS // ДОСЬЕ (0/10)"
+
+[node name="OverviewLabel" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.82, 0.88, 0.94)
+theme_override_font_sizes/font_size = 15
+text = "Сводка объекта..."
+autowrap_mode = 2
+
+[node name="Divider" type="ColorRect" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+color = Color(0.85098, 0.607843, 0.14902, 0.65)
+
+[node name="Split" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 320)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="LogListScroll" type="ScrollContainer" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox/Split"]
+custom_minimum_size = Vector2(238, 0)
+layout_mode = 2
+
+[node name="LogList" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox/Split/LogListScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="LogDetailScroll" type="ScrollContainer" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox/Split"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LogDetailLabel" type="Label" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox/Split/LogDetailScroll"]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.86, 0.89, 0.92, 0.96)
+theme_override_font_sizes/font_size = 15
+text = "Выберите запись слева."
+autowrap_mode = 2
+
+[node name="CloseDossierBtn" type="Button" parent="UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ЗАКРЫТЬ"
+
+[node name="CoopLobbyUI" parent="UI/Root/SafeMargin/Layout/RightArea" instance=ExtResource("3_coop")]
+layout_mode = 2
+
+[node name="AchievementsUI" parent="UI/Root/SafeMargin/Layout/RightArea" instance=ExtResource("5_aui")]
+layout_mode = 2
+
+[node name="MutatorsPanel" parent="UI/Root/SafeMargin/Layout/RightArea" instance=ExtResource("6_mp")]
+layout_mode = 2
+
+[node name="AchievementToast" parent="UI/Root" instance=ExtResource("4_at")]
+layout_mode = 1

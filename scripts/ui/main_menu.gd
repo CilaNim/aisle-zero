@@ -1,0 +1,1097 @@
+extends Node3D
+
+@onready var camera: Camera3D = $BgCamera
+@onready var bg_world: Node3D = $BgWorld
+@onready var lamp_pivot: Node3D = $BgWorld/LampPivot
+@onready var flicker_light: SpotLight3D = $BgWorld/LampPivot/FlickerLight
+@onready var fill_light: OmniLight3D = $BgWorld/LampPivot/FillLight
+@onready var crt_rect: ColorRect = $CrtLayer/CrtRect
+
+@onready var rec_label: Label = $CctvOverlay/OverlayRoot/CctvTopRight/RecRow/RecLabel
+@onready var clock_label: Label = $CctvOverlay/OverlayRoot/CctvTopRight/ClockLabel
+@onready var signal_label: Label = $CctvOverlay/OverlayRoot/CctvTopRight/SignalLabel
+@onready var status_label: Label = $CctvOverlay/OverlayRoot/StatusBottomRight
+
+@onready var main_panel: PanelContainer = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel
+@onready var logo_rect: TextureRect = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LogoRect
+@onready var subtitle_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/SubTitle
+@onready var ru_lang_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LangSwitchRow/RuLangBtn
+@onready var en_lang_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LangSwitchRow/EnLangBtn
+@onready var diff_title_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffTitle
+@onready var diff_easy_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow/EasyBtn
+@onready var diff_std_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow/StdBtn
+@onready var diff_hard_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow/HardBtn
+@onready var diff_night_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow/NightBtn
+@onready var diff_card: PanelContainer = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffCard
+@onready var diff_card_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffCard/CardMargin/DiffCardLabel
+@onready var shift_title_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftTitle
+@onready var prev_shift_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow/PrevShiftBtn
+@onready var shift_name_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow/ShiftNameLabel
+@onready var next_shift_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow/NextShiftBtn
+@onready var shift_mod_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftModLabel
+@onready var start_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/StartButton
+@onready var coop_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/CoopButton
+@onready var settings_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/SettingsButton
+@onready var coop_lobby_ui: CoopLobbyUI = $UI/Root/SafeMargin/Layout/RightArea/CoopLobbyUI
+@onready var briefing_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/BriefingButton
+@onready var dossier_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DossierButton
+@onready var mutators_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/MutatorsButton
+@onready var achievements_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/AchievementsButton
+@onready var achievements_ui: AchievementsUI = $UI/Root/SafeMargin/Layout/RightArea/AchievementsUI
+@onready var mutators_panel: MutatorsPanel = $UI/Root/SafeMargin/Layout/RightArea/MutatorsPanel
+@onready var quit_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/QuitButton
+
+@onready var settings_panel: PanelContainer = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel
+@onready var settings_title: Label = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Title
+@onready var tabs: TabContainer = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs
+@onready var win_mode_label: Label = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ModeRow/Label
+@onready var win_mode_opt: OptionButton = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ModeRow/WindowModeOption
+@onready var res_label: Label = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ResRow/Label
+@onready var res_opt: OptionButton = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ResRow/ResolutionOption
+@onready var gfx_quality_label: Label = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/QualityRow/Label
+@onready var gfx_quality_opt: OptionButton = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/QualityRow/GraphicsQualityOption
+@onready var fps_limit_label: Label = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/FpsRow/Label
+@onready var fps_limit_opt: OptionButton = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/FpsRow/FpsLimitOption
+@onready var render_scale_label: Label = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ScaleRow/Label
+@onready var render_scale_opt: OptionButton = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ScaleRow/RenderScaleOption
+@onready var vsync_check: CheckButton = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/VsyncCheck
+@onready var show_fps_check: CheckButton = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ShowFpsCheck
+@onready var ui_scale_label: Label = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/UiScaleRow/Label
+@onready var ui_scale_slider: HSlider = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/UiScaleRow/UiScaleSlider
+@onready var ui_scale_value: Label = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/UiScaleRow/UiScaleValue
+@onready var apply_display_btn: Button = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox/ApplyDisplayBtn
+
+@onready var vol_label: Label = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/VolRow/VolLabel"
+@onready var vol_slider: HSlider = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/VolRow/VolSlider"
+@onready var vol_value: Label = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/VolRow/VolValue"
+@onready var sens_label: Label = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/SensRow/SensLabel"
+@onready var sens_slider: HSlider = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/SensRow/SensSlider"
+@onready var sens_value: Label = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/SensRow/SensValue"
+@onready var fov_label: Label = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/FovRow/FovLabel"
+@onready var fov_slider: HSlider = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/FovRow/FovSlider"
+@onready var fov_value: Label = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/FovRow/FovValue"
+@onready var crt_check: CheckButton = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/CrtCheck"
+@onready var lang_label: Label = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/LangRow/LangLabel"
+@onready var lang_opt: OptionButton = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/LangRow/LanguageOption"
+@onready var assist_check: CheckButton = $"UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox/AssistCheck"
+@onready var close_settings_btn: Button = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/CloseSettingsBtn
+
+@onready var briefing_panel: PanelContainer = $UI/Root/SafeMargin/Layout/RightArea/BriefingPanel
+@onready var brief_title_lbl: Label = $UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox/Title
+@onready var brief_ctrl_hdr: Label = $UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox/ControlsHeader
+@onready var brief_ctrl_txt: Label = $UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox/ControlsText
+@onready var brief_noise_hdr: Label = $UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox/NoiseHeader
+@onready var brief_noise_txt: Label = $UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox/NoiseText
+@onready var brief_sensor_hdr: Label = $UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox/SensorHeader
+@onready var brief_sensor_txt: Label = $UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox/SensorText
+@onready var close_briefing_btn: Button = $UI/Root/SafeMargin/Layout/RightArea/BriefingPanel/Margin/VBox/CloseBriefingBtn
+@onready var dossier_panel: PanelContainer = $UI/Root/SafeMargin/Layout/RightArea/DossierPanel
+@onready var dossier_title: Label = $UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox/Title
+@onready var dossier_overview: Label = $UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox/OverviewLabel
+@onready var dossier_list: VBoxContainer = $UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox/Split/LogListScroll/LogList
+@onready var dossier_detail: Label = $UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox/Split/LogDetailScroll/LogDetailLabel
+@onready var close_dossier_btn: Button = $UI/Root/SafeMargin/Layout/RightArea/DossierPanel/Margin/VBox/CloseDossierBtn
+
+var _sway_time: float = 0.0
+var _flicker_timer: float = 0.0
+var _menu_flicker_mult: float = 0.0
+var _rec_timer: float = 0.0
+var _clock_timer: float = 0.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+var _parallax_target: Vector2 = Vector2.ZERO
+var _parallax_cur: Vector2 = Vector2.ZERO
+
+var _apparition_rig: Node3D = null
+var _apparition_state: int = 0  # 0=hidden, 1=staring, 2=retreating
+var _apparition_timer: float = 18.0
+var _apparition_base_z: float = -16.0
+var _selected_shift: int = 1
+var _mic_mode_opt: OptionButton = null
+var _mic_mode_lbl: Label = null
+var _mic_thr_lbl: Label = null
+var _mic_thr_slider: HSlider = null
+var _mic_lvl_bar: ProgressBar = null
+var _mic_status_lbl: Label = null
+
+
+func _ready() -> void:
+	_rng.randomize()
+	_apparition_timer = _rng.randf_range(18.0, 26.0)
+	_selected_shift = clampi(GameManager.max_unlocked_shift, 1, 11 if GameManager.campaign_completed else 10)
+	GameManager.set_state(GameManager.GameState.MENU)
+	AudioManager.start_ambient()
+
+	_build_background_corridor()
+	_build_apparition_rig()
+	_load_logo()
+	_populate_display_options()
+	_apply_styles()
+	_sync_settings_ui()
+	_sync_difficulty_ui()
+	_update_status_line()
+	_update_clock()
+
+	_connect_button_sfx(ru_lang_btn)
+	_connect_button_sfx(en_lang_btn)
+	ru_lang_btn.pressed.connect(func() -> void: LocalizationManager.set_language("ru"))
+	en_lang_btn.pressed.connect(func() -> void: LocalizationManager.set_language("en"))
+	lang_opt.item_selected.connect(func(idx: int) -> void: LocalizationManager.set_language("ru" if idx == 0 else "en"))
+	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
+	refresh_texts()
+
+	_connect_button_sfx(diff_easy_btn)
+	_connect_button_sfx(diff_std_btn)
+	_connect_button_sfx(diff_hard_btn)
+	_connect_button_sfx(diff_night_btn)
+	_connect_button_sfx(prev_shift_btn)
+	_connect_button_sfx(next_shift_btn)
+	_connect_button_sfx(start_btn)
+	_connect_button_sfx(settings_btn)
+	_connect_button_sfx(briefing_btn)
+	_connect_button_sfx(dossier_btn)
+	_connect_button_sfx(mutators_btn)
+	_connect_button_sfx(achievements_btn)
+	_connect_button_sfx(quit_btn)
+	_connect_button_sfx(apply_display_btn)
+	_connect_button_sfx(close_settings_btn)
+	_connect_button_sfx(close_briefing_btn)
+	_connect_button_sfx(close_dossier_btn)
+
+	diff_easy_btn.pressed.connect(_on_diff_selected.bind(GameManager.DifficultyPreset.EASY))
+	diff_std_btn.pressed.connect(_on_diff_selected.bind(GameManager.DifficultyPreset.STANDARD))
+	diff_hard_btn.pressed.connect(_on_diff_selected.bind(GameManager.DifficultyPreset.HARD))
+	diff_night_btn.pressed.connect(_on_diff_selected.bind(GameManager.DifficultyPreset.NIGHTMARE))
+	prev_shift_btn.pressed.connect(_on_shift_step.bind(-1))
+	next_shift_btn.pressed.connect(_on_shift_step.bind(1))
+	_connect_button_sfx(coop_btn)
+	start_btn.pressed.connect(_on_start_pressed)
+	coop_btn.pressed.connect(_on_coop_pressed)
+	settings_btn.pressed.connect(_on_settings_pressed)
+	briefing_btn.pressed.connect(_on_briefing_pressed)
+	dossier_btn.pressed.connect(_on_dossier_pressed)
+	mutators_btn.pressed.connect(_on_mutators_pressed)
+	achievements_btn.pressed.connect(_on_achievements_pressed)
+	quit_btn.pressed.connect(_on_quit_pressed)
+	_build_mic_controls()
+	_build_mobile_controls()
+	GameManager.mutators_changed.connect(_refresh_mutator_ach_buttons)
+	GameManager.achievement_unlocked.connect(func(_id: String) -> void: _refresh_mutator_ach_buttons())
+	apply_display_btn.pressed.connect(_on_apply_display_pressed)
+	gfx_quality_opt.item_selected.connect(_on_gfx_quality_preview_changed)
+	close_settings_btn.pressed.connect(_on_close_modals)
+	close_briefing_btn.pressed.connect(_on_close_modals)
+	close_dossier_btn.pressed.connect(_on_close_modals)
+
+	vol_slider.value_changed.connect(_on_vol_changed)
+	sens_slider.value_changed.connect(_on_sens_changed)
+	fov_slider.value_changed.connect(_on_fov_changed)
+	ui_scale_slider.value_changed.connect(_on_ui_scale_changed)
+	crt_check.toggled.connect(_on_crt_toggled)
+	assist_check.toggled.connect(_on_assist_toggled)
+
+	GameManager.display_settings_applied.connect(_update_status_line)
+
+	settings_panel.visible = false
+	briefing_panel.visible = false
+	dossier_panel.visible = false
+	if coop_lobby_ui != null:
+		coop_lobby_ui.visible = false
+	if achievements_ui != null:
+		achievements_ui.visible = false
+	if mutators_panel != null:
+		mutators_panel.visible = false
+	_rebuild_dossier()
+	_refresh_mutator_ach_buttons()
+	_update_crt_param()
+	GameManager.apply_graphics_settings($WorldEnvironment, null, crt_rect.material as ShaderMaterial)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		var vp_size: Vector2 = get_viewport().get_visible_rect().size
+		if vp_size.x > 1.0 and vp_size.y > 1.0:
+			var nx: float = clampf(((event as InputEventMouseMotion).position.x / vp_size.x) * 2.0 - 1.0, -1.0, 1.0)
+			var ny: float = clampf(((event as InputEventMouseMotion).position.y / vp_size.y) * 2.0 - 1.0, -1.0, 1.0)
+			# +/- 2.2 deg yaw, +/- 1.2 deg pitch
+			_parallax_target = Vector2(-ny * deg_to_rad(1.2), -nx * deg_to_rad(2.2))
+
+
+func _process(delta: float) -> void:
+	_sway_time += delta
+
+	# Camera breathing + mouse parallax lerp
+	_parallax_cur = _parallax_cur.lerp(_parallax_target, minf(delta * 4.0, 1.0))
+	if camera != null:
+		camera.position.x = sin(_sway_time * 0.28) * 0.16
+		camera.position.y = 2.05 + sin(_sway_time * 0.55) * 0.045
+		camera.rotation.x = _parallax_cur.x + sin(_sway_time * 0.41) * 0.004
+		camera.rotation.y = _parallax_cur.y + sin(_sway_time * 0.22) * 0.012
+
+	# Swaying hanging lamp
+	if lamp_pivot != null:
+		lamp_pivot.rotation.z = sin(_sway_time * 0.72) * 0.045
+		lamp_pivot.rotation.x = cos(_sway_time * 0.51) * 0.02
+
+	# Faulty ballast flicker (0.0 on Shift 01 = steady clean corridor!)
+	if _menu_flicker_mult <= 0.01 and _apparition_state != 1:
+		flicker_light.light_energy = 5.4
+		fill_light.light_energy = 1.12
+	else:
+		_flicker_timer -= delta
+		if _flicker_timer <= 0.0:
+			if _apparition_state == 1:
+				flicker_light.light_energy = _rng.randf_range(0.55, 2.2)
+				fill_light.light_energy = _rng.randf_range(0.18, 0.55)
+				_flicker_timer = _rng.randf_range(0.05, 0.12)
+			elif _rng.randf() < clampf(0.16 * _menu_flicker_mult, 0.06, 0.42):
+				flicker_light.light_energy = _rng.randf_range(0.25, 1.15)
+				fill_light.light_energy = _rng.randf_range(0.12, 0.35)
+				_flicker_timer = _rng.randf_range(0.04, 0.13)
+			else:
+				flicker_light.light_energy = _rng.randf_range(4.4, 5.6)
+				fill_light.light_energy = _rng.randf_range(0.85, 1.18)
+				_flicker_timer = _rng.randf_range(0.22, 0.85) / maxf(0.4, _menu_flicker_mult)
+
+	# CCTV REC blink & clock
+	_rec_timer += delta
+	if rec_label != null:
+		var rec_on: bool = fmod(_rec_timer, 1.2) < 0.75
+		rec_label.modulate.a = 1.0 if rec_on else 0.22
+
+	_clock_timer -= delta
+	if _clock_timer <= 0.0:
+		_clock_timer = 0.5
+		_update_clock()
+
+	_update_apparition(delta)
+
+
+func _update_apparition(delta: float) -> void:
+	if _apparition_rig == null:
+		return
+	_apparition_timer -= delta
+	if _apparition_state == 0:
+		if _apparition_timer <= 0.0:
+			_apparition_state = 1
+			_apparition_timer = 2.2
+			_apparition_base_z = _rng.randf_range(-18.0, -14.0)
+			_apparition_rig.position = Vector3(-0.35, 0.0, _apparition_base_z)
+			_apparition_rig.rotation = Vector3(0.0, PI, 0.0)
+			_apparition_rig.visible = true
+			if signal_label != null:
+				signal_label.text = "SIGNAL: 71%"
+				signal_label.add_theme_color_override("font_color", Color(0.92, 0.32, 0.22, 0.92))
+			flicker_light.light_energy = 0.4
+			_flicker_timer = 0.08
+	elif _apparition_state == 1:
+		# Subtle twitch while staring down the corridor
+		var head: Node3D = _apparition_rig.find_child("HeadPivot", true, false) as Node3D
+		if head != null:
+			head.rotation.z = sin(_sway_time * 9.0) * 0.06
+		if _apparition_timer <= 0.0:
+			_apparition_state = 2
+			_apparition_timer = 1.15
+	elif _apparition_state == 2:
+		_apparition_rig.position.x -= delta * 2.1
+		_apparition_rig.rotation.y = lerpf(_apparition_rig.rotation.y, PI + 0.65, minf(delta * 4.0, 1.0))
+		if _apparition_timer <= 0.0:
+			_apparition_state = 0
+			_apparition_rig.visible = false
+			_apparition_timer = _rng.randf_range(18.0, 26.0)
+			if signal_label != null:
+				signal_label.text = "SIGNAL: 94%"
+				signal_label.add_theme_color_override("font_color", Color(0.45, 0.82, 0.56, 0.82))
+
+
+func _update_clock() -> void:
+	if clock_label != null:
+		clock_label.text = Time.get_time_string_from_system()
+
+
+func _update_status_line() -> void:
+	if status_label != null:
+		status_label.text = LocalizationManager.t("cctv_status", [
+			GameManager.best_shift_completed,
+			GameManager.credits,
+			GameManager.get_display_status_text(),
+		])
+
+
+func _connect_button_sfx(btn: Button) -> void:
+	if btn == null:
+		return
+	btn.mouse_entered.connect(func() -> void: AudioManager.play_sfx_2d("ui_hover", -6.0))
+	btn.pressed.connect(func() -> void: AudioManager.play_sfx_2d("ui_click", -3.0))
+
+
+func _load_logo() -> void:
+	if logo_rect == null:
+		return
+	var logo_path: String = "res://assets/branding/aisle_zero_logo.png"
+	if ResourceLoader.exists(logo_path):
+		var tex: Resource = load(logo_path)
+		if tex is Texture2D:
+			logo_rect.texture = tex as Texture2D
+			return
+	var abs_path: String = ProjectSettings.globalize_path(logo_path)
+	if FileAccess.file_exists(abs_path):
+		var img: Image = Image.load_from_file(abs_path)
+		if img != null and not img.is_empty():
+			logo_rect.texture = ImageTexture.create_from_image(img)
+
+
+func _build_background_corridor() -> void:
+	# Wet dark concrete floor powered by world_wear_pbr shader
+	var floor_mat: Material = ProceduralMaterials.get_material("concrete_floor")
+	var floor_m: MeshInstance3D = MeshInstance3D.new()
+	var fbox: BoxMesh = BoxMesh.new()
+	fbox.size = Vector3(16.0, 0.3, 36.0)
+	floor_m.mesh = fbox
+	floor_m.position = Vector3(0.0, -0.15, -14.0)
+	floor_m.material_override = floor_mat
+	bg_world.add_child(floor_m)
+
+	# Dark ceiling & structural beams
+	var ceil_m: MeshInstance3D = MeshInstance3D.new()
+	var cbox: BoxMesh = BoxMesh.new()
+	cbox.size = Vector3(16.0, 0.3, 36.0)
+	ceil_m.mesh = cbox
+	ceil_m.position = Vector3(0.0, 6.2, -14.0)
+	ceil_m.material_override = ProceduralMaterials.get_material("ceiling_dark")
+	bg_world.add_child(ceil_m)
+
+	for bz: float in [-4.5, -10.5, -16.5, -22.5]:
+		var beam: MeshInstance3D = MeshInstance3D.new()
+		var bbox: BoxMesh = BoxMesh.new()
+		bbox.size = Vector3(15.6, 0.42, 0.36)
+		beam.mesh = bbox
+		beam.position = Vector3(0.0, 5.85, bz)
+		beam.material_override = ProceduralMaterials.get_material("dark_steel_trim")
+		bg_world.add_child(beam)
+
+	# 2 pairs of detailed industrial racks from MeshFactory
+	for z_pos: float in [-7.5, -15.5]:
+		for side: float in [-1.0, 1.0]:
+			var rack: Node3D = MeshFactory.create_industrial_rack(6.5)
+			rack.position = Vector3(side * 3.15, 0.0, z_pos)
+			rack.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+			bg_world.add_child(rack)
+
+	# Side corridor walls & flanged industrial cooling pipes to enclose shadows
+	var pipe_mesh: ArrayMesh = MeshFactory.get_flanged_pipe_mesh(30.0)
+	for side: float in [-1.0, 1.0]:
+		var wall: MeshInstance3D = MeshInstance3D.new()
+		var wbox: BoxMesh = BoxMesh.new()
+		wbox.size = Vector3(0.4, 6.4, 36.0)
+		wall.mesh = wbox
+		wall.position = Vector3(side * 5.6, 3.0, -14.0)
+		wall.material_override = ProceduralMaterials.get_material("concrete_wall")
+		bg_world.add_child(wall)
+
+		var pipe: MeshInstance3D = MeshInstance3D.new()
+		pipe.mesh = pipe_mesh
+		pipe.position = Vector3(side * 5.15, 4.45, -14.0)
+		pipe.rotation = Vector3(0.0, PI * 0.5, 0.0)
+		pipe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bg_world.add_child(pipe)
+
+	# Hanging industrial lamp fixture inside LampPivot + fluorescent gobo
+	var hood: MeshInstance3D = MeshInstance3D.new()
+	hood.mesh = MeshFactory.get_lamp_fixture_mesh()
+	hood.position = Vector3(0.0, -0.92, 0.0)
+	hood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lamp_pivot.add_child(hood)
+
+	var tube: MeshInstance3D = MeshInstance3D.new()
+	var tbox: BoxMesh = BoxMesh.new()
+	tbox.size = Vector3(1.74, 0.048, 0.14)
+	tube.mesh = tbox
+	tube.position = Vector3(0.0, -0.98, 0.0)
+	tube.material_override = ProceduralMaterials.get_material("emissive_fluorescent")
+	tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lamp_pivot.add_child(tube)
+
+	if flicker_light != null:
+		flicker_light.light_projector = LightProjectors.get_fluorescent_tube_gobo()
+		flicker_light.shadow_enabled = false
+
+	# Soft volumetric shaft beneath lamp (soft_light_shaft.gdshader)
+	var cone: MeshInstance3D = MeshInstance3D.new()
+	var cmesh: CylinderMesh = CylinderMesh.new()
+	cmesh.top_radius = 0.42
+	cmesh.bottom_radius = 3.1
+	cmesh.height = 4.6
+	cmesh.radial_segments = 16
+	cmesh.cap_top = false
+	cmesh.cap_bottom = false
+	cone.mesh = cmesh
+	cone.position = Vector3(0.0, -3.3, 0.0)
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cone.material_override = ProceduralMaterials.make_light_shaft_material(Color(0.72, 0.85, 0.81, 0.036))
+	lamp_pivot.add_child(cone)
+
+	# AISLE 00 overhead sign
+	var sign_lbl: Label3D = Label3D.new()
+	sign_lbl.text = "AISLE 00"
+	sign_lbl.font_size = 96
+	sign_lbl.pixel_size = 0.011
+	sign_lbl.position = Vector3(0.0, 4.55, -11.5)
+	sign_lbl.modulate = Color("#d99b26")
+	sign_lbl.outline_modulate = Color(0.04, 0.05, 0.07)
+	sign_lbl.outline_size = 12
+	bg_world.add_child(sign_lbl)
+
+	# Soft ambient dust with distance_fade from VFXFactory (capped at 16 for menu 60 FPS)
+	var dust: GPUParticles3D = VFXFactory.create_ambient_dust_particles()
+	dust.amount = 16
+	dust.position = Vector3(0.0, 1.9, -4.5)
+	bg_world.add_child(dust)
+
+
+func _build_apparition_rig() -> void:
+	_apparition_rig = MeshFactory.create_unit_00_rig()
+	_apparition_rig.name = "ApparitionUnit00"
+	_apparition_rig.position = Vector3(-0.35, 0.0, -16.0)
+	_apparition_rig.rotation = Vector3(0.0, PI, 0.0)
+	_apparition_rig.visible = false
+	bg_world.add_child(_apparition_rig)
+
+
+func _populate_display_options() -> void:
+	win_mode_opt.clear()
+	win_mode_opt.add_item(LocalizationManager.t("win_mode_fullscreen"), 0)
+	win_mode_opt.add_item(LocalizationManager.t("win_mode_exclusive"), 1)
+	win_mode_opt.add_item(LocalizationManager.t("win_mode_windowed"), 2)
+
+	res_opt.clear()
+	for i: int in range(GameManager.RESOLUTIONS.size()):
+		var r: String = GameManager.RESOLUTIONS[i]
+		res_opt.add_item(LocalizationManager.t("res_auto") if r == "auto" else r, i)
+
+	render_scale_opt.clear()
+	render_scale_opt.add_item(LocalizationManager.t("scale_75"), 0)
+	render_scale_opt.add_item(LocalizationManager.t("scale_85"), 1)
+	render_scale_opt.add_item(LocalizationManager.t("scale_100"), 2)
+
+	gfx_quality_opt.clear()
+	gfx_quality_opt.add_item(LocalizationManager.t("gfx_low"), 0)
+	gfx_quality_opt.add_item(LocalizationManager.t("gfx_medium"), 1)
+	gfx_quality_opt.add_item(LocalizationManager.t("gfx_high"), 2)
+
+	fps_limit_opt.clear()
+	fps_limit_opt.add_item("60 FPS", 0)
+	fps_limit_opt.add_item("120 FPS", 1)
+	fps_limit_opt.add_item(LocalizationManager.t("fps_unlimited"), 2)
+
+	lang_opt.clear()
+	lang_opt.add_item("Русский (RU)", 0)
+	lang_opt.add_item("English (EN)", 1)
+
+
+func refresh_texts() -> void:
+	subtitle_label.text = LocalizationManager.t("menu_subtitle")
+	diff_title_label.text = LocalizationManager.t("menu_diff_title")
+	diff_easy_btn.text = LocalizationManager.t("diff_easy")
+	diff_std_btn.text = LocalizationManager.t("diff_standard")
+	diff_hard_btn.text = LocalizationManager.t("diff_hard")
+	diff_night_btn.text = LocalizationManager.t("diff_nightmare")
+	_sync_shift_selector_ui()
+	if coop_btn != null:
+		coop_btn.text = LocalizationManager.t("menu_coop")
+	_refresh_mutator_ach_buttons()
+	_refresh_mic_texts()
+	settings_btn.text = LocalizationManager.t("menu_settings")
+	briefing_btn.text = LocalizationManager.t("menu_briefing")
+	quit_btn.text = LocalizationManager.t("menu_quit")
+	settings_title.text = LocalizationManager.t("menu_settings")
+	tabs.set_tab_title(0, LocalizationManager.t("tab_display"))
+	tabs.set_tab_title(1, LocalizationManager.t("tab_game_audio"))
+	win_mode_label.text = LocalizationManager.t("set_window_mode")
+	res_label.text = LocalizationManager.t("set_resolution")
+	gfx_quality_label.text = LocalizationManager.t("set_gfx_quality")
+	fps_limit_label.text = LocalizationManager.t("set_fps_limit")
+	render_scale_label.text = LocalizationManager.t("set_render_scale")
+	ui_scale_label.text = LocalizationManager.t("set_ui_scale")
+	vsync_check.text = LocalizationManager.t("set_vsync")
+	show_fps_check.text = LocalizationManager.t("set_show_fps")
+	apply_display_btn.text = LocalizationManager.t("btn_apply")
+	vol_label.text = LocalizationManager.t("set_volume")
+	sens_label.text = LocalizationManager.t("set_sensitivity")
+	fov_label.text = LocalizationManager.t("set_fov")
+	crt_check.text = LocalizationManager.t("set_crt")
+	lang_label.text = LocalizationManager.t("set_language")
+	close_settings_btn.text = LocalizationManager.t("btn_close")
+	close_briefing_btn.text = LocalizationManager.t("btn_close")
+	close_dossier_btn.text = LocalizationManager.t("btn_close")
+	brief_title_lbl.text = LocalizationManager.t("brief_title")
+	brief_ctrl_hdr.text = LocalizationManager.t("brief_controls_hdr")
+	brief_ctrl_txt.text = LocalizationManager.t("brief_controls_body")
+	brief_noise_hdr.text = LocalizationManager.t("brief_noise_hdr")
+	brief_noise_txt.text = LocalizationManager.t("brief_noise_body")
+	brief_sensor_hdr.text = LocalizationManager.t("brief_sensor_hdr")
+	brief_sensor_txt.text = LocalizationManager.t("brief_sensor_body")
+
+	_sync_lang_buttons()
+	_populate_display_options()
+	_sync_settings_ui()
+	_sync_difficulty_ui()
+	_rebuild_dossier()
+	_update_status_line()
+
+
+func _sync_lang_buttons() -> void:
+	var is_ru: bool = LocalizationManager.current_locale == "ru"
+	ru_lang_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.22, 0.16, 0.06, 0.96) if is_ru else Color(0.06, 0.075, 0.10, 0.90), Color("#d99b26") if is_ru else Color("#323d4c"), 6, 2 if is_ru else 1))
+	en_lang_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.22, 0.16, 0.06, 0.96) if not is_ru else Color(0.06, 0.075, 0.10, 0.90), Color("#d99b26") if not is_ru else Color("#323d4c"), 6, 2 if not is_ru else 1))
+	ru_lang_btn.add_theme_color_override("font_color", Color("#f5c256") if is_ru else Color("#aeb7c4"))
+	en_lang_btn.add_theme_color_override("font_color", Color("#f5c256") if not is_ru else Color("#aeb7c4"))
+
+
+func _make_nav_panel_style() -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.027, 0.039, 0.059, 0.88)
+	sb.border_color = Color("#242d3a")
+	sb.border_width_left = 3
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.set_corner_radius_all(2)
+	return sb
+
+
+func _make_panel_style(border_col: Color) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.027, 0.039, 0.059, 0.90)
+	sb.border_color = border_col
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(2)
+	return sb
+
+
+func _make_button_style(bg: Color, border: Color, pad: int = 10, left_accent: int = 1) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.border_width_left = left_accent
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.set_content_margin_all(pad)
+	sb.set_corner_radius_all(2)
+	return sb
+
+
+func _apply_styles() -> void:
+	var left_sb: StyleBoxFlat = _make_nav_panel_style()
+	left_sb.border_color = Color("#d99b26")
+	left_sb.border_width_left = 3
+	left_sb.border_width_top = 1
+	left_sb.border_width_right = 1
+	left_sb.border_width_bottom = 1
+	main_panel.add_theme_stylebox_override("panel", left_sb)
+
+	diff_card.add_theme_stylebox_override("panel", _make_panel_style(Color("#2a3442")))
+	settings_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#323d4d")))
+	briefing_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#323d4d")))
+	dossier_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#323d4d")))
+
+	# Accent primary CTA button
+	start_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.20, 0.14, 0.05, 0.96), Color("#d99b26"), 12, 4))
+	start_btn.add_theme_stylebox_override("hover", _make_button_style(Color(0.30, 0.21, 0.07, 1.0), Color("#f5c256"), 12, 5))
+	start_btn.add_theme_stylebox_override("pressed", _make_button_style(Color(0.38, 0.25, 0.06, 1.0), Color("#ffd275"), 12, 5))
+	start_btn.add_theme_color_override("font_color", Color("#f5c256"))
+	start_btn.add_theme_color_override("font_hover_color", Color("#ffe09a"))
+
+	for btn: Button in [prev_shift_btn, next_shift_btn, coop_btn, settings_btn, briefing_btn, dossier_btn, mutators_btn, achievements_btn, quit_btn, apply_display_btn, close_settings_btn, close_briefing_btn, close_dossier_btn]:
+		btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 64.0 if GameManager.is_mobile_ui() else 50.0)
+		btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.065, 0.082, 0.11, 0.92), Color("#333f50"), 10, 2))
+		btn.add_theme_stylebox_override("hover", _make_button_style(Color(0.14, 0.115, 0.07, 0.96), Color("#d99b26"), 10, 4))
+		btn.add_theme_stylebox_override("pressed", _make_button_style(Color(0.22, 0.16, 0.06, 1.0), Color("#d99b26"), 10, 4))
+		btn.add_theme_color_override("font_color", Color("#e2e7ee"))
+		btn.add_theme_color_override("font_hover_color", Color("#f5c256"))
+
+
+func _sync_difficulty_ui() -> void:
+	var buttons: Array[Dictionary] = [
+		{"btn": diff_easy_btn, "preset": GameManager.DifficultyPreset.EASY},
+		{"btn": diff_std_btn, "preset": GameManager.DifficultyPreset.STANDARD},
+		{"btn": diff_hard_btn, "preset": GameManager.DifficultyPreset.HARD},
+		{"btn": diff_night_btn, "preset": GameManager.DifficultyPreset.NIGHTMARE},
+	]
+	for item: Dictionary in buttons:
+		var b: Button = item["btn"] as Button
+		var active: bool = (item["preset"] as GameManager.DifficultyPreset) == GameManager.current_difficulty
+		if active:
+			b.add_theme_stylebox_override("normal", _make_button_style(Color(0.22, 0.16, 0.06, 0.96), Color("#d99b26"), 8, 2))
+			b.add_theme_color_override("font_color", Color("#f5c256"))
+		else:
+			b.add_theme_stylebox_override("normal", _make_button_style(Color(0.06, 0.075, 0.10, 0.90), Color("#323d4c"), 8, 1))
+			b.add_theme_color_override("font_color", Color("#aeb7c4"))
+		b.add_theme_stylebox_override("hover", _make_button_style(Color(0.16, 0.13, 0.08, 0.95), Color("#d99b26"), 8, 2))
+	diff_card_label.text = GameManager.get_difficulty_card_text(GameManager.current_difficulty)
+
+
+func _on_diff_selected(preset: GameManager.DifficultyPreset) -> void:
+	GameManager.set_difficulty(preset)
+	_sync_difficulty_ui()
+
+
+func _sync_settings_ui() -> void:
+	# Display tab
+	win_mode_opt.selected = clampi(int(GameManager.settings.get("window_mode", 0)), 0, 2)
+	var cur_res: String = str(GameManager.settings.get("resolution", "1920x1080"))
+	var res_idx: int = GameManager.RESOLUTIONS.find(cur_res)
+	res_opt.selected = res_idx if res_idx >= 0 else 6
+	lang_opt.selected = 0 if LocalizationManager.current_locale == "ru" else 1
+	gfx_quality_opt.selected = clampi(int(GameManager.settings.get("graphics_quality", 1)), 0, 2)
+	var fps_cap: int = int(GameManager.settings.get("fps_limit", 60))
+	fps_limit_opt.selected = 0 if fps_cap == 60 else (1 if fps_cap == 120 else 2)
+	show_fps_check.button_pressed = bool(GameManager.settings.get("show_fps", false))
+	var r_scale: float = float(GameManager.settings.get("render_scale", 0.85))
+	if r_scale <= 0.78:
+		render_scale_opt.selected = 0
+	elif r_scale <= 0.90:
+		render_scale_opt.selected = 1
+	else:
+		render_scale_opt.selected = 2
+	vsync_check.button_pressed = bool(GameManager.settings.get("vsync", true))
+	ui_scale_slider.value = float(GameManager.settings.get("ui_scale", 1.0))
+	ui_scale_value.text = "%d%%" % int(round(ui_scale_slider.value * 100.0))
+
+	# Game & Audio tab
+	vol_slider.value = float(GameManager.settings.get("volume", 0.85))
+	sens_slider.value = float(GameManager.settings.get("sensitivity", 0.0022)) * 1000.0
+	fov_slider.value = float(GameManager.settings.get("fov", 78.0))
+	crt_check.button_pressed = bool(GameManager.settings.get("crt_enabled", true))
+	var locked_on: bool = GameManager.shift_level <= 1 and not GameManager.first_shift_completed
+	if locked_on:
+		assist_check.button_pressed = true
+		assist_check.disabled = true
+		assist_check.text = LocalizationManager.t("set_assist_locked")
+	else:
+		assist_check.disabled = false
+		assist_check.button_pressed = bool(GameManager.settings.get("assist_enabled", false))
+		assist_check.text = LocalizationManager.t("set_assist")
+	vol_value.text = "%d%%" % int(round(vol_slider.value * 100.0))
+	sens_value.text = "%.1f" % sens_slider.value
+	fov_value.text = "%d°" % int(round(fov_slider.value))
+
+
+func _update_crt_param() -> void:
+	if crt_rect != null and crt_rect.material is ShaderMaterial:
+		var sm: ShaderMaterial = crt_rect.material as ShaderMaterial
+		sm.set_shader_parameter("crt_enabled", bool(GameManager.settings.get("crt_enabled", true)))
+		sm.set_shader_parameter("danger_pulse", 0.0)
+
+
+func _on_shift_step(delta_idx: int) -> void:
+	var max_view: int = 11 if GameManager.campaign_completed else 10
+	_selected_shift = clampi(_selected_shift + delta_idx, 1, max_view)
+	_sync_shift_selector_ui()
+
+
+func _sync_shift_selector_ui() -> void:
+	var max_view: int = 11 if GameManager.campaign_completed else 10
+	_selected_shift = clampi(_selected_shift, 1, max_view)
+	var unlocked: bool = _selected_shift <= GameManager.max_unlocked_shift
+	var cfg: Dictionary = ShiftCampaignData.get_shift_config(_selected_shift)
+	var act: int = int(cfg.get("act", 1))
+	var act_key: String = "act_endless" if act >= 4 else ("act_%d" % act)
+	var shift_label: String = "11+" if _selected_shift >= 11 else ("%02d" % _selected_shift)
+	shift_title_label.text = LocalizationManager.t("menu_shift_title")
+	shift_name_label.text = "%s // %s — %s" % [
+		shift_label,
+		LocalizationManager.t(act_key),
+		LocalizationManager.t(str(cfg.get("name_key", "shift_name_1"))),
+	]
+	var decay_cfg: Dictionary = ShiftDecayData.get_decay_config(_selected_shift)
+	ProceduralMaterials.apply_shift_decay(float(decay_cfg.get("decay_level", 0.0)), float(decay_cfg.get("bio_residue", 0.0)))
+	_menu_flicker_mult = float(decay_cfg.get("flicker_mult", 0.0))
+	var status_txt: String = LocalizationManager.t(str(decay_cfg.get("status_key", "decay_status_clean")))
+	if unlocked:
+		shift_mod_label.text = "%s\n%s" % [LocalizationManager.t(str(cfg.get("mod_key", "shift_mod_1"))), status_txt]
+		shift_mod_label.modulate = Color(0.75, 0.84, 0.92, 0.95)
+		start_btn.disabled = false
+		start_btn.text = LocalizationManager.t("menu_start_shift", [maxi(11, GameManager.best_shift_completed + 1) if _selected_shift >= 11 else _selected_shift])
+	else:
+		shift_mod_label.text = LocalizationManager.t("menu_shift_locked", [_selected_shift - 1])
+		shift_mod_label.modulate = Color(0.92, 0.42, 0.36, 0.95)
+		start_btn.disabled = true
+		start_btn.text = LocalizationManager.t("menu_start")
+	prev_shift_btn.disabled = _selected_shift <= 1
+	next_shift_btn.disabled = _selected_shift >= max_view
+
+
+func _on_start_pressed() -> void:
+	if _selected_shift > GameManager.max_unlocked_shift:
+		return
+	if NetworkManager.is_online():
+		NetworkManager.disconnect_session()
+	var target: int = maxi(11, GameManager.best_shift_completed + 1) if _selected_shift >= 11 else _selected_shift
+	GameManager.start_shift(target)
+
+
+func _on_coop_pressed() -> void:
+	settings_panel.visible = false
+	briefing_panel.visible = false
+	dossier_panel.visible = false
+	if achievements_ui != null:
+		achievements_ui.visible = false
+	if mutators_panel != null:
+		mutators_panel.visible = false
+	if coop_lobby_ui != null:
+		if coop_lobby_ui.visible:
+			coop_lobby_ui.visible = false
+		else:
+			coop_lobby_ui.open_lobby()
+
+
+func _on_settings_pressed() -> void:
+	briefing_panel.visible = false
+	dossier_panel.visible = false
+	if achievements_ui != null:
+		achievements_ui.visible = false
+	if mutators_panel != null:
+		mutators_panel.visible = false
+	if coop_lobby_ui != null:
+		coop_lobby_ui.visible = false
+	settings_panel.visible = not settings_panel.visible
+
+
+func _on_briefing_pressed() -> void:
+	settings_panel.visible = false
+	dossier_panel.visible = false
+	if achievements_ui != null:
+		achievements_ui.visible = false
+	if mutators_panel != null:
+		mutators_panel.visible = false
+	if coop_lobby_ui != null:
+		coop_lobby_ui.visible = false
+	briefing_panel.visible = not briefing_panel.visible
+
+
+func _on_dossier_pressed() -> void:
+	settings_panel.visible = false
+	briefing_panel.visible = false
+	if achievements_ui != null:
+		achievements_ui.visible = false
+	if mutators_panel != null:
+		mutators_panel.visible = false
+	if coop_lobby_ui != null:
+		coop_lobby_ui.visible = false
+	_rebuild_dossier()
+	dossier_panel.visible = not dossier_panel.visible
+
+
+func _on_mutators_pressed() -> void:
+	settings_panel.visible = false
+	briefing_panel.visible = false
+	dossier_panel.visible = false
+	if achievements_ui != null:
+		achievements_ui.visible = false
+	if coop_lobby_ui != null:
+		coop_lobby_ui.visible = false
+	if mutators_panel != null:
+		if mutators_panel.visible:
+			mutators_panel.visible = false
+		else:
+			mutators_panel.open_panel()
+
+
+func _on_achievements_pressed() -> void:
+	settings_panel.visible = false
+	briefing_panel.visible = false
+	dossier_panel.visible = false
+	if mutators_panel != null:
+		mutators_panel.visible = false
+	if coop_lobby_ui != null:
+		coop_lobby_ui.visible = false
+	if achievements_ui != null:
+		if achievements_ui.visible:
+			achievements_ui.visible = false
+		else:
+			achievements_ui.open_achievements()
+
+
+func _on_close_modals() -> void:
+	settings_panel.visible = false
+	briefing_panel.visible = false
+	dossier_panel.visible = false
+	if achievements_ui != null:
+		achievements_ui.visible = false
+	if mutators_panel != null:
+		mutators_panel.visible = false
+	if coop_lobby_ui != null:
+		coop_lobby_ui.visible = false
+
+
+func _refresh_mutator_ach_buttons() -> void:
+	if mutators_btn != null:
+		var pct: int = GameManager.get_mutator_bonus_pct()
+		mutators_btn.text = LocalizationManager.t("menu_mutators_btn", [GameManager.active_mutators.size(), pct])
+		mutators_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.08, 0.10, 0.13, 0.95), Color("#d9655b") if pct > 0 else Color("#4a525e"), 8, 2 if pct > 0 else 1))
+	if achievements_btn != null:
+		achievements_btn.text = LocalizationManager.t("menu_achievements_btn", [GameManager.unlocked_achievements.size(), MutatorAchievementData.get_all_achievements().size()])
+
+
+func _build_mic_controls() -> void:
+	var host: VBoxContainer = get_node_or_null("UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox") as VBoxContainer
+	if host == null:
+		return
+	var mode_row: HBoxContainer = HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 12)
+	_mic_mode_lbl = Label.new()
+	_mic_mode_lbl.custom_minimum_size = Vector2(210, 0)
+	_mic_mode_lbl.add_theme_font_size_override("font_size", 16)
+	mode_row.add_child(_mic_mode_lbl)
+	_mic_mode_opt = OptionButton.new()
+	_mic_mode_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mic_mode_opt.add_theme_font_size_override("font_size", 15)
+	_mic_mode_opt.item_selected.connect(func(idx: int) -> void:
+		GameManager.set_mic_settings(idx, GameManager.mic_threshold)
+	)
+	mode_row.add_child(_mic_mode_opt)
+	host.add_child(mode_row)
+
+	var thr_row: HBoxContainer = HBoxContainer.new()
+	thr_row.add_theme_constant_override("separation", 12)
+	_mic_thr_lbl = Label.new()
+	_mic_thr_lbl.custom_minimum_size = Vector2(210, 0)
+	_mic_thr_lbl.add_theme_font_size_override("font_size", 16)
+	thr_row.add_child(_mic_thr_lbl)
+	_mic_thr_slider = HSlider.new()
+	_mic_thr_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mic_thr_slider.min_value = 0.02
+	_mic_thr_slider.max_value = 0.50
+	_mic_thr_slider.step = 0.01
+	_mic_thr_slider.value = GameManager.mic_threshold
+	_mic_thr_slider.value_changed.connect(func(v: float) -> void:
+		GameManager.set_mic_settings(GameManager.mic_mode, v)
+	)
+	thr_row.add_child(_mic_thr_slider)
+	_mic_status_lbl = Label.new()
+	_mic_status_lbl.custom_minimum_size = Vector2(88, 0)
+	_mic_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_mic_status_lbl.add_theme_font_size_override("font_size", 13)
+	thr_row.add_child(_mic_status_lbl)
+	host.add_child(thr_row)
+
+	_mic_lvl_bar = ProgressBar.new()
+	_mic_lvl_bar.custom_minimum_size = Vector2(0, 10)
+	_mic_lvl_bar.max_value = 1.0
+	_mic_lvl_bar.show_percentage = false
+	host.add_child(_mic_lvl_bar)
+
+	if VoiceManager != null:
+		VoiceManager.mic_level_updated.connect(func(lvl: float, _tx: bool) -> void:
+			if _mic_lvl_bar != null:
+				_mic_lvl_bar.value = lvl
+		)
+	_refresh_mic_texts()
+
+
+func _refresh_mic_texts() -> void:
+	if _mic_mode_lbl != null:
+		_mic_mode_lbl.text = LocalizationManager.t("set_mic_mode")
+	if _mic_mode_opt != null:
+		_mic_mode_opt.clear()
+		_mic_mode_opt.add_item(LocalizationManager.t("mic_mode_off"), 0)
+		_mic_mode_opt.add_item(LocalizationManager.t("mic_mode_ptt"), 1)
+		_mic_mode_opt.add_item(LocalizationManager.t("mic_mode_always"), 2)
+		_mic_mode_opt.select(clampi(GameManager.mic_mode, 0, 2))
+	if _mic_thr_lbl != null:
+		_mic_thr_lbl.text = LocalizationManager.t("set_mic_threshold")
+	if _mic_status_lbl != null:
+		var has_mic: bool = VoiceManager != null and VoiceManager.mic_available
+		_mic_status_lbl.text = LocalizationManager.t("mic_ready" if has_mic else "mic_missing")
+		_mic_status_lbl.modulate = Color("#5fd987") if has_mic else Color("#e06c60")
+
+
+func _build_mobile_controls() -> void:
+	var disp_vbox: VBoxContainer = get_node_or_null("UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ЭКРАН/VBox") as VBoxContainer
+	if disp_vbox != null and GameManager.is_mobile_platform():
+		for hide_n: String in ["ModeRow", "ResRow", "VsyncCheck"]:
+			var node: CanvasItem = disp_vbox.get_node_or_null(hide_n) as CanvasItem
+			if node != null:
+				node.visible = false
+		fps_limit_opt.clear()
+		fps_limit_opt.add_item("30 FPS", 0)
+		fps_limit_opt.add_item("60 FPS", 1)
+		fps_limit_opt.select(0 if GameManager.mobile_fps_limit == 30 else 1)
+		render_scale_opt.clear()
+		render_scale_opt.add_item("65%", 0)
+		render_scale_opt.add_item("75%", 1)
+		render_scale_opt.add_item("85%", 2)
+		render_scale_opt.add_item("100%", 3)
+		var rs: float = float(GameManager.settings.get("render_scale", 0.75))
+		render_scale_opt.select(0 if rs <= 0.68 else (1 if rs <= 0.78 else (2 if rs <= 0.90 else 3)))
+
+	var game_vbox: VBoxContainer = get_node_or_null("UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox") as VBoxContainer
+	if game_vbox == null:
+		return
+	if not GameManager.is_mobile_platform():
+		var prev_cb: CheckButton = CheckButton.new()
+		prev_cb.name = "MobilePreviewCheck"
+		prev_cb.text = LocalizationManager.t("set_mobile_preview")
+		prev_cb.button_pressed = GameManager.mobile_preview_mode
+		prev_cb.toggled.connect(func(on: bool) -> void: GameManager.set_mobile_preview_mode(on))
+		game_vbox.add_child(prev_cb)
+	else:
+		var sens_row: HBoxContainer = HBoxContainer.new()
+		sens_row.add_theme_constant_override("separation", 12)
+		var slbl: Label = Label.new()
+		slbl.custom_minimum_size = Vector2(210, 0)
+		slbl.text = LocalizationManager.t("set_touch_sens")
+		sens_row.add_child(slbl)
+		var ts_sl: HSlider = HSlider.new()
+		ts_sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ts_sl.min_value = 0.15
+		ts_sl.max_value = 1.40
+		ts_sl.step = 0.05
+		ts_sl.value = GameManager.touch_sensitivity
+		ts_sl.value_changed.connect(func(v: float) -> void:
+			GameManager.set_mobile_settings(v, GameManager.touch_controls_scale, GameManager.gyro_aim, GameManager.mobile_fps_limit)
+		)
+		sens_row.add_child(ts_sl)
+		game_vbox.add_child(sens_row)
+
+		var sc_row: HBoxContainer = HBoxContainer.new()
+		sc_row.add_theme_constant_override("separation", 12)
+		var sclbl: Label = Label.new()
+		sclbl.custom_minimum_size = Vector2(210, 0)
+		sclbl.text = LocalizationManager.t("set_touch_scale")
+		sc_row.add_child(sclbl)
+		var sc_sl: HSlider = HSlider.new()
+		sc_sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc_sl.min_value = 0.80
+		sc_sl.max_value = 1.30
+		sc_sl.step = 0.05
+		sc_sl.value = GameManager.touch_controls_scale
+		sc_sl.value_changed.connect(func(v: float) -> void:
+			GameManager.set_mobile_settings(GameManager.touch_sensitivity, v, GameManager.gyro_aim, GameManager.mobile_fps_limit)
+		)
+		sc_row.add_child(sc_sl)
+		game_vbox.add_child(sc_row)
+
+		var gyro_cb: CheckButton = CheckButton.new()
+		gyro_cb.text = LocalizationManager.t("set_gyro_aim")
+		gyro_cb.button_pressed = GameManager.gyro_aim
+		gyro_cb.toggled.connect(func(on: bool) -> void:
+			GameManager.set_mobile_settings(GameManager.touch_sensitivity, GameManager.touch_controls_scale, on, GameManager.mobile_fps_limit)
+		)
+		game_vbox.add_child(gyro_cb)
+
+
+func _rebuild_dossier() -> void:
+	var count: int = GameManager.get_collected_lore_count()
+	dossier_btn.text = LocalizationManager.t("menu_dossier", [count])
+	dossier_title.text = LocalizationManager.t("dossier_title", [count])
+	dossier_overview.text = LoreDatabase.get_project_overview()
+	for c: Node in dossier_list.get_children():
+		dossier_list.remove_child(c)
+		c.queue_free()
+	var entries: Array[Dictionary] = LoreDatabase.get_all_entries()
+	for entry: Dictionary in entries:
+		var lid: String = str(entry["id"])
+		var code: String = str(entry["code"])
+		var zone: String = str(entry["zone"])
+		var unlocked: bool = GameManager.is_lore_collected(lid)
+		var b: Button = Button.new()
+		b.text = ("%s // %s" % [code, zone]) if unlocked else LocalizationManager.t("dossier_locked_btn", [code])
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_stylebox_override("normal", _make_button_style(Color(0.06, 0.08, 0.11, 0.92), Color("#5fd987") if unlocked else Color("#333f50"), 6, 3 if unlocked else 1))
+		b.add_theme_stylebox_override("hover", _make_button_style(Color(0.14, 0.12, 0.07, 0.96), Color("#d99b26"), 6, 3))
+		b.pressed.connect(_select_dossier_entry.bind(lid))
+		dossier_list.add_child(b)
+	if not entries.is_empty():
+		_select_dossier_entry(str(entries[0]["id"]))
+
+
+func _select_dossier_entry(log_id: String) -> void:
+	var entry: Dictionary = LoreDatabase.get_entry(log_id)
+	if entry.is_empty():
+		return
+	var code: String = str(entry["code"])
+	var zone: String = str(entry["zone"])
+	if not GameManager.is_lore_collected(log_id):
+		var u_shift: int = int(entry.get("unlock_shift", 1))
+		if u_shift > 1:
+			dossier_detail.text = LocalizationManager.t("dossier_locked_shift_body", [code, str(entry["title"]), zone, u_shift])
+		else:
+			dossier_detail.text = LocalizationManager.t("dossier_locked_body", [code, str(entry["title"]), zone])
+		dossier_detail.modulate = Color("#c89e4a")
+		return
+	dossier_detail.text = "%s // %s\n%s\n%s\n\n%s" % [
+		code, zone, str(entry["title"]), LocalizationManager.t("dossier_source", [str(entry["author"])]), str(entry["body"])
+	]
+	dossier_detail.modulate = Color("#e2e7ee")
+
+
+func _on_quit_pressed() -> void:
+	get_tree().quit()
+
+
+func _on_ui_scale_changed(val: float) -> void:
+	ui_scale_value.text = "%d%%" % int(round(val * 100.0))
+
+
+func _on_gfx_quality_preview_changed(idx: int) -> void:
+	render_scale_opt.selected = clampi(idx, 0, 2)
+
+
+func _on_apply_display_pressed() -> void:
+	GameManager.settings["window_mode"] = win_mode_opt.selected
+	var r_idx: int = clampi(res_opt.selected, 0, GameManager.RESOLUTIONS.size() - 1)
+	GameManager.settings["resolution"] = GameManager.RESOLUTIONS[r_idx]
+	GameManager.settings["graphics_quality"] = clampi(gfx_quality_opt.selected, 0, 2)
+	if GameManager.is_mobile_platform():
+		var m_fps_vals: Array[int] = [30, 60]
+		GameManager.mobile_fps_limit = m_fps_vals[clampi(fps_limit_opt.selected, 0, 1)]
+		GameManager.settings["fps_limit"] = GameManager.mobile_fps_limit
+		var m_scales: Array[float] = [0.65, 0.75, 0.85, 1.0]
+		GameManager.settings["render_scale"] = m_scales[clampi(render_scale_opt.selected, 0, 3)]
+	else:
+		var fps_vals: Array[int] = [60, 120, 0]
+		GameManager.settings["fps_limit"] = fps_vals[clampi(fps_limit_opt.selected, 0, 2)]
+		var scales: Array[float] = [0.75, 0.85, 1.0]
+		GameManager.settings["render_scale"] = scales[clampi(render_scale_opt.selected, 0, 2)]
+	GameManager.settings["show_fps"] = show_fps_check.button_pressed
+	GameManager.settings["vsync"] = vsync_check.button_pressed
+	GameManager.settings["ui_scale"] = ui_scale_slider.value
+	GameManager.save_settings()
+	GameManager.apply_display_settings()
+	GameManager.apply_graphics_settings($WorldEnvironment, null, crt_rect.material as ShaderMaterial)
+	_update_status_line()
+
+
+func _on_vol_changed(val: float) -> void:
+	GameManager.settings["volume"] = val
+	AudioManager.set_master_volume(val)
+	GameManager.save_settings()
+	vol_value.text = "%d%%" % int(round(val * 100.0))
+
+
+func _on_sens_changed(val: float) -> void:
+	GameManager.settings["sensitivity"] = val / 1000.0
+	GameManager.save_settings()
+	sens_value.text = "%.1f" % val
+
+
+func _on_fov_changed(val: float) -> void:
+	GameManager.settings["fov"] = val
+	GameManager.save_settings()
+	fov_value.text = "%d°" % int(round(val))
+
+
+func _on_crt_toggled(enabled: bool) -> void:
+	GameManager.settings["crt_enabled"] = enabled
+	GameManager.save_settings()
+	_update_crt_param()
+
+
+func _on_assist_toggled(enabled: bool) -> void:
+	if GameManager.shift_level <= 1 and not GameManager.first_shift_completed:
+		return
+	GameManager.set_assist_enabled(enabled)

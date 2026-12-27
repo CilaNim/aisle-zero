@@ -1,0 +1,177 @@
+class_name ShaderPrewarmer
+extends CanvasLayer
+
+signal prewarm_finished()
+
+var _frames_left: int = 6
+var _crt_mat: ShaderMaterial = null
+var _curtain: ColorRect = null
+var _status_lbl: Label = null
+var _prewarm_rig: Node3D = null
+var _done: bool = false
+var _fading: bool = false
+
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_curtain = ColorRect.new()
+	_curtain.color = Color(0.012, 0.016, 0.022, 1.0)
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_curtain)
+
+	_status_lbl = Label.new()
+	_status_lbl.text = LocalizationManager.t("prewarm_label")
+	_status_lbl.set_anchors_preset(Control.PRESET_CENTER)
+	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_lbl.add_theme_font_size_override("font_size", 18)
+	_status_lbl.add_theme_color_override("font_color", Color("#d99b26"))
+	_status_lbl.position = Vector2(-240.0, -14.0)
+	_status_lbl.size = Vector2(480.0, 28.0)
+	_status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_status_lbl)
+
+
+func start_prewarm(crt_mat: ShaderMaterial) -> void:
+	_crt_mat = crt_mat
+	_frames_left = 6
+	_done = false
+	_fading = false
+	visible = true
+	if _crt_mat != null:
+		# Pulse dread/signal branches once under black curtain so pipeline cache compiles them
+		_crt_mat.set_shader_parameter("dread_aberration", 0.05)
+		_crt_mat.set_shader_parameter("signal_lost_amount", 0.05)
+	_mount_prewarm_rig()
+
+
+func _mount_prewarm_rig() -> void:
+	if _prewarm_rig != null:
+		_prewarm_rig.queue_free()
+		_prewarm_rig = null
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+	var cam: Camera3D = vp.get_camera_3d()
+	if cam == null:
+		return
+	_prewarm_rig = Node3D.new()
+	_prewarm_rig.name = "PrewarmRig"
+	var quad_mesh: BoxMesh = BoxMesh.new()
+	quad_mesh.size = Vector3(0.08, 0.08, 0.08)
+
+	# Warm world_wear_pbr, biomech carapace & wet tissue, soft_light_shaft, and projector textures
+	var mat_names: Array[String] = [
+		"concrete_floor", "concrete_wall", "rack_beam_orange_rust",
+		"entity_biomech_carapace", "entity_wet_tissue",
+		"entity_face_mask", "entity_face_lens",
+	]
+	for i: int in range(mat_names.size()):
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.mesh = quad_mesh
+		mi.position = Vector3(-0.32 + float(i) * 0.16, 0.0, -1.6)
+		mi.material_override = ProceduralMaterials.get_material(mat_names[i])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_prewarm_rig.add_child(mi)
+
+	var shaft_mi: MeshInstance3D = MeshInstance3D.new()
+	shaft_mi.mesh = quad_mesh
+	shaft_mi.position = Vector3(0.0, -0.14, -1.6)
+	shaft_mi.material_override = ProceduralMaterials.make_light_shaft_material(Color(0.72, 0.85, 0.81, 0.032))
+	shaft_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_prewarm_rig.add_child(shaft_mi)
+
+	# Warm v2.5 UV fluorescence shader and floor-hazard debris material
+	var uv_mat: ShaderMaterial = ShaderMaterial.new()
+	uv_mat.shader = load("res://shaders/uv_fluoresce.gdshader") as Shader
+	uv_mat.set_shader_parameter("glow_color", Color(0.616, 0.302, 1.0, 0.9))
+	uv_mat.set_shader_parameter("uv_active", 1.0)
+	var uv_mi: MeshInstance3D = MeshInstance3D.new()
+	uv_mi.mesh = quad_mesh
+	uv_mi.position = Vector3(-0.16, -0.14, -1.6)
+	uv_mi.material_override = uv_mat
+	uv_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_prewarm_rig.add_child(uv_mi)
+
+	var debris_mi: MeshInstance3D = MeshInstance3D.new()
+	debris_mi.mesh = MeshFactory.get_floor_hazard_debris_mesh()
+	debris_mi.position = Vector3(0.16, -0.14, -1.6)
+	debris_mi.scale = Vector3.ONE * 0.08
+	debris_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_prewarm_rig.add_child(debris_mi)
+
+	# Warm v4.0 CrawlwayFrame & SentinelDrone materials/meshes
+	var cw_mi: MeshInstance3D = MeshInstance3D.new()
+	cw_mi.mesh = MeshFactory.get_crawlway_frame_mesh()
+	cw_mi.position = Vector3(-0.32, -0.14, -1.6)
+	cw_mi.scale = Vector3.ONE * 0.05
+	cw_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_prewarm_rig.add_child(cw_mi)
+
+	var dr_node: Node3D = MeshFactory.create_sentinel_drone()
+	dr_node.position = Vector3(0.32, -0.14, -1.6)
+	dr_node.scale = Vector3.ONE * 0.06
+	var dr_spot: SpotLight3D = dr_node.find_child("ScannerSpot", true, false) as SpotLight3D
+	if dr_spot != null:
+		dr_spot.visible = false
+	_prewarm_rig.add_child(dr_node)
+
+	# Touch cached LightProjectors gobos so they are ready before first frame
+	LightProjectors.get_flashlight_gobo()
+	LightProjectors.get_fluorescent_tube_gobo()
+	LightProjectors.get_industrial_cage_gobo()
+
+	if ClassDB.class_exists("Trail3D"):
+		var tr_node: Node = ClassDB.instantiate("Trail3D")
+		if tr_node is Node3D:
+			var t3d: Node3D = tr_node as Node3D
+			t3d.position = Vector3(0.0, 0.14, -1.6)
+			t3d.set("emitting", true)
+			t3d.set("lifetime", 0.10)
+			_prewarm_rig.add_child(t3d)
+
+	cam.add_child(_prewarm_rig)
+
+
+func _cleanup_prewarm_rig() -> void:
+	if _prewarm_rig != null:
+		_prewarm_rig.queue_free()
+		_prewarm_rig = null
+
+
+func _process(_delta: float) -> void:
+	if _done or _fading:
+		return
+	_frames_left -= 1
+	if _frames_left == 2 and _crt_mat != null:
+		_crt_mat.set_shader_parameter("dread_aberration", 0.0)
+		_crt_mat.set_shader_parameter("signal_lost_amount", 0.0)
+	if _frames_left <= 0:
+		_finish_prewarm()
+
+
+func _finish_prewarm() -> void:
+	_fading = true
+	_cleanup_prewarm_rig()
+	if _crt_mat != null:
+		_crt_mat.set_shader_parameter("dread_aberration", 0.0)
+		_crt_mat.set_shader_parameter("signal_lost_amount", 0.0)
+	var tw: Tween = create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_curtain, "modulate:a", 0.0, 0.25)
+	tw.tween_property(_status_lbl, "modulate:a", 0.0, 0.20)
+	tw.chain().tween_callback(func() -> void:
+		_done = true
+		visible = false
+		prewarm_finished.emit()
+	)
+
+
+func is_prewarm_done() -> bool:
+	return _done
+
+
+func set_status_text(txt: String) -> void:
+	if _status_lbl != null:
+		_status_lbl.text = txt

@@ -1,0 +1,150 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/end_screen.gd" id="1_es"]
+
+[node name="EndScreen" type="Control"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_es")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.02, 0.028, 0.78)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterPanel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(680, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/CenterPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 32
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 32
+
+[node name="VBox" type="VBoxContainer" parent="Center/CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "СМЕНА ЗАВЕРШЕНА"
+horizontal_alignment = 1
+
+[node name="EndingBadgeLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37, 0.85, 0.53, 1)
+theme_override_font_sizes/font_size = 16
+text = "ИСТИННЫЙ ФИНАЛ"
+horizontal_alignment = 1
+
+[node name="StorySubtitleLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 18
+text = "ОТЧЁТ VECTRA LOGISTICS"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="StoryReportLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+custom_minimum_size = Vector2(600, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.82, 0.88, 0.96)
+theme_override_font_sizes/font_size = 16
+text = "Сводка протокола..."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="StatsLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.87, 0.9, 1)
+theme_override_font_sizes/font_size = 19
+text = "Смена: 01"
+horizontal_alignment = 1
+
+[node name="RankLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.78, 0.34, 1)
+theme_override_font_sizes/font_size = 24
+text = "РАНГ: —"
+horizontal_alignment = 1
+
+[node name="EconomyLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.86, 1, 0.96)
+theme_override_font_sizes/font_size = 16
+text = "ПРОТОКОЛ // +0 CR // БАЛАНС: 0 CR"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="DiffCaption" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.74, 0.78, 1)
+theme_override_font_sizes/font_size = 15
+text = "Сложность следующей смены (кумулятивное усложнение сохраняется)"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="DiffRow" type="HBoxContainer" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="EasyBtn" type="Button" parent="Center/CenterPanel/Margin/VBox/DiffRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "ЛЁГКИЙ"
+
+[node name="StdBtn" type="Button" parent="Center/CenterPanel/Margin/VBox/DiffRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "СТАНДАРТ"
+
+[node name="HardBtn" type="Button" parent="Center/CenterPanel/Margin/VBox/DiffRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "ЖЁСТКИЙ"
+
+[node name="NightBtn" type="Button" parent="Center/CenterPanel/Margin/VBox/DiffRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "КОШМАР"
+
+[node name="PrimaryButton" type="Button" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "СЛЕДУЮЩАЯ СМЕНА (СМЕНА 02)"
+
+[node name="GearButton" type="Button" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "СНАРЯЖЕНИЕ VECTRA"
+
+[node name="MenuButton" type="Button" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "В ГЛАВНОЕ МЕНЮ"

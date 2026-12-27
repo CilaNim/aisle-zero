@@ -1,0 +1,289 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/mobile_controls_ui.gd" id="1_mc"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area_margin.gd" id="2_sam"]
+
+[node name="MobileControlsUI" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_mc")
+
+[node name="JoystickCanvas" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SafeAreaMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 18
+script = ExtResource("2_sam")
+
+[node name="GameplayRoot" type="Control" parent="SafeAreaMargin"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TopLeftRow" type="HBoxContainer" parent="SafeAreaMargin/GameplayRoot"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 340.0
+offset_top = 6.0
+offset_right = 560.0
+offset_bottom = 66.0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="PauseBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/TopLeftRow"]
+custom_minimum_size = Vector2(64, 56)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "II"
+
+[node name="TasksBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/TopLeftRow"]
+custom_minimum_size = Vector2(96, 56)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 15
+text = "ЗАДАЧИ"
+
+[node name="TopRightRow" type="HBoxContainer" parent="SafeAreaMargin/GameplayRoot"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -120.0
+offset_top = 6.0
+offset_right = 0.0
+offset_bottom = 66.0
+grow_horizontal = 0
+mouse_filter = 2
+alignment = 2
+
+[node name="MicPttBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/TopRightRow"]
+visible = false
+custom_minimum_size = Vector2(96, 56)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 15
+text = "МИК"
+
+[node name="CarryRow" type="HBoxContainer" parent="SafeAreaMargin/GameplayRoot"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -520.0
+offset_top = -84.0
+offset_right = -260.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="DropBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/CarryRow"]
+visible = false
+custom_minimum_size = Vector2(118, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "ПОСТАВИТЬ"
+
+[node name="ThrowBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/CarryRow"]
+visible = false
+custom_minimum_size = Vector2(118, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "БРОСИТЬ"
+
+[node name="RightArc" type="VBoxContainer" parent="SafeAreaMargin/GameplayRoot"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -252.0
+offset_top = -266.0
+offset_right = 0.0
+offset_bottom = -8.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="ActionBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/RightArc"]
+visible = false
+custom_minimum_size = Vector2(128, 88)
+layout_mode = 2
+size_flags_horizontal = 8
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "ВЗЯТЬ"
+
+[node name="HoldBar" type="ProgressBar" parent="SafeAreaMargin/GameplayRoot/RightArc/ActionBtn"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = -10.0
+offset_right = -6.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+max_value = 100.0
+show_percentage = false
+
+[node name="MidRow" type="HBoxContainer" parent="SafeAreaMargin/GameplayRoot/RightArc"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="UvBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/RightArc/MidRow"]
+custom_minimum_size = Vector2(64, 56)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "УФ"
+
+[node name="DynamoBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/RightArc/MidRow"]
+custom_minimum_size = Vector2(68, 56)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "ЗАРЯД"
+
+[node name="OverloadBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/RightArc/MidRow"]
+custom_minimum_size = Vector2(68, 56)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "ВСПЫШ"
+
+[node name="BottomRow" type="HBoxContainer" parent="SafeAreaMargin/GameplayRoot/RightArc"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="CrouchBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/RightArc/BottomRow"]
+custom_minimum_size = Vector2(72, 68)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "ПРИСЕД"
+
+[node name="FlashBtn" type="Button" parent="SafeAreaMargin/GameplayRoot/RightArc/BottomRow"]
+custom_minimum_size = Vector2(72, 68)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "СВЕТ"
+
+[node name="BreathBtn" type="Button" parent="SafeAreaMargin/GameplayRoot"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -140.0
+offset_top = -124.0
+offset_right = 140.0
+offset_bottom = -44.0
+grow_horizontal = 2
+grow_vertical = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "ЗАДЕРЖАТЬ ДЫХАНИЕ"
+
+[node name="SpectatorTouchBar" type="PanelContainer" parent="SafeAreaMargin"]
+visible = false
+custom_minimum_size = Vector2(680, 122)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 8
+
+[node name="Margin" type="MarginContainer" parent="SafeAreaMargin/SpectatorTouchBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="SafeAreaMargin/SpectatorTouchBar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NavRow" type="HBoxContainer" parent="SafeAreaMargin/SpectatorTouchBar/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PrevBtn" type="Button" parent="SafeAreaMargin/SpectatorTouchBar/Margin/VBox/NavRow"]
+custom_minimum_size = Vector2(104, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "< CAM"
+
+[node name="NextBtn" type="Button" parent="SafeAreaMargin/SpectatorTouchBar/Margin/VBox/NavRow"]
+custom_minimum_size = Vector2(104, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "CAM >"
+
+[node name="TeamBtn" type="Button" parent="SafeAreaMargin/SpectatorTouchBar/Margin/VBox/NavRow"]
+custom_minimum_size = Vector2(120, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "TEAM"
+
+[node name="PingBtn" type="Button" parent="SafeAreaMargin/SpectatorTouchBar/Margin/VBox/NavRow"]
+custom_minimum_size = Vector2(104, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "PING"
+
+[node name="IntercomBtn" type="Button" parent="SafeAreaMargin/SpectatorTouchBar/Margin/VBox/NavRow"]
+custom_minimum_size = Vector2(116, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "INTERCOM"
+
+[node name="CamRow" type="HBoxContainer" parent="SafeAreaMargin/SpectatorTouchBar/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6

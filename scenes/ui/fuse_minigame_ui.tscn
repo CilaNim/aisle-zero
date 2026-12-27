@@ -1,0 +1,89 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/fuse_minigame_ui.gd" id="1_fm"]
+
+[node name="FuseMinigameUI" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_fm")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterPanel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/CenterPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 30
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 30
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="Center/CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="TitleLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 1)
+theme_override_font_sizes/font_size = 28
+text = "ЭЛЕКТРОЩИТОК // ПЕРЕЗАПУСК"
+horizontal_alignment = 1
+
+[node name="CodeLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "КОД ЗАПУСКА: 1 - 2 - 3 - 4"
+horizontal_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ВВЕДИТЕ ПОСЛЕДОВАТЕЛЬНОСТЬ (0 / 4)"
+horizontal_alignment = 1
+
+[node name="SwitchRow" type="HBoxContainer" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Btn1" type="Button" parent="Center/CenterPanel/Margin/VBox/SwitchRow"]
+custom_minimum_size = Vector2(96, 62)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "1"
+
+[node name="Btn2" type="Button" parent="Center/CenterPanel/Margin/VBox/SwitchRow"]
+custom_minimum_size = Vector2(96, 62)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "2"
+
+[node name="Btn3" type="Button" parent="Center/CenterPanel/Margin/VBox/SwitchRow"]
+custom_minimum_size = Vector2(96, 62)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "3"
+
+[node name="Btn4" type="Button" parent="Center/CenterPanel/Margin/VBox/SwitchRow"]
+custom_minimum_size = Vector2(96, 62)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "4"
+
+[node name="CloseButton" type="Button" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "[ESC] ОТОЙТИ"

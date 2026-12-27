@@ -1,0 +1,393 @@
+[gd_scene load_steps=26 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/warehouse_builder.gd" id="1_wb"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/entity.tscn" id="3_entity"]
+[ext_resource type="Shader" path="res://shaders/aisle_zero_crt.gdshader" id="4_crt"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/fuse_minigame_ui.tscn" id="6_fuse"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="7_pause"]
+[ext_resource type="PackedScene" path="res://scenes/ui/end_screen.tscn" id="8_end"]
+[ext_resource type="Script" path="res://scripts/world/lighting_controller.gd" id="9_lc"]
+[ext_resource type="Script" path="res://scripts/player/guidance_system.gd" id="10_gs"]
+[ext_resource type="Script" path="res://scripts/world/intro_scare_controller.gd" id="11_is"]
+[ext_resource type="PackedScene" path="res://scenes/ui/lore_reader_ui.tscn" id="12_lore"]
+[ext_resource type="Script" path="res://scripts/world/shader_prewarmer.gd" id="13_pw"]
+[ext_resource type="Script" path="res://scripts/world/shift_event_controller.gd" id="14_se"]
+[ext_resource type="Script" path="res://scripts/world/uv_reveal_system.gd" id="15_uv"]
+[ext_resource type="PackedScene" path="res://scenes/ui/security_console_ui.tscn" id="16_scui"]
+[ext_resource type="PackedScene" path="res://scenes/ui/vectra_upgrade_ui.tscn" id="17_vui"]
+[ext_resource type="PackedScene" path="res://scenes/ui/manual_book_ui.tscn" id="18_mbui"]
+[ext_resource type="Script" path="res://scripts/player/spectator_controller.gd" id="19_sc"]
+[ext_resource type="PackedScene" path="res://scenes/ui/spectator_ui.tscn" id="20_sui"]
+[ext_resource type="PackedScene" path="res://scenes/ui/achievement_toast.tscn" id="21_at"]
+[ext_resource type="PackedScene" path="res://scenes/ui/mobile_controls_ui.tscn" id="22_mc"]
+
+[sub_resource type="GDScript" id="GDScript_game_root"]
+script/source = "extends Node3D
+
+const PLAYER_SCENE: PackedScene = preload(\"res://scenes/player.tscn\")
+
+@onready var warehouse: WarehouseBuilder = $WarehouseBuilder
+@onready var lighting_controller: LightingController = $LightingController
+@onready var intro_scare: IntroScareController = $IntroScareController
+@onready var players_root: Node3D = $PlayersRoot
+@onready var player_spawner: MultiplayerSpawner = $PlayerSpawner
+@onready var entity: EntityAI = $Entity
+@onready var guidance_system: GuidanceSystem = $GuidanceSystem
+@onready var spectator_controller: SpectatorController = $SpectatorController
+@onready var crt_rect: ColorRect = $CrtLayer/CrtRect
+@onready var hud: HUDController = $UILayer/HUD
+@onready var fuse_ui: FuseMinigameUI = $UILayer/FuseMinigameUI
+@onready var pause_menu: PauseMenu = $UILayer/PauseMenu
+@onready var lore_ui: LoreReaderUI = $UILayer/LoreReaderUI
+@onready var end_screen: EndScreen = $UILayer/EndScreen
+@onready var security_console_ui: SecurityConsoleUI = $UILayer/SecurityConsoleUI
+@onready var vectra_ui: VectraUpgradeUI = $UILayer/VectraUpgradeUI
+@onready var manual_book_ui: ManualBookUI = $UILayer/ManualBookUI
+@onready var spectator_ui: SpectatorUI = $UILayer/SpectatorUI
+@onready var mobile_controls: MobileControlsUI = $UILayer/MobileControlsUI
+@onready var prewarmer: ShaderPrewarmer = $ShaderPrewarmer
+@onready var shift_events: ShiftEventController = $ShiftEventController
+
+var player: PlayerController = null
+var acoustic_sensor: AcousticSensor = null
+var _crt_mat: ShaderMaterial = null
+var _sensor_pulse: float = 0.0
+var _intro_pulse: float = 0.0
+var _local_wired: bool = false
+
+
+func _ready() -> void:
+	if crt_rect != null and crt_rect.material is ShaderMaterial:
+		_crt_mat = crt_rect.material as ShaderMaterial
+		_crt_mat.set_shader_parameter(\"crt_enabled\", bool(GameManager.settings.get(\"crt_enabled\", true)))
+		_crt_mat.set_shader_parameter(\"danger_pulse\", 0.0)
+		_crt_mat.set_shader_parameter(\"dread_aberration\", 0.0)
+		_crt_mat.set_shader_parameter(\"signal_lost_amount\", 0.0)
+
+	if players_root != null:
+		players_root.child_entered_tree.connect(_on_player_node_entered)
+
+	if NetworkManager.is_online():
+		NetworkManager.peer_dropped_in_game.connect(_on_peer_dropped)
+		NetworkManager.player_status_changed.connect(_on_player_status_changed)
+
+	if spectator_controller != null and spectator_ui != null:
+		spectator_controller.spectator_state_updated.connect(spectator_ui.update_state)
+	if spectator_controller != null and mobile_controls != null:
+		spectator_controller.spectator_state_updated.connect(mobile_controls.set_spectator_mode)
+	if mobile_controls != null:
+		mobile_controls.pause_requested.connect(func() -> void:
+			if pause_menu != null and pause_menu.has_method(\"open_from_os_pause\"):
+				pause_menu.call(\"open_from_os_pause\")
+		)
+		mobile_controls.tasks_toggle_requested.connect(func() -> void:
+			if hud != null and hud.has_method(\"toggle_clipboard\"):
+				hud.call(\"toggle_clipboard\")
+		)
+
+	if warehouse != null and fuse_ui != null:
+		warehouse.fuse_box_requested.connect(fuse_ui.open_for_fuse_box)
+	if warehouse != null and lore_ui != null:
+		warehouse.lore_terminal_requested.connect(lore_ui.open_log)
+	if warehouse != null and security_console_ui != null:
+		warehouse.security_console_requested.connect(security_console_ui.open_for_console)
+	if warehouse != null and vectra_ui != null:
+		warehouse.vectra_terminal_requested.connect(func() -> void: vectra_ui.open_terminal(false))
+	if warehouse != null and manual_book_ui != null and warehouse.has_signal(\"manual_book_requested\"):
+		warehouse.connect(\"manual_book_requested\", func() -> void: manual_book_ui.open_manual(0))
+	if end_screen != null and vectra_ui != null:
+		end_screen.gear_requested.connect(func() -> void: vectra_ui.open_terminal(true))
+	if warehouse != null and hud != null:
+		if warehouse.has_signal(\"upload_ready_requested\"):
+			warehouse.connect(\"upload_ready_requested\", func(_tid: String) -> void: hud.show_mechanic_alert(LocalizationManager.t(\"hud_upload_ready\"), false, 3.5))
+		if warehouse.has_signal(\"clamp_warning_changed\"):
+			warehouse.connect(\"clamp_warning_changed\", hud.set_clamp_warning)
+
+	if pause_menu != null:
+		pause_menu.crt_setting_changed.connect(_on_crt_setting_changed)
+		if pause_menu.has_signal(\"graphics_setting_changed\"):
+			pause_menu.connect(\"graphics_setting_changed\", _on_graphics_setting_changed)
+
+	GameManager.apply_graphics_settings($WorldEnvironment, lighting_controller, _crt_mat)
+
+	if lighting_controller != null:
+		lighting_controller.apply_shift_decay(ShiftDecayData.get_decay_config(GameManager.shift_level), $WorldEnvironment)
+
+	if entity != null and warehouse != null:
+		entity.call_deferred(\"adjust_patrol_points_for_obstacles\", warehouse.get_active_obstacles())
+
+	if shift_events != null:
+		if hud != null:
+			shift_events.countdown_updated.connect(hud.update_countdown)
+			shift_events.shift_event_banner.connect(hud.show_shift_event_banner)
+
+	if intro_scare != null:
+		if hud != null:
+			intro_scare.alert_banner_requested.connect(hud.show_intro_alert)
+			intro_scare.briefing_finished.connect(hud.hide_shift_briefing)
+		intro_scare.intro_finished.connect(func() -> void:
+			if guidance_system != null and guidance_system.has_method(\"set_intro_finished\"):
+				guidance_system.call(\"set_intro_finished\", true)
+		)
+		intro_scare.danger_pulse_override.connect(_on_intro_pulse_override)
+
+	_spawn_players_if_authority()
+
+	if prewarmer != null:
+		prewarmer.prewarm_finished.connect(func() -> void:
+			if intro_scare != null and player != null:
+				intro_scare.begin_intro()
+		)
+		prewarmer.start_prewarm(_crt_mat)
+
+	AudioManager.start_ambient()
+	if GameManager.current_state != GameManager.GameState.PLAYING:
+		GameManager.set_state(GameManager.GameState.PLAYING)
+
+
+func _spawn_players_if_authority() -> void:
+	if players_root == null:
+		return
+	if not NetworkManager.is_online():
+		var p: PlayerController = PLAYER_SCENE.instantiate() as PlayerController
+		p.name = \"1\"
+		p.position = Vector3(4.0, 0.1, 4.0)
+		p.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		players_root.add_child(p)
+		return
+	if NetworkManager.is_authority():
+		for pid_v: Variant in NetworkManager.players.keys():
+			var pid: int = int(pid_v)
+			if players_root.get_node_or_null(str(pid)) != null:
+				continue
+			var p: PlayerController = PLAYER_SCENE.instantiate() as PlayerController
+			p.name = str(pid)
+			p.position = NetworkManager.get_spawn_position(pid)
+			p.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+			players_root.add_child(p, true)
+
+
+func _on_player_node_entered(node: Node) -> void:
+	if not (node is PlayerController):
+		return
+	call_deferred(\"_try_wire_local_player\", node)
+
+
+func _try_wire_local_player(node: Node) -> void:
+	if _local_wired or not is_instance_valid(node) or not (node is PlayerController):
+		return
+	var pc: PlayerController = node as PlayerController
+	if not pc.is_local_player():
+		return
+	_local_wired = true
+	player = pc
+	acoustic_sensor = pc.get_node_or_null(\"AcousticSensor\") as AcousticSensor
+
+	if hud != null:
+		player.prompt_updated.connect(hud.set_prompt)
+		player.hold_progress_updated.connect(hud.set_hold_progress)
+		player.hud_stats_updated.connect(hud.update_player_stats)
+		if player.has_signal(\"tactical_hud_updated\"):
+			player.connect(\"tactical_hud_updated\", hud.update_tactical_hud)
+		hud.set_pelengator_targets(player, entity)
+	if mobile_controls != null:
+		mobile_controls.setup(player, spectator_controller)
+		player.prompt_updated.connect(mobile_controls.set_prompt_text)
+		player.hold_progress_updated.connect(mobile_controls.set_hold_progress)
+		if player.has_signal(\"mobile_context_updated\"):
+			player.connect(\"mobile_context_updated\", mobile_controls.set_context_state)
+	player.dread_vfx_updated.connect(_on_dread_vfx_updated)
+	player.local_player_captured.connect(_on_local_player_captured)
+
+	if acoustic_sensor != null:
+		acoustic_sensor.sensor_updated.connect(_on_sensor_updated)
+
+	if guidance_system != null:
+		if hud != null:
+			guidance_system.hint_updated.connect(hud.set_guidance_hint)
+			guidance_system.assist_visibility_changed.connect(hud.set_assist_visible)
+		guidance_system.setup(player, entity, warehouse)
+
+	if intro_scare != null:
+		intro_scare.setup(player, entity, lighting_controller, warehouse, prewarmer == null)
+		if prewarmer != null and prewarmer.is_prewarm_done():
+			intro_scare.begin_intro()
+
+	if shift_events != null:
+		shift_events.setup(lighting_controller, $WorldEnvironment, acoustic_sensor, intro_scare)
+
+	if player.has_method(\"apply_graphics_quality\"):
+		player.call(\"apply_graphics_quality\", int(GameManager.settings.get(\"graphics_quality\", 1)))
+
+
+func _on_local_player_captured() -> void:
+	if spectator_controller != null and NetworkManager.is_online():
+		if hud != null:
+			hud.visible = false
+		spectator_controller.activate(player, warehouse)
+
+
+func _on_player_status_changed(peer_id: int, alive: bool) -> void:
+	if not alive and peer_id == NetworkManager.get_local_peer_id():
+		if spectator_controller != null and not spectator_controller.is_active():
+			if player != null:
+				player.set(\"net_is_alive\", false)
+			if hud != null:
+				hud.visible = false
+			spectator_controller.activate(player, warehouse)
+
+
+func _on_peer_dropped(peer_id: int) -> void:
+	if players_root == null:
+		return
+	var pnode: Node = players_root.get_node_or_null(str(peer_id))
+	if pnode != null:
+		if pnode.has_method(\"force_drop_carried_item_for_network\"):
+			pnode.call(\"force_drop_carried_item_for_network\")
+		pnode.queue_free()
+
+
+func _on_sensor_updated(current_db: float, status_text: String, danger_pulse: float) -> void:
+	_sensor_pulse = danger_pulse
+	if hud != null:
+		hud.update_acoustic_sensor(current_db, status_text, danger_pulse)
+	if _crt_mat != null:
+		_crt_mat.set_shader_parameter(\"danger_pulse\", maxf(_sensor_pulse, _intro_pulse))
+
+
+func _on_intro_pulse_override(value: float) -> void:
+	_intro_pulse = value
+	if _crt_mat != null:
+		_crt_mat.set_shader_parameter(\"danger_pulse\", maxf(_sensor_pulse, _intro_pulse))
+
+
+func _on_dread_vfx_updated(aberration: float, signal_lost: float) -> void:
+	if _crt_mat != null:
+		_crt_mat.set_shader_parameter(\"dread_aberration\", clampf(aberration, 0.0, 1.0))
+		_crt_mat.set_shader_parameter(\"signal_lost_amount\", clampf(signal_lost, 0.0, 1.0))
+
+
+func _on_crt_setting_changed(enabled: bool) -> void:
+	if _crt_mat != null:
+		_crt_mat.set_shader_parameter(\"crt_enabled\", enabled)
+
+
+func _on_graphics_setting_changed() -> void:
+	GameManager.apply_graphics_settings($WorldEnvironment, lighting_controller, _crt_mat)
+	if player != null and player.has_method(\"apply_graphics_quality\"):
+		player.call(\"apply_graphics_quality\", int(GameManager.settings.get(\"graphics_quality\", 1)))
+	if hud != null and hud.has_method(\"refresh_fps_visibility\"):
+		hud.call(\"refresh_fps_visibility\")
+"
+
+[sub_resource type="Environment" id="Environment_game"]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.0392157, 0.0588235, 0.0941176, 1)
+ambient_light_energy = 0.1
+tonemap_mode = 4
+tonemap_exposure = 1.05
+tonemap_agx_contrast = 1.24
+ssao_enabled = false
+ssao_radius = 1.2
+ssao_intensity = 1.4
+glow_enabled = true
+glow_intensity = 0.48
+glow_bloom = 0.14
+glow_hdr_threshold = 1.05
+fog_enabled = true
+fog_light_color = Color(0.027451, 0.0392157, 0.0627451, 1)
+fog_density = 0.038
+volumetric_fog_enabled = false
+volumetric_fog_density = 0.022
+volumetric_fog_albedo = Color(0.0431373, 0.0666667, 0.109804, 1)
+volumetric_fog_anisotropy = 0.62
+volumetric_fog_length = 34.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_game_crt"]
+shader = ExtResource("4_crt")
+shader_parameter/crt_enabled = true
+shader_parameter/fast_mode = false
+shader_parameter/danger_pulse = 0.0
+shader_parameter/grain_strength = 0.032
+shader_parameter/dread_aberration = 0.0
+shader_parameter/signal_lost_amount = 0.0
+
+[node name="Game" type="Node3D"]
+script = SubResource("GDScript_game_root")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_game")
+
+[node name="WarehouseBuilder" type="Node3D" parent="."]
+script = ExtResource("1_wb")
+
+[node name="LightingController" type="Node3D" parent="."]
+script = ExtResource("9_lc")
+
+[node name="IntroScareController" type="Node" parent="."]
+script = ExtResource("11_is")
+
+[node name="ShiftEventController" type="Node" parent="."]
+script = ExtResource("14_se")
+
+[node name="GuidanceSystem" type="Node3D" parent="."]
+script = ExtResource("10_gs")
+
+[node name="UVRevealSystem" type="Node3D" parent="."]
+script = ExtResource("15_uv")
+
+[node name="PlayersRoot" type="Node3D" parent="."]
+
+[node name="PlayerSpawner" type="MultiplayerSpawner" parent="."]
+_spawnable_scenes = PackedStringArray("res://scenes/player.tscn")
+spawn_path = NodePath("../PlayersRoot")
+
+[node name="SpectatorController" type="Node3D" parent="."]
+script = ExtResource("19_sc")
+
+[node name="Entity" parent="." instance=ExtResource("3_entity")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 0.1, 42)
+
+[node name="CrtLayer" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="CrtRect" type="ColorRect" parent="CrtLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_game_crt")
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="HUD" parent="UILayer" instance=ExtResource("5_hud")]
+
+[node name="MobileControlsUI" parent="UILayer" instance=ExtResource("22_mc")]
+
+[node name="FuseMinigameUI" parent="UILayer" instance=ExtResource("6_fuse")]
+
+[node name="PauseMenu" parent="UILayer" instance=ExtResource("7_pause")]
+
+[node name="LoreReaderUI" parent="UILayer" instance=ExtResource("12_lore")]
+
+[node name="EndScreen" parent="UILayer" instance=ExtResource("8_end")]
+
+[node name="SecurityConsoleUI" parent="UILayer" instance=ExtResource("16_scui")]
+
+[node name="VectraUpgradeUI" parent="UILayer" instance=ExtResource("17_vui")]
+
+[node name="ManualBookUI" parent="UILayer" instance=ExtResource("18_mbui")]
+
+[node name="SpectatorUI" parent="UILayer" instance=ExtResource("20_sui")]
+
+[node name="AchievementToast" parent="UILayer" instance=ExtResource("21_at")]
+
+[node name="ShaderPrewarmer" type="CanvasLayer" parent="."]
+script = ExtResource("13_pw")

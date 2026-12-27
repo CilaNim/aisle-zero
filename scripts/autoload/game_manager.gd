@@ -1,0 +1,995 @@
+extends Node
+
+enum GameState { MENU, PLAYING, PAUSED, MINIGAME, JUMPSCARE, VICTORY, GAME_OVER }
+enum DifficultyPreset { EASY, STANDARD, HARD, NIGHTMARE }
+enum GraphicsQuality { LOW, MEDIUM, HIGH }
+
+const SETTINGS_PATH: String = "user://settings.cfg"
+
+const RESOLUTIONS: Array[String] = [
+	"auto",
+	"1280x720",
+	"1366x768",
+	"1440x900",
+	"1600x900",
+	"1680x1050",
+	"1920x1080",
+	"1920x1200",
+	"2160x1440",
+	"2256x1504",
+	"2560x1080",
+	"2560x1440",
+	"2560x1600",
+	"2880x1800",
+	"3000x2000",
+	"3200x1800",
+	"3440x1440",
+	"3840x2160",
+]
+
+const DIFFICULTY_DATA: Dictionary = {
+	DifficultyPreset.EASY: {
+		"name": "ЛЁГКИЙ",
+		"role": "СТАЖЁР",
+		"speed_mult": 0.82,
+		"hearing_mult": 0.78,
+		"wall_penetration": 0.58,
+		"vision_mult": 0.80,
+		"flashlight_beam_range": 0.0,
+		"alert_delay": 0.65,
+		"search_probes": 2,
+		"locker_check_chance": 0.15,
+		"stalk_chance": 0.0,
+		"aggression_gain_mult": 0.75,
+		"battery_drain_mult": 0.75,
+		"task_time_mult": 0.85,
+		"grace_period": 20.0,
+		"shift_speed_step": 0.08,
+		"shift_battery_penalty": 8.0,
+	},
+	DifficultyPreset.STANDARD: {
+		"name": "СТАНДАРТ",
+		"role": "КЛАДОВЩИК",
+		"speed_mult": 1.00,
+		"hearing_mult": 1.00,
+		"wall_penetration": 0.65,
+		"vision_mult": 1.00,
+		"flashlight_beam_range": 6.5,
+		"alert_delay": 0.45,
+		"search_probes": 2,
+		"locker_check_chance": 0.38,
+		"stalk_chance": 0.25,
+		"aggression_gain_mult": 1.00,
+		"battery_drain_mult": 1.00,
+		"task_time_mult": 1.00,
+		"grace_period": 15.0,
+		"shift_speed_step": 0.12,
+		"shift_battery_penalty": 12.0,
+	},
+	DifficultyPreset.HARD: {
+		"name": "ЖЁСТКИЙ",
+		"role": "НОЧНАЯ СМЕНА",
+		"speed_mult": 1.14,
+		"hearing_mult": 1.28,
+		"wall_penetration": 0.78,
+		"vision_mult": 1.22,
+		"flashlight_beam_range": 9.5,
+		"alert_delay": 0.26,
+		"search_probes": 3,
+		"locker_check_chance": 0.68,
+		"stalk_chance": 0.52,
+		"aggression_gain_mult": 1.35,
+		"battery_drain_mult": 1.25,
+		"task_time_mult": 1.15,
+		"grace_period": 10.0,
+		"shift_speed_step": 0.14,
+		"shift_battery_penalty": 14.0,
+	},
+	DifficultyPreset.NIGHTMARE: {
+		"name": "КОШМАР",
+		"role": "ПРОТОКОЛ 00",
+		"speed_mult": 1.24,
+		"hearing_mult": 1.50,
+		"wall_penetration": 0.90,
+		"vision_mult": 1.40,
+		"flashlight_beam_range": 13.0,
+		"alert_delay": 0.14,
+		"search_probes": 4,
+		"locker_check_chance": 0.92,
+		"stalk_chance": 0.78,
+		"aggression_gain_mult": 1.75,
+		"battery_drain_mult": 1.45,
+		"task_time_mult": 1.25,
+		"grace_period": 6.0,
+		"shift_speed_step": 0.15,
+		"shift_battery_penalty": 15.0,
+	},
+}
+
+signal state_changed(new_state: GameState)
+signal shift_ended(victory: bool, stats: Dictionary)
+signal assist_setting_changed(active: bool)
+signal difficulty_changed(preset: DifficultyPreset)
+signal display_settings_applied()
+signal graphics_settings_applied(quality: GraphicsQuality)
+signal lore_collected(log_id: String, total_collected: int)
+signal credits_changed(new_amount: int)
+signal upgrades_changed()
+signal mutators_changed()
+signal achievement_unlocked(ach_id: String)
+signal app_focus_lost()
+signal mobile_ui_mode_changed(enabled: bool)
+signal back_button_pressed()
+
+var current_state: GameState = GameState.MENU
+var mobile_preview_mode: bool = false
+var touch_sensitivity: float = 0.45
+var touch_controls_scale: float = 1.0
+var gyro_aim: bool = false
+var mobile_fps_limit: int = 60
+var first_launch_mobile_init: bool = false
+var current_difficulty: DifficultyPreset = DifficultyPreset.STANDARD
+var shift_level: int = 1
+var max_unlocked_shift: int = 1
+var first_shift_completed: bool = false
+var campaign_completed: bool = false
+var true_ending_unlocked: bool = false
+var best_shift_completed: int = 0
+var lore_collected_ids: Array[String] = []
+var credits: int = 0
+var purchased_upgrades: Array[String] = []
+var active_mutators: Array[String] = []
+var unlocked_achievements: Array[String] = []
+var mic_mode: int = 1
+var mic_threshold: float = 0.09
+var _crawlway_uses_this_shift: int = 0
+var active_protocol_id: String = "proto_ghost"
+var flashlight_on_seconds: float = 0.0
+var new_lore_this_shift: int = 0
+var last_shift_summary: Dictionary = {}
+var player_nickname: String = ""
+var settings: Dictionary = {
+	"volume": 0.85,
+	"sensitivity": 0.0022,
+	"fov": 78.0,
+	"crt_enabled": true,
+	"assist_enabled": false,
+	"window_mode": 0,
+	"resolution": "1920x1080",
+	"vsync": true,
+	"render_scale": 0.85,
+	"ui_scale": 1.0,
+	"graphics_quality": 1,
+	"fps_limit": 60,
+	"show_fps": false,
+}
+var stats: Dictionary = {
+	"elapsed_time": 0.0,
+	"noise_alerts": 0,
+	"detections": 0,
+	"shift_level": 1,
+	"difficulty": "СТАНДАРТ",
+}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if ("--mobile-preview" in OS.get_cmdline_args()) or ("--mobile-preview" in OS.get_cmdline_user_args()):
+		mobile_preview_mode = true
+	load_settings()
+	AudioManager.set_master_volume(float(settings["volume"]))
+	if get_viewport() != null and not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
+		get_viewport().size_changed.connect(_on_viewport_size_changed)
+	apply_display_settings()
+	_apply_mouse_mode(current_state)
+
+
+func is_mobile_platform() -> bool:
+	return OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile")
+
+
+func is_mobile_ui() -> bool:
+	return is_mobile_platform() or mobile_preview_mode
+
+
+func set_mobile_preview_mode(enabled: bool) -> void:
+	if mobile_preview_mode == enabled:
+		return
+	mobile_preview_mode = enabled
+	set_cursor_captured_safe(current_state == GameState.PLAYING)
+	mobile_ui_mode_changed.emit(is_mobile_ui())
+
+
+func set_cursor_captured_safe(captured: bool) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if is_mobile_ui():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+
+
+func set_mobile_settings(sens: float, ctrl_scale: float, gyro: bool, fps_cap: int) -> void:
+	touch_sensitivity = clampf(sens, 0.15, 1.40)
+	touch_controls_scale = clampf(ctrl_scale, 0.80, 1.30)
+	gyro_aim = gyro
+	mobile_fps_limit = 30 if fps_cap == 30 else 60
+	if is_mobile_platform():
+		settings["fps_limit"] = mobile_fps_limit
+		Engine.max_fps = mobile_fps_limit
+	save_settings()
+	mobile_ui_mode_changed.emit(is_mobile_ui())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		app_focus_lost.emit()
+		if current_state == GameState.PLAYING and (NetworkManager == null or not NetworkManager.is_online()):
+			set_state(GameState.PAUSED)
+			if get_tree() != null:
+				get_tree().call_group("pause_menu_ui", "open_from_os_pause")
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		back_button_pressed.emit()
+		_handle_android_back()
+
+
+func _handle_android_back() -> void:
+	if get_tree() == null:
+		return
+	var close_checks: Array[Dictionary] = [
+		{"group": "manual_book_ui", "method": "close_manual"},
+		{"group": "fuse_minigame_ui", "method": "close_minigame"},
+		{"group": "lore_reader_ui", "method": "close_reader"},
+		{"group": "security_console_ui", "method": "close_console"},
+		{"group": "vectra_upgrade_ui", "method": "close_terminal"},
+		{"group": "coop_lobby_ui", "method": "_on_close_pressed"},
+		{"group": "achievements_ui", "method": "close_achievements"},
+	]
+	for item: Dictionary in close_checks:
+		for node: Node in get_tree().get_nodes_in_group(str(item["group"])):
+			if node is CanvasItem and (node as CanvasItem).visible:
+				if node.has_method(str(item["method"])):
+					node.call(str(item["method"]))
+					return
+	if current_state == GameState.PLAYING:
+		set_state(GameState.PAUSED)
+		get_tree().call_group("pause_menu_ui", "open_from_os_pause")
+	elif current_state == GameState.PAUSED:
+		get_tree().call_group("pause_menu_ui", "_on_resume_pressed")
+
+
+func _on_viewport_size_changed() -> void:
+	display_settings_applied.emit()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var ke: InputEventKey = event as InputEventKey
+		if ke.pressed and not ke.echo:
+			var is_f11: bool = ke.keycode == KEY_F11
+			var is_alt_enter: bool = ke.alt_pressed and (ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER)
+			if is_f11 or is_alt_enter:
+				var cur_mode: int = int(settings.get("window_mode", 0))
+				settings["window_mode"] = 2 if cur_mode != 2 else 0
+				save_settings()
+				apply_display_settings()
+				get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if current_state == GameState.PLAYING or current_state == GameState.MINIGAME:
+		stats["elapsed_time"] = float(stats["elapsed_time"]) + delta
+
+
+func load_settings() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	var err: Error = cfg.load(SETTINGS_PATH)
+	if err != OK:
+		if is_mobile_platform():
+			first_launch_mobile_init = true
+			settings["graphics_quality"] = 1
+			settings["render_scale"] = 0.75
+			settings["fps_limit"] = 60
+			mobile_fps_limit = 60
+		return
+	settings["volume"] = clampf(float(cfg.get_value("settings", "volume", 0.85)), 0.0, 1.0)
+	settings["sensitivity"] = clampf(float(cfg.get_value("settings", "sensitivity", 0.0022)), 0.0008, 0.006)
+	settings["fov"] = clampf(float(cfg.get_value("settings", "fov", 78.0)), 70.0, 95.0)
+	settings["crt_enabled"] = bool(cfg.get_value("settings", "crt_enabled", true))
+	settings["assist_enabled"] = bool(cfg.get_value("settings", "assist_enabled", false))
+	settings["window_mode"] = clampi(int(cfg.get_value("display", "window_mode", 0)), 0, 2)
+	var saved_res: String = str(cfg.get_value("display", "resolution", "1920x1080"))
+	settings["resolution"] = saved_res if (saved_res in RESOLUTIONS) else "1920x1080"
+	settings["vsync"] = bool(cfg.get_value("display", "vsync", true))
+	settings["render_scale"] = clampf(float(cfg.get_value("display", "render_scale", 0.85)), 0.75, 1.0)
+	settings["ui_scale"] = clampf(float(cfg.get_value("display", "ui_scale", 1.0)), 0.85, 1.20)
+	settings["graphics_quality"] = clampi(int(cfg.get_value("display", "graphics_quality", 1)), 0, 2)
+	var saved_fps: int = int(cfg.get_value("display", "fps_limit", 60))
+	settings["fps_limit"] = saved_fps if (saved_fps == 60 or saved_fps == 120 or saved_fps == 0) else 60
+	settings["show_fps"] = bool(cfg.get_value("display", "show_fps", false))
+	var saved_diff: int = int(cfg.get_value("settings", "difficulty_preset", int(DifficultyPreset.STANDARD)))
+	current_difficulty = clampi(saved_diff, int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
+	first_shift_completed = bool(cfg.get_value("progress", "first_shift_completed", false))
+	best_shift_completed = maxi(0, int(cfg.get_value("progress", "best_shift_completed", 0)))
+	max_unlocked_shift = clampi(int(cfg.get_value("progress", "max_unlocked_shift", maxi(1, mini(best_shift_completed + 1, 11)))), 1, 11)
+	campaign_completed = bool(cfg.get_value("progress", "campaign_completed", best_shift_completed >= 10))
+	true_ending_unlocked = bool(cfg.get_value("progress", "true_ending_unlocked", false))
+	var saved_lore: Variant = cfg.get_value("progress", "lore_collected", [])
+	lore_collected_ids.clear()
+	if saved_lore is Array:
+		for item: Variant in saved_lore:
+			var lid: String = str(item)
+			if lid != "" and not (lid in lore_collected_ids):
+				lore_collected_ids.append(lid)
+	credits = maxi(0, int(cfg.get_value("progression", "credits", 0)))
+	var saved_upg: Variant = cfg.get_value("progression", "purchased_upgrades", [])
+	purchased_upgrades.clear()
+	if saved_upg is Array:
+		for u_item: Variant in saved_upg:
+			var uid: String = str(u_item)
+			if uid != "" and not (uid in purchased_upgrades):
+				purchased_upgrades.append(uid)
+	var saved_nick: String = str(cfg.get_value("network", "player_nickname", "")).strip_edges().left(16)
+	player_nickname = saved_nick if saved_nick != "" else "CONTRACTOR-%02d" % randi_range(10, 99)
+	if NetworkManager != null:
+		NetworkManager.local_nickname = player_nickname
+	mic_mode = clampi(int(cfg.get_value("audio", "mic_mode", 1)), 0, 2)
+	mic_threshold = clampf(float(cfg.get_value("audio", "mic_threshold", 0.09)), 0.02, 0.60)
+	var saved_ach: Variant = cfg.get_value("achievements", "unlocked", [])
+	unlocked_achievements.clear()
+	if saved_ach is Array:
+		for a_item: Variant in saved_ach:
+			var aid: String = str(a_item)
+			if aid != "" and not (aid in unlocked_achievements):
+				unlocked_achievements.append(aid)
+	touch_sensitivity = clampf(float(cfg.get_value("mobile", "touch_sensitivity", 0.45)), 0.15, 1.40)
+	touch_controls_scale = clampf(float(cfg.get_value("mobile", "touch_controls_scale", 1.0)), 0.80, 1.30)
+	gyro_aim = bool(cfg.get_value("mobile", "gyro_aim", false))
+	var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
+	mobile_fps_limit = 30 if m_fps == 30 else 60
+
+
+func save_settings() -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.set_value("settings", "volume", float(settings.get("volume", 0.85)))
+	cfg.set_value("settings", "sensitivity", float(settings.get("sensitivity", 0.0022)))
+	cfg.set_value("settings", "fov", float(settings.get("fov", 78.0)))
+	cfg.set_value("settings", "crt_enabled", bool(settings.get("crt_enabled", true)))
+	cfg.set_value("settings", "assist_enabled", bool(settings.get("assist_enabled", false)))
+	cfg.set_value("settings", "difficulty_preset", int(current_difficulty))
+	cfg.set_value("display", "window_mode", int(settings.get("window_mode", 0)))
+	cfg.set_value("display", "resolution", str(settings.get("resolution", "1920x1080")))
+	cfg.set_value("display", "vsync", bool(settings.get("vsync", true)))
+	cfg.set_value("display", "render_scale", float(settings.get("render_scale", 0.85)))
+	cfg.set_value("display", "ui_scale", float(settings.get("ui_scale", 1.0)))
+	cfg.set_value("display", "graphics_quality", int(settings.get("graphics_quality", 1)))
+	cfg.set_value("display", "fps_limit", int(settings.get("fps_limit", 60)))
+	cfg.set_value("display", "show_fps", bool(settings.get("show_fps", false)))
+	cfg.set_value("progress", "first_shift_completed", first_shift_completed)
+	cfg.set_value("progress", "best_shift_completed", best_shift_completed)
+	cfg.set_value("progress", "max_unlocked_shift", max_unlocked_shift)
+	cfg.set_value("progress", "campaign_completed", campaign_completed)
+	cfg.set_value("progress", "true_ending_unlocked", true_ending_unlocked)
+	cfg.set_value("progress", "lore_collected", lore_collected_ids)
+	cfg.set_value("progression", "credits", credits)
+	cfg.set_value("progression", "purchased_upgrades", purchased_upgrades)
+	if player_nickname == "":
+		player_nickname = "CONTRACTOR-%02d" % randi_range(10, 99)
+	cfg.set_value("network", "player_nickname", player_nickname)
+	cfg.set_value("audio", "mic_mode", mic_mode)
+	cfg.set_value("audio", "mic_threshold", mic_threshold)
+	cfg.set_value("achievements", "unlocked", unlocked_achievements)
+	cfg.set_value("mobile", "touch_sensitivity", touch_sensitivity)
+	cfg.set_value("mobile", "touch_controls_scale", touch_controls_scale)
+	cfg.set_value("mobile", "gyro_aim", gyro_aim)
+	cfg.set_value("mobile", "mobile_fps_limit", mobile_fps_limit)
+	cfg.save(SETTINGS_PATH)
+
+
+func has_mutator(mut_id: String) -> bool:
+	return mut_id in active_mutators
+
+
+func set_mutator_active(mut_id: String, enabled: bool) -> void:
+	if MutatorAchievementData.get_mutator(mut_id).is_empty():
+		return
+	var changed: bool = false
+	if enabled and not (mut_id in active_mutators):
+		active_mutators.append(mut_id)
+		changed = true
+	elif not enabled and (mut_id in active_mutators):
+		active_mutators.erase(mut_id)
+		changed = true
+	if changed:
+		mutators_changed.emit()
+
+
+func toggle_mutator(mut_id: String) -> void:
+	set_mutator_active(mut_id, not has_mutator(mut_id))
+
+
+func set_active_mutators_list(ids: Array) -> void:
+	active_mutators.clear()
+	for v: Variant in ids:
+		var mid: String = str(v)
+		if not MutatorAchievementData.get_mutator(mid).is_empty() and not (mid in active_mutators):
+			active_mutators.append(mid)
+	mutators_changed.emit()
+
+
+func get_mutator_bonus_pct() -> int:
+	return MutatorAchievementData.compute_mutator_bonus_pct(active_mutators)
+
+
+func get_effective_mic_mode() -> int:
+	if has_mutator("mut_live_mic"):
+		return 2
+	return mic_mode
+
+
+func set_mic_settings(mode: int, threshold: float) -> void:
+	mic_mode = clampi(mode, 0, 2)
+	mic_threshold = clampf(threshold, 0.02, 0.60)
+	save_settings()
+
+
+func is_achievement_unlocked(ach_id: String) -> bool:
+	return ach_id in unlocked_achievements
+
+
+func unlock_achievement(ach_id: String) -> bool:
+	if MutatorAchievementData.get_achievement(ach_id).is_empty():
+		return false
+	if ach_id in unlocked_achievements:
+		return false
+	unlocked_achievements.append(ach_id)
+	save_settings()
+	achievement_unlocked.emit(ach_id)
+	return true
+
+
+func note_crawlway_used() -> void:
+	_crawlway_uses_this_shift += 1
+	if _crawlway_uses_this_shift >= 3:
+		unlock_achievement("ach_vent_runner")
+
+
+func note_uv_tracks_seen() -> void:
+	unlock_achievement("ach_uv_tracker")
+
+
+func has_upgrade(upgrade_id: String) -> bool:
+	return upgrade_id in purchased_upgrades
+
+
+func buy_upgrade(upgrade_id: String) -> bool:
+	if has_upgrade(upgrade_id):
+		return false
+	var spec: Dictionary = UpgradeProtocolData.get_upgrade(upgrade_id)
+	if spec.is_empty():
+		return false
+	var cost: int = int(spec["cost"])
+	if credits < cost:
+		return false
+	credits -= cost
+	purchased_upgrades.append(upgrade_id)
+	save_settings()
+	credits_changed.emit(credits)
+	upgrades_changed.emit()
+	return true
+
+
+func add_credits(amount: int) -> void:
+	credits = maxi(0, credits + amount)
+	save_settings()
+	credits_changed.emit(credits)
+
+
+func get_upgrade_modifiers() -> Dictionary:
+	return {
+		"walk_noise_mult": 0.80 if has_upgrade("soft_insoles") else 1.0,
+		"battery_mult": 1.25 if has_upgrade("reinforced_cell") else 1.0,
+		"dynamo_noise_radius": 9.0 if has_upgrade("quiet_dynamo") else 14.0,
+		"task_time_mult": 0.85 if has_upgrade("task_accelerator") else 1.0,
+		"pelengator_enabled": has_upgrade("sensor_pelengator"),
+	}
+
+
+func pick_bonus_protocol(custom_seed: int = 0) -> void:
+	var all_p: Array[Dictionary] = UpgradeProtocolData.get_all_protocols()
+	if all_p.is_empty():
+		active_protocol_id = "proto_ghost"
+		return
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	if custom_seed != 0:
+		rng.seed = custom_seed
+	else:
+		rng.randomize()
+	active_protocol_id = str(all_p[rng.randi_range(0, all_p.size() - 1)]["id"])
+
+
+func add_flashlight_time(delta: float) -> void:
+	flashlight_on_seconds += maxf(0.0, delta)
+	stats["flashlight_on_seconds"] = flashlight_on_seconds
+
+
+func evaluate_shift_result(victory: bool) -> Dictionary:
+	stats["flashlight_on_seconds"] = flashlight_on_seconds
+	var summary: Dictionary = UpgradeProtocolData.evaluate_shift_result(
+		victory,
+		shift_level,
+		int(current_difficulty),
+		stats,
+		active_protocol_id,
+		TaskManager.get_completed_count(),
+		new_lore_this_shift
+	)
+	var earned: int = int(summary.get("credits_earned", 0))
+	var mut_pct: int = get_mutator_bonus_pct()
+	if victory and mut_pct > 0 and earned > 0:
+		var bonus: int = int(round(float(earned) * float(mut_pct) / 100.0))
+		earned += bonus
+		summary["mutator_bonus_pct"] = mut_pct
+		summary["mutator_bonus_credits"] = bonus
+		summary["credits_earned"] = earned
+	credits += earned
+	summary["credits_total"] = credits
+	last_shift_summary = summary.duplicate()
+	stats["summary"] = last_shift_summary.duplicate()
+	credits_changed.emit(credits)
+	return summary
+
+
+func collect_lore(log_id: String) -> bool:
+	if log_id == "" or (log_id in lore_collected_ids):
+		return false
+	lore_collected_ids.append(log_id)
+	new_lore_this_shift += 1
+	save_settings()
+	lore_collected.emit(log_id, lore_collected_ids.size())
+	return true
+
+
+func is_lore_collected(log_id: String) -> bool:
+	return log_id in lore_collected_ids
+
+
+func get_collected_lore_count() -> int:
+	return lore_collected_ids.size()
+
+
+func parse_resolution(res_str: String) -> Vector2i:
+	if res_str == "auto":
+		if DisplayServer.get_name() == "headless":
+			return Vector2i(1920, 1080)
+		var usable: Rect2i = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+		if usable.size.x >= 640 and usable.size.y >= 360:
+			return usable.size
+		return Vector2i(1920, 1080)
+	var parts: PackedStringArray = res_str.split("x")
+	if parts.size() == 2:
+		var w: int = maxi(640, int(parts[0]))
+		var h: int = maxi(360, int(parts[1]))
+		return Vector2i(w, h)
+	return Vector2i(1920, 1080)
+
+
+func clamp_window_size_to_usable(requested: Vector2i, usable_size: Vector2i) -> Vector2i:
+	var max_w: int = maxi(640, usable_size.x - 40)
+	var max_h: int = maxi(360, usable_size.y - 60)
+	if requested.x <= max_w and requested.y <= max_h:
+		return requested
+	var sx: float = float(max_w) / float(maxi(1, requested.x))
+	var sy: float = float(max_h) / float(maxi(1, requested.y))
+	var s: float = minf(sx, sy)
+	return Vector2i(maxi(640, int(floor(float(requested.x) * s))), maxi(360, int(floor(float(requested.y) * s))))
+
+
+func get_display_status_text() -> String:
+	var mode: int = int(settings.get("window_mode", 0))
+	var mode_key: String = "mode_tag_full" if mode == 0 else ("mode_tag_excl" if mode == 1 else "mode_tag_win")
+	var res_raw: String = str(settings.get("resolution", "1920x1080"))
+	var res_txt: String = LocalizationManager.t("res_auto") if res_raw == "auto" else res_raw
+	return "%s (%s)" % [res_txt, LocalizationManager.t(mode_key)]
+
+
+func set_graphics_quality(quality: GraphicsQuality, override_render_scale: bool = true) -> void:
+	var q: int = clampi(int(quality), 0, 2)
+	settings["graphics_quality"] = q
+	if override_render_scale:
+		var scales: Array[float] = [0.75, 0.85, 1.0]
+		settings["render_scale"] = scales[q]
+	save_settings()
+
+
+func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: Node = null, crt_mat: ShaderMaterial = null) -> void:
+	var q: int = clampi(int(settings.get("graphics_quality", 1)), 0, 2)
+	var mobile_profile: bool = is_mobile_ui()
+	var fps_cap: int = mobile_fps_limit if is_mobile_platform() else int(settings.get("fps_limit", 60))
+	Engine.max_fps = fps_cap
+
+	var min_scale: float = 0.65 if is_mobile_platform() else 0.75
+	var r_scale: float = clampf(float(settings.get("render_scale", 0.75 if mobile_profile else 0.85)), min_scale, 1.0)
+	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "mobile"))
+	var is_forward_plus: bool = (renderer == "forward_plus")
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = r_scale
+		if is_forward_plus and q < 2 and r_scale < 0.99:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		else:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (q == 2 and not is_mobile_platform()) else Viewport.SCREEN_SPACE_AA_DISABLED
+		if mobile_profile:
+			vp.positional_shadow_atlas_size = 1024
+
+	ProceduralMaterials.set_normal_maps_enabled(q != 0)
+	ProceduralMaterials.set_high_detail(q >= 1)
+
+	if world_env != null and world_env.environment != null:
+		var env: Environment = world_env.environment
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		env.fog_enabled = true
+		if q == 0:
+			env.ssao_enabled = false
+			env.volumetric_fog_enabled = false
+			env.glow_enabled = false
+		elif q == 1:
+			env.ssao_enabled = false
+			env.volumetric_fog_enabled = false
+			env.glow_enabled = not mobile_profile
+		else:
+			env.ssao_enabled = (is_forward_plus or renderer == "gl_compatibility") and not is_mobile_platform()
+			env.volumetric_fog_enabled = is_forward_plus and not is_mobile_platform()
+			env.glow_enabled = true
+
+	if lighting_ctrl != null and lighting_ctrl.has_method("apply_graphics_quality"):
+		lighting_ctrl.call("apply_graphics_quality", q)
+
+	if crt_mat != null:
+		crt_mat.set_shader_parameter("fast_mode", (q == 0) or (mobile_profile and q <= 1))
+
+	if get_tree() != null:
+		for n: Node in get_tree().get_nodes_in_group("decor_particles"):
+			if n is GPUParticles3D:
+				var gp: GPUParticles3D = n as GPUParticles3D
+				if mobile_profile:
+					gp.amount = mini(gp.amount, 16)
+				gp.emitting = (q != 0)
+		for p: Node in get_tree().get_nodes_in_group("player"):
+			if p.has_method("apply_graphics_quality"):
+				p.call("apply_graphics_quality", q)
+		for ent: Node in get_tree().get_nodes_in_group("entity"):
+			if ent.has_method("apply_graphics_quality"):
+				ent.call("apply_graphics_quality", q)
+
+	graphics_settings_applied.emit(q as GraphicsQuality)
+
+
+func apply_display_settings() -> void:
+	var r_scale: float = clampf(float(settings.get("render_scale", 0.85)), 0.75, 1.0)
+	var u_scale: float = clampf(float(settings.get("ui_scale", 1.0)), 0.85, 1.20)
+	if get_viewport() != null:
+		get_viewport().scaling_3d_scale = r_scale
+	if get_tree() != null and get_tree().root != null:
+		get_tree().root.content_scale_factor = u_scale
+	Engine.max_fps = int(settings.get("fps_limit", 60))
+
+	if DisplayServer.get_name() == "headless":
+		display_settings_applied.emit()
+		return
+
+	var vsync_on: bool = bool(settings.get("vsync", true))
+	DisplayServer.window_set_vsync_mode(
+		DisplayServer.VSYNC_ENABLED if vsync_on else DisplayServer.VSYNC_DISABLED
+	)
+
+	var win_mode: int = clampi(int(settings.get("window_mode", 0)), 0, 2)
+	var screen_idx: int = DisplayServer.window_get_current_screen()
+	var usable: Rect2i = DisplayServer.screen_get_usable_rect(screen_idx)
+
+	if win_mode == 0:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif win_mode == 1:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		var req: Vector2i = parse_resolution(str(settings.get("resolution", "1920x1080")))
+		var fitted: Vector2i = clamp_window_size_to_usable(req, usable.size)
+		DisplayServer.window_set_size(fitted)
+		var pos: Vector2i = usable.position + (usable.size - fitted) / 2
+		DisplayServer.window_set_position(pos)
+
+	display_settings_applied.emit()
+
+
+func set_difficulty(preset: DifficultyPreset) -> void:
+	current_difficulty = clampi(int(preset), int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
+	stats["difficulty"] = get_difficulty_name(current_difficulty)
+	save_settings()
+	difficulty_changed.emit(current_difficulty)
+
+
+func get_difficulty_name(preset: DifficultyPreset = current_difficulty) -> String:
+	match preset:
+		DifficultyPreset.EASY: return LocalizationManager.t("diff_easy")
+		DifficultyPreset.STANDARD: return LocalizationManager.t("diff_standard")
+		DifficultyPreset.HARD: return LocalizationManager.t("diff_hard")
+		DifficultyPreset.NIGHTMARE: return LocalizationManager.t("diff_nightmare")
+	return LocalizationManager.t("diff_standard")
+
+
+func _get_difficulty_role(preset: DifficultyPreset) -> String:
+	match preset:
+		DifficultyPreset.EASY: return LocalizationManager.t("role_easy")
+		DifficultyPreset.STANDARD: return LocalizationManager.t("role_standard")
+		DifficultyPreset.HARD: return LocalizationManager.t("role_hard")
+		DifficultyPreset.NIGHTMARE: return LocalizationManager.t("role_nightmare")
+	return LocalizationManager.t("role_standard")
+
+
+func get_difficulty_description(preset: DifficultyPreset = current_difficulty) -> String:
+	var p: Dictionary = DIFFICULTY_DATA.get(preset, DIFFICULTY_DATA[DifficultyPreset.STANDARD]) as Dictionary
+	var task_pct: int = int(round((float(p["task_time_mult"]) - 1.0) * 100.0))
+	var task_str: String = ("+%d%%" % task_pct) if task_pct >= 0 else ("%d%%" % task_pct)
+	return LocalizationManager.t("diff_desc", [
+		float(p["speed_mult"]),
+		float(p["hearing_mult"]),
+		float(p["battery_drain_mult"]),
+		task_str,
+	])
+
+
+func get_difficulty_card_text(preset: DifficultyPreset = current_difficulty) -> String:
+	var p: Dictionary = DIFFICULTY_DATA.get(preset, DIFFICULTY_DATA[DifficultyPreset.STANDARD]) as Dictionary
+	var beam_str: String = LocalizationManager.t("diff_off") if float(p["flashlight_beam_range"]) <= 0.01 else ("%.1f m" % float(p["flashlight_beam_range"]))
+	return LocalizationManager.t("diff_card", [
+		_get_difficulty_role(preset),
+		float(p["alert_delay"]),
+		float(p["hearing_mult"]),
+		int(round(float(p["wall_penetration"]) * 100.0)),
+		float(p["aggression_gain_mult"]),
+		int(round(float(p["locker_check_chance"]) * 100.0)),
+		int(round(float(p["stalk_chance"]) * 100.0)),
+		beam_str,
+	])
+
+
+func get_effective_modifiers() -> Dictionary:
+	var p: Dictionary = DIFFICULTY_DATA.get(current_difficulty, DIFFICULTY_DATA[DifficultyPreset.STANDARD]) as Dictionary
+	var shift_cfg: Dictionary = ShiftCampaignData.get_shift_config(shift_level)
+	var prog: float = clampf(float(shift_level - 1) / 9.0, 0.0, 1.35)
+	var speed_mult: float = float(p["speed_mult"])
+	var h_mult: float = float(p["hearing_mult"])
+	var v_mult: float = float(p["vision_mult"])
+	var b_drain_mult: float = float(p["battery_drain_mult"])
+	var t_mult: float = float(p["task_time_mult"])
+	var grace: float = float(p["grace_period"])
+	var base_tl: float = float(shift_cfg["time_limit"])
+	var time_limit: float = 0.0
+	if base_tl > 0.0:
+		if current_difficulty == DifficultyPreset.EASY:
+			time_limit = 510.0
+		elif current_difficulty == DifficultyPreset.NIGHTMARE:
+			time_limit = 405.0
+		else:
+			time_limit = base_tl
+
+	var relentless: bool = has_mutator("mut_relentless")
+	var rel_speed: float = 1.15 if relentless else 1.0
+	var rel_aggr: float = 55.0 if relentless else 0.0
+
+	return {
+		"patrol_speed": clampf(2.4 * speed_mult * (1.0 + 0.28 * prog) * rel_speed, 1.8, 4.30),
+		"investigate_speed": clampf(3.8 * speed_mult * (1.0 + 0.26 * prog) * rel_speed, 2.8, 5.80),
+		"chase_speed": clampf(5.15 * speed_mult * (1.0 + 0.14 * prog) * rel_speed, 4.1, 6.75),
+		"hearing_mult": h_mult * (1.0 + 0.30 * prog),
+		"wall_penetration": float(p["wall_penetration"]),
+		"vision_mult": v_mult * (1.0 + 0.25 * prog),
+		"flashlight_beam_range": float(p["flashlight_beam_range"]),
+		"alert_delay": float(p["alert_delay"]),
+		"search_probes": int(p["search_probes"]),
+		"locker_check_chance": clampf(float(p["locker_check_chance"]) + 0.18 * prog + float(shift_cfg["locker_bonus"]), 0.0, 0.95),
+		"stalk_chance": clampf(float(p["stalk_chance"]) + 0.18 * prog + float(shift_cfg["stalk_bonus"]), 0.0, 0.95),
+		"aggression_gain_mult": float(p["aggression_gain_mult"]) * (1.0 + 0.10 * prog),
+		"max_battery": clampf(100.0 - prog * 35.0 * b_drain_mult, 50.0, 100.0) * (1.25 if has_upgrade("reinforced_cell") else 1.0),
+		"battery_drain": 0.75 * b_drain_mult * float(shift_cfg["battery_drain_bonus"]),
+		"task_time_mult": t_mult * (0.85 if has_upgrade("task_accelerator") else 1.0),
+		"grace_period": maxf(4.0, grace * float(shift_cfg["grace_mult"])),
+		"start_aggression": maxf(float(shift_cfg["start_aggression"]), rel_aggr),
+		"task_noise_mult": float(shift_cfg["task_noise_mult"]),
+		"flicker_intensity": float(shift_cfg["flicker_intensity"]),
+		"valve_time_mult": float(shift_cfg["valve_time_mult"]),
+		"valve_noise_bonus": float(shift_cfg["valve_noise_bonus"]),
+		"zone_heat_mult": float(shift_cfg["zone_heat_mult"]),
+		"cold_storage_bias": float(shift_cfg["cold_storage_bias"]),
+		"time_limit": time_limit,
+		"airlock_hold": float(shift_cfg["airlock_hold"]),
+		"brownout": bool(shift_cfg["brownout"]),
+		"brownout_min": float(shift_cfg["brownout_min"]),
+		"brownout_max": float(shift_cfg["brownout_max"]),
+		"brownout_dur": float(shift_cfg["brownout_dur"]),
+		"sensor_glitch": bool(shift_cfg["sensor_glitch"]),
+		"glitch_min": float(shift_cfg["glitch_min"]),
+		"glitch_max": float(shift_cfg["glitch_max"]),
+		"glitch_dur": float(shift_cfg["glitch_dur"]),
+		"emergency_red": bool(shift_cfg["emergency_red"]),
+		"cold_fog_boost": float(shift_cfg["cold_fog_boost"]),
+	}
+
+
+func is_assist_active() -> bool:
+	if shift_level <= 1:
+		return true
+	return bool(settings.get("assist_enabled", false))
+
+
+func set_assist_enabled(enabled: bool) -> void:
+	settings["assist_enabled"] = enabled
+	save_settings()
+	assist_setting_changed.emit(is_assist_active())
+
+
+func start_shift(target_shift: int) -> void:
+	shift_level = maxi(1, target_shift)
+	start_new_shift(false)
+
+
+func start_new_shift(increment_difficulty: bool = false) -> void:
+	if increment_difficulty:
+		shift_level += 1
+	flashlight_on_seconds = 0.0
+	new_lore_this_shift = 0
+	_crawlway_uses_this_shift = 0
+	last_shift_summary.clear()
+	pick_bonus_protocol()
+	stats = {
+		"elapsed_time": 0.0,
+		"noise_alerts": 0,
+		"detections": 0,
+		"flashlight_on_seconds": 0.0,
+		"shift_level": shift_level,
+		"difficulty": get_difficulty_name(current_difficulty),
+		"game_over_reason": "captured",
+	}
+	get_tree().paused = false
+	TaskManager.configure_for_shift(shift_level)
+	get_tree().change_scene_to_file("res://scenes/game.tscn")
+	set_state(GameState.PLAYING)
+
+
+func start_coop_shift_local(target_shift: int, diff_preset: int, rng_seed: int, mutators: Array = []) -> void:
+	shift_level = maxi(1, target_shift)
+	current_difficulty = clampi(diff_preset, int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
+	set_active_mutators_list(mutators)
+	flashlight_on_seconds = 0.0
+	new_lore_this_shift = 0
+	_crawlway_uses_this_shift = 0
+	last_shift_summary.clear()
+	pick_bonus_protocol(rng_seed)
+	stats = {
+		"elapsed_time": 0.0,
+		"noise_alerts": 0,
+		"detections": 0,
+		"flashlight_on_seconds": 0.0,
+		"shift_level": shift_level,
+		"difficulty": get_difficulty_name(current_difficulty),
+		"game_over_reason": "captured",
+	}
+	get_tree().paused = false
+	TaskManager.configure_for_shift(shift_level)
+	get_tree().change_scene_to_file("res://scenes/game.tscn")
+	set_state(GameState.PLAYING)
+
+
+func set_player_nickname(nick: String) -> void:
+	var clean: String = nick.strip_edges().left(16)
+	if clean == "":
+		return
+	player_nickname = clean
+	if NetworkManager != null:
+		NetworkManager.local_nickname = clean
+	save_settings()
+
+
+func trigger_victory() -> void:
+	if current_state == GameState.VICTORY or current_state == GameState.GAME_OVER:
+		return
+	if NetworkManager.is_online():
+		if not NetworkManager.is_authority():
+			return
+		var alive_cnt: int = NetworkManager.get_alive_peer_ids().size()
+		var total_cnt: int = maxi(1, NetworkManager.players.size())
+		stats["survived_count"] = alive_cnt
+		stats["total_players"] = total_cnt
+		_apply_shift_end_local(true, "victory", stats, {})
+		_rpc_sync_shift_end.rpc(true, "victory", stats.duplicate(), last_shift_summary.duplicate())
+		return
+	_apply_shift_end_local(true, "victory", stats, {})
+
+
+func trigger_game_over(reason: String = "captured") -> void:
+	if current_state == GameState.VICTORY or current_state == GameState.GAME_OVER:
+		return
+	stats["game_over_reason"] = reason
+	if NetworkManager.is_online():
+		if not NetworkManager.is_authority():
+			return
+		var alive_cnt: int = NetworkManager.get_alive_peer_ids().size()
+		var total_cnt: int = maxi(1, NetworkManager.players.size())
+		stats["survived_count"] = alive_cnt
+		stats["total_players"] = total_cnt
+		_apply_shift_end_local(false, reason, stats, {})
+		_rpc_sync_shift_end.rpc(false, reason, stats.duplicate(), last_shift_summary.duplicate())
+		return
+	_apply_shift_end_local(false, reason, stats, {})
+
+
+func _apply_shift_end_local(victory: bool, reason: String, synced_stats: Dictionary, synced_summary: Dictionary) -> void:
+	if current_state == GameState.VICTORY or current_state == GameState.GAME_OVER:
+		return
+	stats = synced_stats.duplicate()
+	stats["game_over_reason"] = reason
+	if victory:
+		if shift_level <= 1:
+			first_shift_completed = true
+		if shift_level > best_shift_completed:
+			best_shift_completed = shift_level
+		max_unlocked_shift = maxi(max_unlocked_shift, mini(shift_level + 1, 11))
+		if shift_level >= ShiftCampaignData.MAX_CAMPAIGN_SHIFT:
+			campaign_completed = true
+			if get_collected_lore_count() >= 8:
+				true_ending_unlocked = true
+	if synced_summary.is_empty():
+		evaluate_shift_result(victory)
+	else:
+		last_shift_summary = synced_summary.duplicate()
+		var earned: int = int(last_shift_summary.get("credits_earned", 0))
+		if earned > 0 and not NetworkManager.is_authority():
+			credits += earned
+			last_shift_summary["credits_total"] = credits
+			credits_changed.emit(credits)
+	if victory:
+		unlock_achievement("ach_first_shift")
+		if shift_level >= ShiftCampaignData.MAX_CAMPAIGN_SHIFT:
+			unlock_achievement("ach_campaign_end")
+			if true_ending_unlocked:
+				unlock_achievement("ach_true_ending")
+		if str(last_shift_summary.get("rank", "")) == "S":
+			unlock_achievement("ach_rank_s")
+		if int(stats.get("detections", 0)) == 0:
+			unlock_achievement("ach_ghost")
+		if not active_mutators.is_empty():
+			unlock_achievement("ach_mutator_win")
+	save_settings()
+	set_state(GameState.VICTORY if victory else GameState.GAME_OVER)
+	shift_ended.emit(victory, stats.duplicate())
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_sync_shift_end(victory: bool, reason: String, synced_stats: Dictionary, synced_summary: Dictionary) -> void:
+	if multiplayer.is_server():
+		return
+	_apply_shift_end_local(victory, reason, synced_stats, synced_summary)
+
+
+func register_noise_alert() -> void:
+	stats["noise_alerts"] = int(stats["noise_alerts"]) + 1
+
+
+func register_detection() -> void:
+	stats["detections"] = int(stats["detections"]) + 1
+
+
+func set_state(new_state: GameState) -> void:
+	if current_state == new_state:
+		_apply_mouse_mode(new_state)
+		return
+	current_state = new_state
+	get_tree().paused = (new_state == GameState.PAUSED and not NetworkManager.is_online())
+	_apply_mouse_mode(new_state)
+	state_changed.emit(new_state)
+
+
+func _apply_mouse_mode(state: GameState) -> void:
+	set_cursor_captured_safe(state == GameState.PLAYING)

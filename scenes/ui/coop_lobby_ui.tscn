@@ -1,0 +1,180 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/coop_lobby_ui.gd" id="1_clui"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area_margin.gd" id="2_sam"]
+
+[node name="CoopLobbyUI" type="PanelContainer"]
+visible = false
+custom_minimum_size = Vector2(620, 0)
+layout_mode = 2
+script = ExtResource("1_clui")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+script = ExtResource("2_sam")
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleRow" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Margin/VBox/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.141, 0.722, 0.839, 1)
+theme_override_font_sizes/font_size = 20
+text = "КООПЕРАТИВ // 2–4 ИГРОКА"
+
+[node name="CloseBtn" type="Button" parent="Margin/VBox/TitleRow"]
+custom_minimum_size = Vector2(100, 34)
+layout_mode = 2
+text = "ЗАКРЫТЬ"
+
+[node name="NickRow" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="NickLabel" type="Label" parent="Margin/VBox/NickRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "ПОЗЫВНОЙ:"
+
+[node name="NickEdit" type="LineEdit" parent="Margin/VBox/NickRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 16
+
+[node name="ConnectTabs" type="TabContainer" parent="Margin/VBox"]
+layout_mode = 2
+current_tab = 0
+
+[node name="HostTab" type="VBoxContainer" parent="Margin/VBox/ConnectTabs"]
+layout_mode = 2
+theme_override_constants/separation = 10
+metadata/_tab_index = 0
+
+[node name="ShiftRow" type="HBoxContainer" parent="Margin/VBox/ConnectTabs/HostTab"]
+layout_mode = 2
+
+[node name="ShiftLabel" type="Label" parent="Margin/VBox/ConnectTabs/HostTab/ShiftRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "СМЕНА:"
+
+[node name="ShiftOpt" type="OptionButton" parent="Margin/VBox/ConnectTabs/HostTab/ShiftRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DiffRow" type="HBoxContainer" parent="Margin/VBox/ConnectTabs/HostTab"]
+layout_mode = 2
+
+[node name="DiffLabel" type="Label" parent="Margin/VBox/ConnectTabs/HostTab/DiffRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "СЛОЖНОСТЬ:"
+
+[node name="DiffOpt" type="OptionButton" parent="Margin/VBox/ConnectTabs/HostTab/DiffRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PortRow" type="HBoxContainer" parent="Margin/VBox/ConnectTabs/HostTab"]
+layout_mode = 2
+
+[node name="PortLabel" type="Label" parent="Margin/VBox/ConnectTabs/HostTab/PortRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "ПОРТ (UDP):"
+
+[node name="PortEdit" type="LineEdit" parent="Margin/VBox/ConnectTabs/HostTab/PortRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "7777"
+
+[node name="HintLabel" type="Label" parent="Margin/VBox/ConnectTabs/HostTab"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.76, 0.84, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "LAN / 127.0.0.1 / playit.gg / Radmin VPN"
+autowrap_mode = 2
+
+[node name="OpenLobbyBtn" type="Button" parent="Margin/VBox/ConnectTabs/HostTab"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ОТКРЫТЬ ЛОББИ"
+
+[node name="JoinTab" type="VBoxContainer" parent="Margin/VBox/ConnectTabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+metadata/_tab_index = 1
+
+[node name="IpRow" type="HBoxContainer" parent="Margin/VBox/ConnectTabs/JoinTab"]
+layout_mode = 2
+
+[node name="IpLabel" type="Label" parent="Margin/VBox/ConnectTabs/JoinTab/IpRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "IP / АДРЕС:"
+
+[node name="IpEdit" type="LineEdit" parent="Margin/VBox/ConnectTabs/JoinTab/IpRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "127.0.0.1"
+
+[node name="PortRow" type="HBoxContainer" parent="Margin/VBox/ConnectTabs/JoinTab"]
+layout_mode = 2
+
+[node name="PortLabel" type="Label" parent="Margin/VBox/ConnectTabs/JoinTab/PortRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "ПОРТ (UDP):"
+
+[node name="PortEdit" type="LineEdit" parent="Margin/VBox/ConnectTabs/JoinTab/PortRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "7777"
+
+[node name="JoinLobbyBtn" type="Button" parent="Margin/VBox/ConnectTabs/JoinTab"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ПОДКЛЮЧИТЬСЯ"
+
+[node name="StatusLabel" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ActiveLobbyBox" type="VBoxContainer" parent="Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SlotList" type="VBoxContainer" parent="Margin/VBox/ActiveLobbyBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ActionRow" type="HBoxContainer" parent="Margin/VBox/ActiveLobbyBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ReadyBtn" type="Button" parent="Margin/VBox/ActiveLobbyBox/ActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ГОТОВ"
+
+[node name="StartCoopBtn" type="Button" parent="Margin/VBox/ActiveLobbyBox/ActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "НАЧАТЬ СМЕНУ"
+
+[node name="LeaveBtn" type="Button" parent="Margin/VBox/ActiveLobbyBox/ActionRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ВЫЙТИ ИЗ ЛОББИ"

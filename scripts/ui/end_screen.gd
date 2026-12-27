@@ -1,0 +1,210 @@
+class_name EndScreen
+extends Control
+
+signal gear_requested()
+
+@onready var panel: PanelContainer = $Center/CenterPanel
+@onready var title_label: Label = $Center/CenterPanel/Margin/VBox/TitleLabel
+@onready var ending_badge_label: Label = $Center/CenterPanel/Margin/VBox/EndingBadgeLabel
+@onready var story_subtitle_label: Label = $Center/CenterPanel/Margin/VBox/StorySubtitleLabel
+@onready var story_report_label: Label = $Center/CenterPanel/Margin/VBox/StoryReportLabel
+@onready var stats_label: Label = $Center/CenterPanel/Margin/VBox/StatsLabel
+@onready var rank_label: Label = $Center/CenterPanel/Margin/VBox/RankLabel
+@onready var economy_label: Label = $Center/CenterPanel/Margin/VBox/EconomyLabel
+@onready var diff_caption: Label = $Center/CenterPanel/Margin/VBox/DiffCaption
+@onready var diff_easy_btn: Button = $Center/CenterPanel/Margin/VBox/DiffRow/EasyBtn
+@onready var diff_std_btn: Button = $Center/CenterPanel/Margin/VBox/DiffRow/StdBtn
+@onready var diff_hard_btn: Button = $Center/CenterPanel/Margin/VBox/DiffRow/HardBtn
+@onready var diff_night_btn: Button = $Center/CenterPanel/Margin/VBox/DiffRow/NightBtn
+@onready var primary_btn: Button = $Center/CenterPanel/Margin/VBox/PrimaryButton
+@onready var gear_btn: Button = $Center/CenterPanel/Margin/VBox/GearButton
+@onready var menu_btn: Button = $Center/CenterPanel/Margin/VBox/MenuButton
+
+var _last_victory: bool = false
+var _last_stats: Dictionary = {}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	visible = false
+	SafeAreaMargin.wrap_control(self, $Center)
+	_apply_styles()
+	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
+	refresh_texts()
+	GameManager.shift_ended.connect(_on_shift_ended)
+	diff_easy_btn.pressed.connect(_on_diff_selected.bind(GameManager.DifficultyPreset.EASY))
+	diff_std_btn.pressed.connect(_on_diff_selected.bind(GameManager.DifficultyPreset.STANDARD))
+	diff_hard_btn.pressed.connect(_on_diff_selected.bind(GameManager.DifficultyPreset.HARD))
+	diff_night_btn.pressed.connect(_on_diff_selected.bind(GameManager.DifficultyPreset.NIGHTMARE))
+	primary_btn.pressed.connect(_on_primary_pressed)
+	if gear_btn != null:
+		gear_btn.pressed.connect(func() -> void: gear_requested.emit())
+	menu_btn.pressed.connect(_on_menu_pressed)
+	GameManager.credits_changed.connect(func(_amt: int) -> void:
+		if visible and not _last_stats.is_empty():
+			_render_economy_summary()
+	)
+
+
+func _make_btn_style(bg: Color, border: Color, pad: int = 12) -> StyleBoxFlat:
+	var n: StyleBoxFlat = StyleBoxFlat.new()
+	n.bg_color = bg
+	n.border_color = border
+	n.set_border_width_all(1)
+	n.set_content_margin_all(pad)
+	n.set_corner_radius_all(2)
+	return n
+
+
+func _apply_styles() -> void:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.027, 0.039, 0.059, 0.92)
+	sb.border_color = Color("#242d3a")
+	sb.set_border_width_all(1)
+	sb.border_width_left = 3
+	sb.set_corner_radius_all(2)
+	panel.add_theme_stylebox_override("panel", sb)
+
+	for b: Button in [primary_btn, gear_btn, menu_btn]:
+		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 56.0)
+		b.add_theme_stylebox_override("normal", _make_btn_style(Color(0.08, 0.10, 0.13, 0.95), Color("#4a525e")))
+		b.add_theme_stylebox_override("hover", _make_btn_style(Color(0.18, 0.13, 0.06, 0.96), Color("#d99b26")))
+
+
+func _sync_difficulty_ui() -> void:
+	var buttons: Array[Dictionary] = [
+		{"btn": diff_easy_btn, "preset": GameManager.DifficultyPreset.EASY},
+		{"btn": diff_std_btn, "preset": GameManager.DifficultyPreset.STANDARD},
+		{"btn": diff_hard_btn, "preset": GameManager.DifficultyPreset.HARD},
+		{"btn": diff_night_btn, "preset": GameManager.DifficultyPreset.NIGHTMARE},
+	]
+	for item: Dictionary in buttons:
+		var b: Button = item["btn"] as Button
+		var active: bool = (item["preset"] as GameManager.DifficultyPreset) == GameManager.current_difficulty
+		if active:
+			b.add_theme_stylebox_override("normal", _make_btn_style(Color(0.22, 0.16, 0.06, 0.96), Color("#d99b26"), 8))
+			b.add_theme_color_override("font_color", Color("#f5c256"))
+		else:
+			b.add_theme_stylebox_override("normal", _make_btn_style(Color(0.07, 0.09, 0.12, 0.90), Color("#424a56"), 8))
+			b.add_theme_color_override("font_color", Color("#bfc5ce"))
+		b.add_theme_stylebox_override("hover", _make_btn_style(Color(0.16, 0.13, 0.08, 0.95), Color("#d99b26"), 8))
+
+
+func _on_diff_selected(preset: GameManager.DifficultyPreset) -> void:
+	GameManager.set_difficulty(preset)
+	_sync_difficulty_ui()
+
+
+func refresh_texts() -> void:
+	diff_easy_btn.text = LocalizationManager.t("diff_easy")
+	diff_std_btn.text = LocalizationManager.t("diff_standard")
+	diff_hard_btn.text = LocalizationManager.t("diff_hard")
+	diff_night_btn.text = LocalizationManager.t("diff_nightmare")
+	if diff_caption != null:
+		diff_caption.text = LocalizationManager.t("end_diff_caption")
+	if gear_btn != null:
+		gear_btn.text = LocalizationManager.t("end_gear_btn")
+	menu_btn.text = LocalizationManager.t("btn_main_menu")
+	_sync_difficulty_ui()
+	if not _last_stats.is_empty():
+		_render_report(_last_victory, _last_stats)
+
+
+func _on_shift_ended(victory: bool, stats: Dictionary) -> void:
+	_last_victory = victory
+	_last_stats = stats.duplicate()
+	visible = true
+	refresh_texts()
+
+
+func _render_report(victory: bool, stats: Dictionary) -> void:
+	var level: int = int(stats.get("shift_level", GameManager.shift_level))
+	var lore_count: int = GameManager.get_collected_lore_count()
+	var defeat_reason: String = str(stats.get("game_over_reason", "captured"))
+	var report: Dictionary = LoreDatabase.get_ending_report(victory, level, lore_count, defeat_reason)
+	var is_true: bool = bool(report.get("is_true_ending", false))
+	var kind: String = str(report.get("ending_kind", "progress"))
+
+	if ending_badge_label != null:
+		if victory and level == 10:
+			ending_badge_label.visible = true
+			ending_badge_label.text = LocalizationManager.t("end_badge_true" if is_true else "end_badge_normal")
+			ending_badge_label.modulate = Color("#5fd987") if is_true else Color("#f5c256")
+		else:
+			ending_badge_label.visible = false
+
+	title_label.text = str(report["title"])
+	if is_true:
+		title_label.modulate = Color("#5fd987")
+		story_subtitle_label.modulate = Color("#f5c256")
+	elif kind == "normal" or victory:
+		title_label.modulate = Color("#d99b26")
+		story_subtitle_label.modulate = Color("#e6c07b")
+	else:
+		title_label.modulate = Color("#d92626")
+		story_subtitle_label.modulate = Color("#ff6b60")
+
+	story_subtitle_label.text = str(report["subtitle"])
+	story_report_label.text = str(report["body"])
+
+	if NetworkManager.is_online() and not NetworkManager.is_authority():
+		primary_btn.disabled = true
+		primary_btn.text = LocalizationManager.t("end_wait_host")
+	else:
+		primary_btn.disabled = false
+		if victory:
+			primary_btn.text = LocalizationManager.t("end_next_shift", [level + 1])
+		else:
+			primary_btn.text = LocalizationManager.t("end_retry")
+
+	var elapsed: float = float(stats.get("elapsed_time", 0.0))
+	var mins: int = int(elapsed) / 60
+	var secs: int = int(elapsed) % 60
+	var diff_name: String = GameManager.get_difficulty_name()
+	var noise_alerts: int = int(stats.get("noise_alerts", 0))
+	var detections: int = int(stats.get("detections", 0))
+	var base_stats: String = LocalizationManager.t("end_stats", [
+		level, diff_name, GameManager.best_shift_completed, lore_count, mins, secs, noise_alerts, detections
+	])
+	if NetworkManager.is_online():
+		var surv: int = int(stats.get("survived_count", NetworkManager.get_alive_peer_ids().size()))
+		var tot: int = int(stats.get("total_players", maxi(1, NetworkManager.players.size())))
+		base_stats += "\n" + LocalizationManager.t("end_coop_survived", [surv, tot])
+	stats_label.text = base_stats
+	_render_economy_summary()
+
+
+func _render_economy_summary() -> void:
+	var sum: Dictionary = GameManager.last_shift_summary
+	var rank: String = str(sum.get("rank", "—"))
+	var proto_ok: bool = bool(sum.get("protocol_completed", false))
+	var earned: int = int(sum.get("credits_earned", 0))
+	if rank_label != null:
+		rank_label.text = LocalizationManager.t("end_rank_fmt", [rank])
+		match rank:
+			"S": rank_label.modulate = Color("#5fd987")
+			"A": rank_label.modulate = Color("#6be0ff")
+			"B": rank_label.modulate = Color("#f5c256")
+			"C": rank_label.modulate = Color("#e0985c")
+			_: rank_label.modulate = Color("#9aa4b2")
+	if economy_label != null:
+		var p_txt: String = LocalizationManager.t("end_proto_ok" if proto_ok else "end_proto_fail")
+		economy_label.text = LocalizationManager.t("end_economy_fmt", [p_txt, earned, GameManager.credits])
+
+
+func _on_primary_pressed() -> void:
+	visible = false
+	if NetworkManager.is_online():
+		if NetworkManager.is_authority():
+			var next_s: int = GameManager.shift_level + (1 if _last_victory else 0)
+			NetworkManager.start_coop_shift(next_s, int(GameManager.current_difficulty))
+		return
+	GameManager.start_new_shift(_last_victory)
+
+
+func _on_menu_pressed() -> void:
+	visible = false
+	get_tree().paused = false
+	NetworkManager.disconnect_session()
+	GameManager.set_state(GameManager.GameState.MENU)
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
