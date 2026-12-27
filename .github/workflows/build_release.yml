@@ -16,6 +16,7 @@ env:
 jobs:
   build-windows-and-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,14 +40,16 @@ jobs:
       - name: Download Godot 4.8.0 and Export Templates
         run: |
           mkdir -p /tmp/godot "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}"
-          curl -sSL -o /tmp/godot/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fSL --retry 3 --retry-delay 5 -o /tmp/godot/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           unzip -q /tmp/godot/godot.zip -d /tmp/godot
           mv /tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64 /tmp/godot/godot
           chmod +x /tmp/godot/godot
-          curl -sSL -o /tmp/godot/templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          /tmp/godot/godot --version
+          curl -fSL --retry 3 --retry-delay 5 -o /tmp/godot/templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
           unzip -q /tmp/godot/templates.tpz -d /tmp/godot/tpl
           mv /tmp/godot/tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}/"
-          rm -rf /tmp/godot/templates.tpz /tmp/godot/tpl
+          rm -rf /tmp/godot/godot.zip /tmp/godot/templates.tpz /tmp/godot/tpl
+          ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}/"
 
       - name: Import project and run mobile verification gate
         run: |
@@ -58,6 +61,7 @@ jobs:
           mkdir -p build/windows
           /tmp/godot/godot --headless --path . --export-release "Windows Desktop" "build/windows/AISLE_ZERO.exe"
           cd build/windows && zip -r ../AISLE_ZERO_Win64.zip .
+          ls -lh ../AISLE_ZERO_Win64.zip
 
       - name: Configure keystore and export Android arm64 APK
         env:
@@ -69,17 +73,24 @@ jobs:
           mkdir -p build/android "$HOME/.android"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/release.keystore"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/.android/release.keystore"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_USER="${ANDROID_KEY_ALIAS}"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="${ANDROID_KEYSTORE_PASSWORD}"
+            KS_PATH="$HOME/.android/release.keystore"
+            KS_USER="${ANDROID_KEY_ALIAS}"
+            KS_PASS="${ANDROID_KEYSTORE_PASSWORD}"
           else
             keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/.android/debug.keystore"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_USER="androiddebugkey"
-            export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="android"
+            KS_PATH="$HOME/.android/debug.keystore"
+            KS_USER="androiddebugkey"
+            KS_PASS="android"
           fi
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$KS_PATH"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KS_USER"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KS_PASS"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$KS_PATH"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="$KS_USER"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$KS_PASS"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           /tmp/godot/godot --headless --path . --export-release "Android" "build/android/AISLE_ZERO_arm64.apk"
+          ls -lh build/android/AISLE_ZERO_arm64.apk
 
       - name: Upload Windows and Android artifacts
         uses: actions/upload-artifact@v4
@@ -91,19 +102,29 @@ jobs:
 
   build-ios:
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Download Godot 4.8.0 macOS and Export Templates
         run: |
+          ARCH="$(uname -m)"
+          if [ "$ARCH" = "arm64" ]; then
+            MAC_ASSET="Godot_v${GODOT_VERSION}_macos.arm64.zip"
+          else
+            MAC_ASSET="Godot_v${GODOT_VERSION}_macos.x86_64.zip"
+          fi
+          echo "Runner arch=${ARCH}, downloading ${MAC_ASSET}"
           mkdir -p /tmp/godot "$HOME/Library/Application Support/Godot/export_templates/${GODOT_TPL_DIR}"
-          curl -sSL -o /tmp/godot/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_macos.arm64.zip"
+          curl -fSL --retry 3 --retry-delay 5 -o /tmp/godot/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${MAC_ASSET}"
           unzip -q /tmp/godot/godot.zip -d /tmp/godot
-          curl -sSL -o /tmp/godot/templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          /tmp/godot/Godot.app/Contents/MacOS/Godot --version
+          curl -fSL --retry 3 --retry-delay 5 -o /tmp/godot/templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
           unzip -q /tmp/godot/templates.tpz -d /tmp/godot/tpl
           mv /tmp/godot/tpl/templates/* "$HOME/Library/Application Support/Godot/export_templates/${GODOT_TPL_DIR}/"
-          rm -rf /tmp/godot/templates.tpz /tmp/godot/tpl
+          rm -rf /tmp/godot/godot.zip /tmp/godot/templates.tpz /tmp/godot/tpl
+          ls -lh "$HOME/Library/Application Support/Godot/export_templates/${GODOT_TPL_DIR}/" | head -n 40
 
       - name: Export Xcode project and build unsigned arm64 IPA
         run: |
@@ -111,10 +132,13 @@ jobs:
           /tmp/godot/Godot.app/Contents/MacOS/Godot --headless --path . --import --quit
           /tmp/godot/Godot.app/Contents/MacOS/Godot --headless --path . --export-release "iOS" "build/ios/AISLE_ZERO.xcodeproj"
           cd build/ios
+          ls -la
+          xcodebuild -list -project AISLE_ZERO.xcodeproj
           xcodebuild -project AISLE_ZERO.xcodeproj -scheme AISLE_ZERO -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath derived
           mkdir -p Payload
           cp -r derived/Build/Products/Release-iphoneos/AISLE_ZERO.app Payload/
           zip -r ../AISLE_ZERO_arm64.ipa Payload
+          ls -lh ../AISLE_ZERO_arm64.ipa
 
       - name: Upload iOS IPA artifact
         uses: actions/upload-artifact@v4
