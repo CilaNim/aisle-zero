@@ -51,10 +51,10 @@ jobs:
           rm -rf /tmp/godot/godot.zip /tmp/godot/templates.tpz /tmp/godot/tpl
           ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}/"
 
-      - name: Import project and run mobile verification gate
+      - name: Import project and run v4.4 verification gate
         run: |
           /tmp/godot/godot --headless --path . --import --quit
-          /tmp/godot/godot --headless --path . --script res://tests/verify_v4_1_mobile.gd
+          /tmp/godot/godot --headless --path . --script res://tests/verify_v4_4_final_polish.gd
 
       - name: Export Windows 64-bit ZIP
         run: |

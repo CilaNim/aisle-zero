@@ -46,6 +46,15 @@ script = ExtResource("1_mm")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_menu")
 
+[node name="MenuReflectionProbe" type="ReflectionProbe" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -14)
+update_mode = 0
+intensity = 0.9
+max_distance = 40.0
+size = Vector3(18, 7, 38)
+interior = true
+enable_shadows = false
+
 [node name="BgCamera" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 2.4)
 current = true

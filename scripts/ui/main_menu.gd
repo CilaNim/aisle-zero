@@ -205,6 +205,27 @@ func _ready() -> void:
 	_refresh_mutator_ach_buttons()
 	_update_crt_param()
 	GameManager.apply_graphics_settings($WorldEnvironment, null, crt_rect.material as ShaderMaterial)
+	_play_seamless_fade_in()
+
+
+func _play_seamless_fade_in() -> void:
+	var fade_layer: CanvasLayer = CanvasLayer.new()
+	fade_layer.name = "BootFadeLayer"
+	fade_layer.layer = 20
+	var rect: ColorRect = ColorRect.new()
+	rect.name = "BootFadeRect"
+	rect.color = Color(0.02, 0.027, 0.039, 1.0)
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(rect)
+	add_child(fade_layer)
+	var tw: Tween = create_tween()
+	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(rect, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(fade_layer):
+			fade_layer.queue_free()
+	)
 
 
 func _input(event: InputEvent) -> void:

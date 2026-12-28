@@ -127,6 +127,7 @@ var touch_sensitivity: float = 0.45
 var touch_controls_scale: float = 1.0
 var gyro_aim: bool = false
 var mobile_fps_limit: int = 60
+var dynamic_res_enabled: bool = true
 var first_launch_mobile_init: bool = false
 var current_difficulty: DifficultyPreset = DifficultyPreset.STANDARD
 var shift_level: int = 1
@@ -347,6 +348,7 @@ func load_settings() -> void:
 	gyro_aim = bool(cfg.get_value("mobile", "gyro_aim", false))
 	var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
 	mobile_fps_limit = 30 if m_fps == 30 else 60
+	dynamic_res_enabled = bool(cfg.get_value("mobile", "dynamic_res_enabled", true))
 
 
 func save_settings() -> void:
@@ -383,6 +385,7 @@ func save_settings() -> void:
 	cfg.set_value("mobile", "touch_controls_scale", touch_controls_scale)
 	cfg.set_value("mobile", "gyro_aim", gyro_aim)
 	cfg.set_value("mobile", "mobile_fps_limit", mobile_fps_limit)
+	cfg.set_value("mobile", "dynamic_res_enabled", dynamic_res_enabled)
 	cfg.save(SETTINGS_PATH)
 
 
@@ -602,14 +605,22 @@ func set_graphics_quality(quality: GraphicsQuality, override_render_scale: bool 
 	save_settings()
 
 
+func _set_reflection_probes_visible(node: Node, enabled: bool) -> void:
+	if node is ReflectionProbe:
+		(node as ReflectionProbe).visible = enabled
+	for ch: Node in node.get_children():
+		_set_reflection_probes_visible(ch, enabled)
+
+
 func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: Node = null, crt_mat: ShaderMaterial = null) -> void:
 	var q: int = clampi(int(settings.get("graphics_quality", 1)), 0, 2)
 	var mobile_profile: bool = is_mobile_ui()
 	var fps_cap: int = mobile_fps_limit if is_mobile_platform() else int(settings.get("fps_limit", 60))
 	Engine.max_fps = fps_cap
 
-	var min_scale: float = 0.65 if is_mobile_platform() else 0.75
-	var r_scale: float = clampf(float(settings.get("render_scale", 0.75 if mobile_profile else 0.85)), min_scale, 1.0)
+	var desktop_scales: Array[float] = [0.75, 0.85, 1.0]
+	var mobile_scales: Array[float] = [0.65, 0.78, 0.90]
+	var r_scale: float = mobile_scales[q] if mobile_profile else clampf(float(settings.get("render_scale", desktop_scales[q])), 0.75, 1.0)
 	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "mobile"))
 	var is_forward_plus: bool = (renderer == "forward_plus")
 	var vp: Viewport = get_viewport()
@@ -621,7 +632,9 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (q == 2 and not is_mobile_platform()) else Viewport.SCREEN_SPACE_AA_DISABLED
 		if mobile_profile:
-			vp.positional_shadow_atlas_size = 1024
+			vp.positional_shadow_atlas_size = 2048 if q == 2 else 1024
+		else:
+			vp.positional_shadow_atlas_size = 1024 if q == 0 else 2048
 
 	ProceduralMaterials.set_normal_maps_enabled(q != 0)
 	ProceduralMaterials.set_high_detail(q >= 1)
@@ -650,12 +663,18 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 		crt_mat.set_shader_parameter("fast_mode", (q == 0) or (mobile_profile and q <= 1))
 
 	if get_tree() != null:
+		if get_tree().current_scene != null:
+			_set_reflection_probes_visible(get_tree().current_scene, q >= 1)
+		var max_particles: int = 8 if q == 0 else (16 if q == 1 else 24)
 		for n: Node in get_tree().get_nodes_in_group("decor_particles"):
 			if n is GPUParticles3D:
 				var gp: GPUParticles3D = n as GPUParticles3D
 				if mobile_profile:
-					gp.amount = mini(gp.amount, 16)
+					gp.amount = mini(gp.amount, max_particles)
 				gp.emitting = (q != 0)
+		for gov: Node in get_tree().get_nodes_in_group("mobile_perf_governor"):
+			if gov.has_method("configure"):
+				gov.call("configure", fps_cap if fps_cap > 0 else 60, r_scale, dynamic_res_enabled and mobile_profile)
 		for p: Node in get_tree().get_nodes_in_group("player"):
 			if p.has_method("apply_graphics_quality"):
 				p.call("apply_graphics_quality", q)

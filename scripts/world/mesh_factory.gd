@@ -156,6 +156,7 @@ static func _make_multi_mi(parent: Node3D, groups: Array[Dictionary], node_name:
 	mi.mesh = build_multi_surface_mesh(groups)
 	if vis_range > 0.0:
 		mi.visibility_range_end = vis_range
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	parent.add_child(mi)
 	return mi
 
@@ -1186,10 +1187,11 @@ static func _make_claw_trail(node_name: String) -> Node3D:
 
 
 static func create_unit_00_rig() -> Node3D:
-	var glb: Node3D = _try_load_glb("unit_00")
-	if glb != null:
-		return glb
+	var ext_model: Node3D = Unit00ModelLoader.try_load_external_model()
+	if ext_model != null:
+		return ext_model
 
+	# Reference-faithful UNIT-00: 2.70 m tall, soles at Y = 0.0, EXACTLY 16 MeshInstance3D, 0 shadow lights.
 	var root: Node3D = Node3D.new()
 	root.name = "Unit00Rig"
 
@@ -1197,131 +1199,201 @@ static func create_unit_00_rig() -> Node3D:
 	body_pivot.name = "BodyPivot"
 	root.add_child(body_pivot)
 
-	# 2 reverse-jointed (semi-digitigrade) legs — hip at 1.24 m for gaunt 2.70 m silhouette
+	# 1 & 2. Semi-digitigrade legs (LeftLegPivot, RightLegPivot) — hip Y=1.24, soles Y=0.0
 	for info: Dictionary in [
-		{"name": "LeftLegPivot", "x": -0.20, "heavier": false},
-		{"name": "RightLegPivot", "x": 0.20, "heavier": true},
+		{"name": "LeftLegPivot", "x": -0.21, "heavier": false},
+		{"name": "RightLegPivot", "x": 0.21, "heavier": true},
 	]:
+		var side: float = -1.0 if float(info["x"]) < 0.0 else 1.0
 		var leg: Node3D = Node3D.new()
 		leg.name = str(info["name"])
 		leg.position = Vector3(float(info["x"]), 1.24, 0.0)
 		root.add_child(leg)
+
 		var leg_cara: Array[Dictionary] = []
 		var leg_tissue: Array[Dictionary] = []
-		var leg_steel: Array[Dictionary] = []
+		var leg_chrome: Array[Dictionary] = []
 		var leg_trim: Array[Dictionary] = []
-		var thigh_r: float = 0.088 if bool(info["heavier"]) else 0.078
-		# Upper thigh sloping forward, knee back, lower shin sloping sharply back-down (reverse-joint)
-		_append_segment_cyl(leg_cara, Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.54, -0.14), thigh_r, 0.056, 8)
-		_append_segment_cyl(leg_cara, Vector3(0.0, -0.54, -0.14), Vector3(0.0, -0.84, 0.14), 0.056, 0.044, 8)
-		_append_segment_cyl(leg_cara, Vector3(0.0, -0.84, 0.14), Vector3(0.0, -1.20, -0.02), 0.042, 0.036, 8)
-		# Exposed wet tendon cords & hydraulic brace rods
-		_append_segment_cyl(leg_tissue, Vector3(0.0, -0.06, 0.06), Vector3(0.0, -0.56, -0.02), 0.024, 0.018, 6)
-		_append_segment_cyl(leg_steel, Vector3(0.055, -0.10, 0.03), Vector3(0.048, -0.54, -0.09), 0.014, 0.014, 6)
-		_append_segment_cyl(leg_steel, Vector3(-0.048, -0.58, -0.09), Vector3(-0.045, -1.06, 0.08), 0.013, 0.013, 6)
-		# Exposed ball joints, steel heel spurs & clawed foot talons
-		leg_trim.append({"type": "sphere", "pos": Vector3(0.0, -0.54, -0.14), "radius": 0.072})
-		leg_trim.append({"type": "sphere", "pos": Vector3(0.0, -0.84, 0.14), "radius": 0.058})
-		_append_segment_cyl(leg_trim, Vector3(0.0, -0.84, 0.16), Vector3(0.0, -0.78, 0.34), 0.004, 0.026, 6)
-		leg_trim.append({"pos": Vector3(0.0, -1.20, -0.09), "size": Vector3(0.14, 0.065, 0.28)})
-		for tx: float in [-0.052, 0.0, 0.052]:
-			_append_segment_cyl(leg_trim, Vector3(tx, -1.20, -0.22), Vector3(tx * 1.15, -1.23, -0.35), 0.004, 0.016, 5)
-		_make_multi_mi(leg, [
+		var thigh_r: float = 0.088 if bool(info["heavier"]) else 0.080
+
+		# Armored thigh plate, reverse-knee upper shin, slender lower metatarsus
+		_append_segment_cyl(leg_cara, Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.49, -0.17), thigh_r, 0.060, 8)
+		leg_cara.append({"pos": Vector3(0.0, -0.24, -0.12), "size": Vector3(0.115, 0.36, 0.095), "rot_deg": Vector3(-19.0, 0.0, 0.0)})
+		_append_segment_cyl(leg_cara, Vector3(0.0, -0.49, -0.17), Vector3(0.0, -0.82, 0.13), 0.056, 0.044, 8)
+		_append_segment_cyl(leg_cara, Vector3(0.0, -0.82, 0.13), Vector3(0.0, -1.16, -0.02), 0.042, 0.036, 8)
+		# Sharp backward-pointing knee/calf armor spur (back 3/4 reference silhouette!)
+		_append_segment_cyl(leg_cara, Vector3(0.0, -0.80, 0.15), Vector3(0.0, -0.57, 0.27), 0.008, 0.034, 6)
+		# Bolted steel ankle bracelet/cuff
+		leg_cara.append({"type": "cyl", "pos": Vector3(0.0, -1.03, 0.02), "top_r": 0.064, "bot_r": 0.064, "height": 0.095, "segs": 8})
+
+		# Exposed wet crimson muscle cords behind thigh & calf
+		_append_segment_cyl(leg_tissue, Vector3(-side * 0.025, -0.06, 0.075), Vector3(-side * 0.02, -0.50, -0.03), 0.026, 0.020, 6)
+		_append_segment_cyl(leg_tissue, Vector3(side * 0.022, -0.52, -0.06), Vector3(side * 0.018, -0.82, 0.08), 0.019, 0.014, 6)
+
+		# Twin gleaming chrome hydraulic piston rods & joint rivets
+		_append_segment_cyl(leg_chrome, Vector3(side * 0.062, -0.08, 0.025), Vector3(side * 0.056, -0.49, -0.105), 0.016, 0.016, 6)
+		_append_segment_cyl(leg_chrome, Vector3(-side * 0.058, -0.52, -0.115), Vector3(-side * 0.052, -0.86, 0.105), 0.014, 0.014, 6)
+		_append_segment_cyl(leg_chrome, Vector3(side * 0.048, -0.84, 0.145), Vector3(side * 0.044, -1.14, 0.015), 0.013, 0.013, 6)
+		# Ankle cuff bolts
+		for b_ang: float in [0.0, PI * 0.5, PI, PI * 1.5]:
+			leg_chrome.append({"type": "sphere", "pos": Vector3(cos(b_ang) * 0.066, -1.03, 0.02 + sin(b_ang) * 0.066), "radius": 0.011})
+
+		# Circular hip/knee/hock joints + 4-toed predatory foot & sharp rear heel spur (sole Y = -1.24 -> world 0.0)
+		leg_trim.append({"type": "cyl", "pos": Vector3(0.0, 0.0, 0.0), "top_r": 0.082, "bot_r": 0.082, "height": 0.15, "rot_deg": Vector3(0.0, 0.0, 90.0), "segs": 10})
+		leg_trim.append({"type": "cyl", "pos": Vector3(0.0, -0.49, -0.17), "top_r": 0.068, "bot_r": 0.068, "height": 0.135, "rot_deg": Vector3(0.0, 0.0, 90.0), "segs": 10})
+		leg_trim.append({"type": "cyl", "pos": Vector3(0.0, -0.82, 0.13), "top_r": 0.056, "bot_r": 0.056, "height": 0.11, "rot_deg": Vector3(0.0, 0.0, 90.0), "segs": 8})
+		# Metatarsal bridge & sole block flush at -1.24
+		leg_trim.append({"pos": Vector3(0.0, -1.205, -0.075), "size": Vector3(0.155, 0.070, 0.255)})
+		# Rear heel spur
+		_append_segment_cyl(leg_trim, Vector3(0.0, -1.185, 0.03), Vector3(0.0, -1.23, 0.23), 0.005, 0.024, 6)
+		# 4 forward predatory clawed toes touching ground (sole -1.24)
+		for ti: int in range(4):
+			var tx: float = -0.066 + float(ti) * 0.044
+			var toe_len: float = 0.24 if (ti == 1 or ti == 2) else 0.19
+			_append_segment_cyl(leg_cara, Vector3(tx * 0.9, -1.19, -0.16), Vector3(tx * 1.15, -1.22, -0.16 - toe_len * 0.65), 0.015, 0.021, 6)
+			_append_segment_cyl(leg_trim, Vector3(tx * 1.15, -1.22, -0.16 - toe_len * 0.65), Vector3(tx * 1.24, -1.235, -0.16 - toe_len), 0.003, 0.014, 5)
+
+		var leg_mi: MeshInstance3D = _make_multi_mi(leg, [
 			{"parts": leg_cara, "mat": "entity_biomech_carapace"},
 			{"parts": leg_tissue, "mat": "entity_wet_tissue"},
-			{"parts": leg_steel, "mat": "rack_upright_steel"},
+			{"parts": leg_chrome, "mat": "entity_chrome_piston"},
 			{"parts": leg_trim, "mat": "dark_steel_trim"},
 		], str(info["name"]) + "Mesh")
+		leg_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
-	# TorsoPivot — 1 batched multi-surface ArrayMesh (pelvis merged + 8 rib pairs + 10 spine vertebrae + 6 catenary cables)
+	# 3. TorsoPivot -> TorsoMesh (1 batched multi-surface mesh): 14 spine spikes, armored scapulae, 8 rib pairs, narrow hourglass waist, perforated pelvis
 	var torso_pivot: Node3D = Node3D.new()
 	torso_pivot.name = "TorsoPivot"
-	torso_pivot.position = Vector3(0.0, 1.35, 0.0)
-	torso_pivot.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
+	torso_pivot.position = Vector3(0.0, 1.32, 0.0)
+	torso_pivot.rotation_degrees = Vector3(-11.0, 0.0, 0.0)
 	body_pivot.add_child(torso_pivot)
 
 	var torso_cara: Array[Dictionary] = [
-		{"pos": Vector3(0.0, 0.62, -0.04), "size": Vector3(0.44, 0.50, 0.24)},
-		{"pos": Vector3(0.0, 0.80, -0.08), "size": Vector3(0.76, 0.20, 0.30)},
-		{"type": "sphere", "pos": Vector3(-0.46, 0.91, -0.06), "radius": 0.165},
-		{"type": "sphere", "pos": Vector3(0.44, 0.82, -0.03), "radius": 0.145},
+		# Sternum bar & heavy clavicles
+		{"pos": Vector3(0.0, 0.64, -0.18), "size": Vector3(0.11, 0.44, 0.065)},
+		{"pos": Vector3(0.0, 0.85, -0.10), "size": Vector3(0.76, 0.095, 0.145)},
+		# Angular riveted armored scapulae (shoulder blades on back 3/4 reference)
+		{"pos": Vector3(-0.22, 0.72, 0.165), "size": Vector3(0.24, 0.30, 0.062), "rot_deg": Vector3(8.0, 18.0, -14.0)},
+		{"pos": Vector3(0.22, 0.72, 0.165), "size": Vector3(0.24, 0.30, 0.062), "rot_deg": Vector3(8.0, -18.0, 14.0)},
+		# Rounded riveted shoulder pauldrons
+		{"type": "sphere", "pos": Vector3(-0.45, 0.87, -0.05), "radius": 0.155},
+		{"type": "sphere", "pos": Vector3(0.45, 0.87, -0.05), "radius": 0.155},
+		# Broad sculpted steel pelvis / perforated sacrum base
+		{"pos": Vector3(0.0, -0.05, 0.01), "size": Vector3(0.48, 0.21, 0.28)},
+		{"pos": Vector3(-0.18, 0.03, -0.02), "size": Vector3(0.18, 0.14, 0.24), "rot_deg": Vector3(0.0, 0.0, 22.0)},
+		{"pos": Vector3(0.18, 0.03, -0.02), "size": Vector3(0.18, 0.14, 0.24), "rot_deg": Vector3(0.0, 0.0, -22.0)},
 	]
 	var torso_tissue: Array[Dictionary] = [
-		{"type": "cyl", "pos": Vector3(0.0, -0.13, -0.02), "top_r": 0.14, "bot_r": 0.10, "height": 0.18, "segs": 8},
-		{"type": "cyl", "pos": Vector3(0.0, 0.44, -0.02), "top_r": 0.18, "bot_r": 0.10, "height": 0.68, "segs": 10},
-		{"type": "sphere", "pos": Vector3(0.0, 0.62, -0.08), "radius": 0.19},
-		{"type": "cyl", "pos": Vector3(0.0, 0.96, -0.06), "top_r": 0.065, "bot_r": 0.092, "height": 0.20, "rot_deg": Vector3(14.0, 0.0, 0.0), "segs": 8},
+		# Very narrow sinewy hourglass muscle waist & glowing crimson chest core
+		{"type": "cyl", "pos": Vector3(0.0, 0.18, -0.01), "top_r": 0.145, "bot_r": 0.095, "height": 0.38, "segs": 10},
+		{"type": "cyl", "pos": Vector3(0.0, 0.56, -0.01), "top_r": 0.195, "bot_r": 0.145, "height": 0.44, "segs": 10},
+		{"type": "sphere", "pos": Vector3(0.0, 0.62, -0.05), "radius": 0.188},
+		# Muscular hunched neck
+		{"type": "cyl", "pos": Vector3(0.0, 0.94, -0.05), "top_r": 0.072, "bot_r": 0.105, "height": 0.22, "rot_deg": Vector3(14.0, 0.0, 0.0), "segs": 8},
 	]
-	var torso_steel: Array[Dictionary] = []
+	var torso_chrome: Array[Dictionary] = []
 	var torso_trim: Array[Dictionary] = [
-		{"pos": Vector3(0.0, -0.08, 0.0), "size": Vector3(0.46, 0.18, 0.28)},
-		{"pos": Vector3(-0.48, 1.04, -0.06), "size": Vector3(0.20, 0.075, 0.24), "rot_deg": Vector3(0.0, 0.0, 24.0)},
-		{"pos": Vector3(0.46, 0.93, -0.03), "size": Vector3(0.18, 0.068, 0.22), "rot_deg": Vector3(0.0, 0.0, -16.0)},
+		# Dark recessed sacrum perforation dots (back 3/4 reference)
+		{"type": "sphere", "pos": Vector3(-0.07, -0.03, 0.145), "radius": 0.024},
+		{"type": "sphere", "pos": Vector3(0.07, -0.03, 0.145), "radius": 0.024},
+		{"type": "sphere", "pos": Vector3(-0.06, -0.09, 0.140), "radius": 0.020},
+		{"type": "sphere", "pos": Vector3(0.06, -0.09, 0.140), "radius": 0.020},
+		{"type": "sphere", "pos": Vector3(0.0, -0.06, 0.148), "radius": 0.022},
 	]
-	# 8 arched rib pairs wrapping around wet crimson inner core
+
+	# Scapulae & pauldron chrome rivets
+	for side: float in [-1.0, 1.0]:
+		torso_chrome.append({"type": "sphere", "pos": Vector3(side * 0.29, 0.81, 0.192), "radius": 0.014})
+		torso_chrome.append({"type": "sphere", "pos": Vector3(side * 0.16, 0.63, 0.192), "radius": 0.014})
+		torso_chrome.append({"type": "sphere", "pos": Vector3(side * 0.56, 0.89, -0.05), "radius": 0.018})
+		torso_chrome.append({"type": "sphere", "pos": Vector3(side * 0.45, 0.99, -0.05), "radius": 0.015})
+
+	# 8 pairs of heavy arched forged iron ribs around the glowing crimson organic core
 	for ri: int in range(8):
 		var t_r: float = float(ri) / 7.0
-		var ry: float = 0.28 + t_r * 0.56
-		var arch_w: float = 0.17 + sin(t_r * PI) * 0.16
-		var arch_fwd: float = -0.15 - sin(t_r * PI) * 0.08
+		var ry: float = 0.28 + t_r * 0.54
+		var arch_w: float = 0.175 + sin(t_r * PI) * 0.175
+		var arch_fwd: float = -0.145 - sin(t_r * PI) * 0.085
 		for side: float in [-1.0, 1.0]:
-			var p_back: Vector3 = Vector3(side * 0.08, ry + 0.02, 0.13)
-			var p_mid: Vector3 = Vector3(side * arch_w, ry, -0.02)
-			var p_front: Vector3 = Vector3(side * (arch_w * 0.42), ry - 0.02, arch_fwd)
-			_append_segment_cyl(torso_cara, p_back, p_mid, 0.026, 0.022, 6)
-			_append_segment_cyl(torso_trim, p_mid, p_front, 0.018, 0.024, 6)
-	# 10 protruding pointed spine vertebrae with metal staples along the back
-	for si: int in range(10):
-		var st_f: float = float(si) / 9.0
-		var sy: float = 0.12 + st_f * 0.88
-		var sx: float = sin(float(si) * 0.95) * 0.032
-		var sz: float = 0.14 + sin(st_f * PI) * 0.075
-		torso_trim.append({"pos": Vector3(sx, sy, sz), "size": Vector3(0.082, 0.056, 0.095), "rot_deg": Vector3(16.0, 0.0, sx * 190.0)})
-		_append_segment_cyl(torso_steel, Vector3(sx, sy, sz + 0.02), Vector3(sx, sy + 0.02, sz + 0.125), 0.004, 0.018, 5)
-	# 6 hanging procedural catenary (cosh) tendon cables from nape/shoulders to ribs/pelvis
-	_append_catenary_cable(torso_tissue, Vector3(-0.08, 0.98, 0.04), Vector3(-0.42, 0.86, -0.02), 0.16, 0.016, 6)
-	_append_catenary_cable(torso_tissue, Vector3(0.08, 0.98, 0.04), Vector3(0.40, 0.78, 0.00), 0.18, 0.016, 6)
-	_append_catenary_cable(torso_trim, Vector3(-0.40, 0.82, 0.08), Vector3(-0.18, 0.24, 0.11), 0.14, 0.013, 6)
-	_append_catenary_cable(torso_trim, Vector3(0.38, 0.74, 0.08), Vector3(0.18, 0.22, 0.11), 0.15, 0.013, 6)
-	_append_catenary_cable(torso_tissue, Vector3(-0.28, 0.72, -0.14), Vector3(-0.12, 0.14, -0.11), 0.17, 0.014, 6)
-	_append_catenary_cable(torso_tissue, Vector3(0.28, 0.68, -0.14), Vector3(0.12, 0.14, -0.11), 0.15, 0.014, 6)
+			var p_back: Vector3 = Vector3(side * 0.075, ry + 0.02, 0.145)
+			var p_mid: Vector3 = Vector3(side * arch_w, ry, -0.015)
+			var p_front: Vector3 = Vector3(side * (arch_w * 0.36), ry - 0.02, arch_fwd)
+			_append_segment_cyl(torso_cara, p_back, p_mid, 0.028, 0.023, 6)
+			_append_segment_cyl(torso_cara, p_mid, p_front, 0.020, 0.026, 6)
 
-	_make_multi_mi(torso_pivot, [
+	# 14 tall jagged sharp metallic dorsal spine spikes from nape crest down to sacrum!
+	for si: int in range(14):
+		var st_f: float = float(si) / 13.0
+		var sy: float = 0.04 + st_f * 0.96
+		var sx: float = sin(float(si) * 0.85) * 0.018
+		var sz: float = 0.14 + sin(st_f * PI) * 0.068
+		var spike_len: float = 0.095 + smoothstep(0.15, 0.88, st_f) * 0.115
+		if si >= 9 and si <= 12:
+			spike_len += 0.045
+		torso_cara.append({"pos": Vector3(sx, sy, sz), "size": Vector3(0.086, 0.052, 0.088), "rot_deg": Vector3(14.0, 0.0, 0.0)})
+		_append_segment_cyl(torso_cara, Vector3(sx, sy, sz + 0.02), Vector3(sx, sy + 0.055, sz + spike_len), 0.004, 0.024, 5)
+		torso_chrome.append({"type": "sphere", "pos": Vector3(sx, sy + 0.015, sz + 0.045), "radius": 0.011})
+
+	# 6 sagging catenary power cables / hoses from shoulders & ribs to pelvis
+	_append_catenary_cable(torso_trim, Vector3(-0.42, 0.88, 0.06), Vector3(-0.18, 0.82, 0.15), 0.09, 0.016, 6)
+	_append_catenary_cable(torso_trim, Vector3(0.42, 0.88, 0.06), Vector3(0.18, 0.82, 0.15), 0.09, 0.016, 6)
+	_append_catenary_cable(torso_trim, Vector3(-0.32, 0.64, 0.08), Vector3(-0.19, 0.04, 0.10), 0.14, 0.014, 6)
+	_append_catenary_cable(torso_trim, Vector3(0.32, 0.64, 0.08), Vector3(0.19, 0.04, 0.10), 0.14, 0.014, 6)
+	_append_catenary_cable(torso_tissue, Vector3(-0.19, 0.34, -0.06), Vector3(-0.13, 0.02, -0.08), 0.08, 0.013, 5)
+	_append_catenary_cable(torso_tissue, Vector3(0.19, 0.34, -0.06), Vector3(0.13, 0.02, -0.08), 0.08, 0.013, 5)
+
+	var torso_mi: MeshInstance3D = _make_multi_mi(torso_pivot, [
 		{"parts": torso_cara, "mat": "entity_biomech_carapace"},
 		{"parts": torso_tissue, "mat": "entity_wet_tissue"},
-		{"parts": torso_steel, "mat": "rack_upright_steel"},
+		{"parts": torso_chrome, "mat": "entity_chrome_piston"},
 		{"parts": torso_trim, "mat": "dark_steel_trim"},
 	], "TorsoMesh")
+	torso_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
-	# Articulated elongated arms, forearms & massive 2-segment curved claws
+	# 4..9. Slender mechanical arms, forearms with chrome pistons, and 4-clawed + thumb hands
 	for info: Dictionary in [
-		{"arm": "LeftArmPivot", "forearm": "LeftForearmPivot", "hand": "LeftHandPivot", "trail": "LeftClawTrail", "x": -0.49, "y": 0.90, "upper_len": 0.70, "fore_len": 0.76},
-		{"arm": "RightArmPivot", "forearm": "RightForearmPivot", "hand": "RightHandPivot", "trail": "RightClawTrail", "x": 0.47, "y": 0.81, "upper_len": 0.68, "fore_len": 0.78},
+		{"arm": "LeftArmPivot", "forearm": "LeftForearmPivot", "hand": "LeftHandPivot", "trail": "LeftClawTrail", "x": -0.49, "y": 0.86, "upper_len": 0.68, "fore_len": 0.74, "side": -1.0},
+		{"arm": "RightArmPivot", "forearm": "RightForearmPivot", "hand": "RightHandPivot", "trail": "RightClawTrail", "x": 0.49, "y": 0.86, "upper_len": 0.68, "fore_len": 0.74, "side": 1.0},
 	]:
+		var side: float = float(info["side"])
 		var upper_len: float = float(info["upper_len"])
 		var fore_len: float = float(info["fore_len"])
 		var arm: Node3D = Node3D.new()
 		arm.name = str(info["arm"])
-		arm.position = Vector3(float(info["x"]), float(info["y"]), -0.05)
+		arm.position = Vector3(float(info["x"]), float(info["y"]), -0.04)
 		torso_pivot.add_child(arm)
 
-		_make_multi_mi(arm, [
-			{"parts": [{"type": "cyl", "pos": Vector3(0.0, -upper_len * 0.5, 0.0), "top_r": 0.054, "bot_r": 0.042, "height": upper_len, "segs": 8}], "mat": "entity_biomech_carapace"},
-			{"parts": [{"type": "cyl", "pos": Vector3(-0.042, -upper_len * 0.5, 0.025), "top_r": 0.015, "bot_r": 0.013, "height": upper_len * 0.88, "segs": 6}], "mat": "entity_wet_tissue"},
-			{"parts": [{"type": "cyl", "pos": Vector3(0.048, -upper_len * 0.48, -0.028), "top_r": 0.014, "bot_r": 0.014, "height": upper_len * 0.84, "segs": 6}], "mat": "rack_upright_steel"},
-			{"parts": [{"type": "sphere", "pos": Vector3(0.0, -upper_len, 0.0), "radius": 0.066}], "mat": "dark_steel_trim"},
+		var arm_mi: MeshInstance3D = _make_multi_mi(arm, [
+			{"parts": [
+				{"type": "cyl", "pos": Vector3(0.0, -upper_len * 0.5, 0.0), "top_r": 0.056, "bot_r": 0.042, "height": upper_len, "segs": 8},
+				{"pos": Vector3(side * 0.025, -upper_len * 0.42, 0.0), "size": Vector3(0.055, upper_len * 0.52, 0.078)},
+			], "mat": "entity_biomech_carapace"},
+			{"parts": [{"type": "cyl", "pos": Vector3(-side * 0.040, -upper_len * 0.48, 0.022), "top_r": 0.017, "bot_r": 0.014, "height": upper_len * 0.88, "segs": 6}], "mat": "entity_wet_tissue"},
+			{"parts": [
+				{"type": "cyl", "pos": Vector3(side * 0.048, -upper_len * 0.46, -0.026), "top_r": 0.014, "bot_r": 0.014, "height": upper_len * 0.86, "segs": 6},
+				{"type": "cyl", "pos": Vector3(side * 0.032, -upper_len * 0.52, 0.032), "top_r": 0.011, "bot_r": 0.011, "height": upper_len * 0.72, "segs": 6},
+			], "mat": "entity_chrome_piston"},
+			{"parts": [{"type": "cyl", "pos": Vector3(0.0, -upper_len, 0.0), "top_r": 0.062, "bot_r": 0.062, "height": 0.11, "rot_deg": Vector3(0.0, 0.0, 90.0), "segs": 8}], "mat": "dark_steel_trim"},
 		], str(info["arm"]) + "Mesh")
+		arm_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 		var forearm: Node3D = Node3D.new()
 		forearm.name = str(info["forearm"])
 		forearm.position = Vector3(0.0, -upper_len, 0.0)
 		arm.add_child(forearm)
 
-		_make_multi_mi(forearm, [
-			{"parts": [{"type": "cyl", "pos": Vector3(0.0, -fore_len * 0.5, -0.02), "top_r": 0.046, "bot_r": 0.028, "height": fore_len, "rot_deg": Vector3(4.0, 0.0, 0.0), "segs": 8}], "mat": "entity_biomech_carapace"},
-			{"parts": [{"type": "cyl", "pos": Vector3(-0.036, -fore_len * 0.46, 0.022), "top_r": 0.013, "bot_r": 0.013, "height": fore_len * 0.82, "rot_deg": Vector3(4.0, 0.0, 0.0), "segs": 6}], "mat": "rack_upright_steel"},
+		var fore_mi: MeshInstance3D = _make_multi_mi(forearm, [
+			{"parts": [
+				{"type": "cyl", "pos": Vector3(0.0, -fore_len * 0.5, -0.02), "top_r": 0.046, "bot_r": 0.028, "height": fore_len, "rot_deg": Vector3(4.0, 0.0, 0.0), "segs": 8},
+				{"pos": Vector3(side * 0.022, -fore_len * 0.34, -0.015), "size": Vector3(0.050, fore_len * 0.42, 0.068)},
+			], "mat": "entity_biomech_carapace"},
+			{"parts": [
+				{"type": "cyl", "pos": Vector3(-side * 0.036, -fore_len * 0.46, 0.022), "top_r": 0.013, "bot_r": 0.013, "height": fore_len * 0.84, "rot_deg": Vector3(4.0, 0.0, 0.0), "segs": 6},
+				{"type": "cyl", "pos": Vector3(side * 0.034, -fore_len * 0.52, -0.038), "top_r": 0.011, "bot_r": 0.011, "height": fore_len * 0.74, "rot_deg": Vector3(4.0, 0.0, 0.0), "segs": 6},
+			], "mat": "entity_chrome_piston"},
 			{"parts": [{"type": "sphere", "pos": Vector3(0.0, -fore_len, -0.045), "radius": 0.045}], "mat": "dark_steel_trim"},
 		], str(info["forearm"]) + "Mesh")
+		fore_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 		var hand: Node3D = Node3D.new()
 		hand.name = str(info["hand"])
@@ -1329,29 +1401,42 @@ static func create_unit_00_rig() -> Node3D:
 		forearm.add_child(hand)
 
 		var palm_cara: Array[Dictionary] = [
-			{"pos": Vector3(0.0, -0.065, -0.018), "size": Vector3(0.115, 0.13, 0.058)},
+			{"pos": Vector3(0.0, -0.065, -0.018), "size": Vector3(0.118, 0.132, 0.056)},
+		]
+		var palm_tissue: Array[Dictionary] = [
+			{"pos": Vector3(0.0, -0.062, -0.038), "size": Vector3(0.088, 0.105, 0.026)},
 		]
 		var claw_parts: Array[Dictionary] = []
+		# 4 long 2-segment curved claws
 		for ci: int in range(4):
-			var cx: float = -0.050 + float(ci) * 0.033
-			var len1: float = 0.16 if (ci == 1 or ci == 2) else 0.125
-			var len2: float = 0.15 if (ci == 1 or ci == 2) else 0.115
-			var p_knuckle: Vector3 = Vector3(cx, -0.115, -0.022)
-			var p_mid: Vector3 = Vector3(cx * 1.12, -0.115 - len1 * 0.92, -0.055)
-			var p_tip: Vector3 = Vector3(cx * 1.05, -0.115 - len1 * 0.92 - len2 * 0.86, -0.145)
-			_append_segment_cyl(claw_parts, p_knuckle, p_mid, 0.012, 0.016, 6)
+			var cx: float = -0.048 + float(ci) * 0.032
+			var len1: float = 0.165 if (ci == 1 or ci == 2) else 0.130
+			var len2: float = 0.155 if (ci == 1 or ci == 2) else 0.120
+			var p_knuckle: Vector3 = Vector3(cx, -0.118, -0.020)
+			var p_mid: Vector3 = Vector3(cx * 1.16, -0.118 - len1 * 0.90, -0.058)
+			var p_tip: Vector3 = Vector3(cx * 1.08, -0.118 - len1 * 0.90 - len2 * 0.84, -0.152)
+			_append_segment_cyl(palm_cara, p_knuckle, p_mid, 0.012, 0.016, 6)
 			_append_segment_cyl(claw_parts, p_mid, p_tip, 0.002, 0.011, 5)
-		_make_multi_mi(hand, [
+		# Opposing side thumb claw
+		var thumb_base: Vector3 = Vector3(-side * 0.058, -0.062, -0.022)
+		var thumb_mid: Vector3 = Vector3(-side * 0.125, -0.118, -0.056)
+		var thumb_tip: Vector3 = Vector3(-side * 0.112, -0.188, -0.118)
+		_append_segment_cyl(palm_cara, thumb_base, thumb_mid, 0.012, 0.016, 6)
+		_append_segment_cyl(claw_parts, thumb_mid, thumb_tip, 0.002, 0.011, 5)
+
+		var hand_mi: MeshInstance3D = _make_multi_mi(hand, [
 			{"parts": palm_cara, "mat": "entity_biomech_carapace"},
+			{"parts": palm_tissue, "mat": "entity_wet_tissue"},
 			{"parts": claw_parts, "mat": "dark_steel_trim"},
 		], str(info["hand"]) + "Mesh")
+		hand_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 		var trail: Node3D = _make_claw_trail(str(info["trail"]))
 		if trail != null:
 			trail.position = Vector3(0.0, -0.32, -0.11)
 			hand.add_child(trail)
 
-	# Anatomical biomechanical head & animated facial pivots (7 batched MIs, 0 shadow lights)
+	# 10..16. Head & animated face pivots (EXACTLY 7 MeshInstance3D, 0 shadow lights)
 	MonsterFaceBuilder.build_head(torso_pivot)
 
 	var aura: GPUParticles3D = GPUParticles3D.new()

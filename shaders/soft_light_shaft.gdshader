@@ -7,10 +7,10 @@ uniform float fade_max = 3.8;
 uniform float intensity_mult = 1.0;
 
 void fragment() {
-	float fresnel = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.2);
-	float v_fade = smoothstep(0.0, 0.28, UV.y) * smoothstep(1.0, 0.18, UV.y);
+	float fresnel = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.4);
+	float v_fade = smoothstep(0.0, 0.30, UV.y) * smoothstep(1.0, 0.20, UV.y);
 	float cam_fade = smoothstep(fade_min, fade_max, length(VERTEX));
 	float alpha = shaft_color.a * fresnel * v_fade * cam_fade * intensity_mult;
 	ALBEDO = shaft_color.rgb;
-	ALPHA = clamp(alpha, 0.0, 0.045);
+	ALPHA = clamp(alpha, 0.0, 0.042);
 }

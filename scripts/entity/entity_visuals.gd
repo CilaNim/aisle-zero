@@ -360,11 +360,11 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 	var jaw_deg: float = 3.0
 	if _eye_react_timer > 0.0:
 		lid_deg = 32.0
-		mand_deg = 16.0 + sin(_breath_time * 32.0) * 3.0
+		mand_deg = 18.0 + sin(_breath_time * 32.0) * 3.0
 		jaw_deg = 36.0 + sin(_breath_time * 26.0) * 6.0
 	elif is_chasing:
 		lid_deg = 28.0
-		mand_deg = 21.0 + sin(_breath_time * 24.0) * 4.5
+		mand_deg = 26.0 + sin(_breath_time * 24.0) * 3.5
 		jaw_deg = 34.0 + sin(_breath_time * 22.0) * 7.5
 	elif is_alert:
 		lid_deg = 24.0

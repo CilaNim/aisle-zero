@@ -153,6 +153,7 @@ func _create_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transfor
 	for i: int in range(transforms.size()):
 		mm.set_instance_transform(i, transforms[i])
 	mmi.multimesh = mm
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	add_child(mmi)
 	return mmi
 
@@ -171,12 +172,18 @@ func _flush_batched_static_geometry() -> void:
 	if not _decor_crate_transforms.is_empty():
 		var mmi_dc: MultiMeshInstance3D = _create_multimesh("MultiMesh_DecorCrates", MeshFactory.get_decor_crate_mesh(), _decor_crate_transforms)
 		mmi_dc.visibility_range_end = 36.0
+		mmi_dc.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		mmi_dc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not _plastic_crate_transforms.is_empty():
 		var mmi_pc: MultiMeshInstance3D = _create_multimesh("MultiMesh_PlasticCrates", MeshFactory.get_plastic_crate_mesh(), _plastic_crate_transforms)
 		mmi_pc.visibility_range_end = 36.0
+		mmi_pc.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		mmi_pc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not _drum_transforms.is_empty():
 		var mmi_dr: MultiMeshInstance3D = _create_multimesh("MultiMesh_IndustrialDrums", MeshFactory.get_industrial_drum_mesh(), _drum_transforms)
 		mmi_dr.visibility_range_end = 36.0
+		mmi_dr.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		mmi_dr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _add_label(text: String, pos: Vector3, rot_deg: Vector3, color: Color = Color(0.9, 0.86, 0.72), font_size: int = 72) -> void:
@@ -377,6 +384,8 @@ func _build_aisles_and_racks() -> void:
 	_create_multimesh("MultiMesh_RackTrim", MeshFactory.get_rack_trim_mesh(7.0), rack_xforms)
 	var mmi_pal: MultiMeshInstance3D = _create_multimesh("MultiMesh_Pallets", MeshFactory.get_pallet_mesh(), pallet_xforms)
 	mmi_pal.visibility_range_end = 36.0
+	mmi_pal.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	mmi_pal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Small steel support ledges under exact target crate positions so they sit flush at Y = 0.85
 	_add_batched_static_box(nav_region, "CratePedestal_A14", Vector3(18.0, 0.3125, 6.9), Vector3(0.95, 0.625, 0.90), "rack_upright_steel")

@@ -121,7 +121,8 @@ static func _make_world_pbr(
 	dirt_h: float,
 	wear_scale: float = 0.35,
 	wear_tint: Color = Color(0.28, 0.17, 0.10, 1.0),
-	wear_strength: float = 0.18
+	wear_strength: float = 0.18,
+	orm_kind: String = "concrete"
 ) -> ShaderMaterial:
 	var sm: ShaderMaterial = ShaderMaterial.new()
 	sm.resource_name = mat_name
@@ -129,8 +130,8 @@ static func _make_world_pbr(
 	sm.set_shader_parameter("base_color", base_col)
 	sm.set_shader_parameter("base_roughness", rough)
 	sm.set_shader_parameter("base_metallic", metal)
-	sm.set_shader_parameter("detail_noise", get_shared_detail_noise())
-	sm.set_shader_parameter("normal_tex", get_shared_normal_tex())
+	sm.set_shader_parameter("orm_tex", ORMTextureBaker.get_orm(orm_kind))
+	sm.set_shader_parameter("normal_tex", ORMTextureBaker.get_normal(orm_kind))
 	sm.set_shader_parameter("normal_depth", normal_depth)
 	sm.set_shader_parameter("grime_strength", grime)
 	sm.set_shader_parameter("puddle_strength", puddle)
@@ -150,14 +151,18 @@ static func _make_biomech(mat_name: String, tissue_bias: float, rim_strength: fl
 	var sm: ShaderMaterial = ShaderMaterial.new()
 	sm.resource_name = mat_name
 	sm.shader = _get_biomech_shader()
-	sm.set_shader_parameter("carapace_color", Color("#0b0d11"))
-	sm.set_shader_parameter("tissue_color", Color("#1d0d0e"))
+	sm.set_shader_parameter("carapace_color", Color("#322f2d"))
+	sm.set_shader_parameter("rust_color", Color("#4d3324"))
+	sm.set_shader_parameter("tissue_color", Color("#3d1417"))
+	sm.set_shader_parameter("mask_color", Color("#b3ada2"))
+	sm.set_shader_parameter("chrome_color", Color("#8c929a"))
+	sm.set_shader_parameter("lens_color", Color("#080a0d"))
 	sm.set_shader_parameter("tissue_bias", tissue_bias)
 	sm.set_shader_parameter("surface_part", surface_part)
 	sm.set_shader_parameter("pulse_energy", 0.22)
-	sm.set_shader_parameter("detail_noise", get_shared_detail_noise())
-	sm.set_shader_parameter("normal_tex", get_shared_normal_tex())
-	sm.set_shader_parameter("rim_color", Color(0.32, 0.42, 0.56, 1.0))
+	sm.set_shader_parameter("orm_tex", ORMTextureBaker.get_orm("biomech_flesh"))
+	sm.set_shader_parameter("normal_tex", ORMTextureBaker.get_normal("biomech_flesh"))
+	sm.set_shader_parameter("rim_color", Color(0.36, 0.46, 0.60, 1.0))
 	sm.set_shader_parameter("rim_strength", rim_strength)
 	_biomech_mats.append(sm)
 	return sm
@@ -216,35 +221,37 @@ static func _make_hazard_texture() -> ImageTexture:
 static func _build_material(mat_name: String) -> Material:
 	match mat_name:
 		"concrete_floor":
-			return _make_world_pbr(mat_name, Color("#20242b"), 0.88, 0.06, 0.72, 0.52, 0.65, 0.333, 0.0, 0.14, Color(0.10, 0.11, 0.13, 1.0), 0.25)
+			return _make_world_pbr(mat_name, Color("#20242b"), 0.88, 0.06, 0.72, 0.52, 0.72, 0.333, 0.0, 0.14, Color(0.10, 0.11, 0.13, 1.0), 0.25, "concrete")
 		"concrete_wall":
-			return _make_world_pbr(mat_name, Color("#252a32"), 0.86, 0.04, 0.62, 0.50, 0.0, 0.25, 0.75, 0.22, Color(0.14, 0.13, 0.12, 1.0), 0.22)
+			return _make_world_pbr(mat_name, Color("#252a32"), 0.86, 0.04, 0.62, 0.50, 0.0, 0.25, 0.75, 0.22, Color(0.14, 0.13, 0.12, 1.0), 0.22, "concrete")
 		"corrugated_metal":
-			return _make_world_pbr(mat_name, Color("#2c343d"), 0.54, 0.64, 0.52, 0.42, 0.0, 0.0, 0.55, 0.65, Color(0.24, 0.15, 0.10, 1.0), 0.28)
+			return _make_world_pbr(mat_name, Color("#2c343d"), 0.54, 0.64, 0.52, 0.42, 0.0, 0.0, 0.55, 0.65, Color(0.24, 0.15, 0.10, 1.0), 0.28, "industrial_metal")
 		"ceiling_dark":
-			return _make_world_pbr(mat_name, Color("#12151a"), 0.94, 0.08, 0.35, 0.38, 0.0, 0.25, 0.0, 0.18, Color(0.08, 0.09, 0.11, 1.0), 0.12)
+			return _make_world_pbr(mat_name, Color("#12151a"), 0.94, 0.08, 0.35, 0.38, 0.0, 0.25, 0.0, 0.18, Color(0.08, 0.09, 0.11, 1.0), 0.12, "concrete")
 		"rack_upright_steel":
-			return _make_world_pbr(mat_name, Color("#2c323a"), 0.50, 0.72, 0.48, 0.42, 0.0, 0.0, 0.45, 0.75, Color(0.26, 0.16, 0.09, 1.0), 0.24)
+			return _make_world_pbr(mat_name, Color("#2c323a"), 0.50, 0.72, 0.48, 0.42, 0.0, 0.0, 0.45, 0.75, Color(0.26, 0.16, 0.09, 1.0), 0.24, "industrial_metal")
 		"rack_beam_orange_rust":
-			return _make_world_pbr(mat_name, Color("#7a3e1c"), 0.58, 0.48, 0.56, 0.52, 0.0, 0.0, 0.40, 0.90, Color(0.20, 0.11, 0.06, 1.0), 0.42)
+			return _make_world_pbr(mat_name, Color("#7a3e1c"), 0.58, 0.48, 0.56, 0.52, 0.0, 0.0, 0.40, 0.90, Color(0.20, 0.11, 0.06, 1.0), 0.42, "industrial_metal")
 		"pipe_industrial":
-			return _make_world_pbr(mat_name, Color("#3a444f"), 0.44, 0.76, 0.42, 0.40, 0.0, 0.0, 0.35, 0.62, Color(0.28, 0.16, 0.09, 1.0), 0.30)
+			return _make_world_pbr(mat_name, Color("#3a444f"), 0.44, 0.76, 0.42, 0.40, 0.0, 0.0, 0.35, 0.62, Color(0.28, 0.16, 0.09, 1.0), 0.30, "industrial_metal")
 		"hazard_trim":
-			return _make_world_pbr(mat_name, Color("#a3721b"), 0.66, 0.10, 0.35, 0.48, 0.0, 0.0, 0.35, 0.85, Color(0.12, 0.11, 0.10, 1.0), 0.32)
+			return _make_world_pbr(mat_name, Color("#a3721b"), 0.66, 0.10, 0.35, 0.48, 0.0, 0.0, 0.35, 0.85, Color(0.12, 0.11, 0.10, 1.0), 0.32, "industrial_metal")
 		"wood_pallet":
-			return _make_world_pbr(mat_name, Color("#6a5136"), 0.92, 0.0, 0.48, 0.46, 0.0, 0.0, 0.20, 1.10, Color(0.26, 0.20, 0.14, 1.0), 0.25)
+			return _make_world_pbr(mat_name, Color("#6a5136"), 0.92, 0.0, 0.48, 0.46, 0.0, 0.0, 0.20, 1.10, Color(0.26, 0.20, 0.14, 1.0), 0.25, "wood_cardboard")
 		"cardboard_worn":
-			return _make_world_pbr(mat_name, Color("#6b533b"), 0.90, 0.0, 0.42, 0.40, 0.0, 0.0, 0.25, 0.95, Color(0.28, 0.22, 0.16, 1.0), 0.22)
+			return _make_world_pbr(mat_name, Color("#6b533b"), 0.90, 0.0, 0.42, 0.40, 0.0, 0.0, 0.25, 0.95, Color(0.28, 0.22, 0.16, 1.0), 0.22, "wood_cardboard")
 		"locker_metal":
-			return _make_world_pbr(mat_name, Color("#2b3634"), 0.56, 0.58, 0.44, 0.44, 0.0, 0.0, 0.60, 0.70, Color(0.22, 0.15, 0.10, 1.0), 0.22)
+			return _make_world_pbr(mat_name, Color("#2b3634"), 0.56, 0.58, 0.44, 0.44, 0.0, 0.0, 0.60, 0.70, Color(0.22, 0.15, 0.10, 1.0), 0.22, "industrial_metal")
 		"entity_biomech_carapace":
-			return _make_biomech(mat_name, 0.0, 0.58, 0)
+			return _make_biomech(mat_name, 0.0, 0.52, 0)
 		"entity_wet_tissue":
-			return _make_biomech(mat_name, 0.85, 0.42, 1)
+			return _make_biomech(mat_name, 0.85, 0.36, 1)
 		"entity_face_mask":
-			return _make_biomech(mat_name, 0.12, 0.65, 2)
+			return _make_biomech(mat_name, 0.08, 0.42, 2)
+		"entity_chrome_piston":
+			return _make_biomech(mat_name, 0.0, 0.65, 3)
 		"entity_face_lens":
-			return _make_biomech(mat_name, 0.0, 0.90, 3)
+			return _make_biomech(mat_name, 0.0, 0.82, 4)
 
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.resource_name = mat_name

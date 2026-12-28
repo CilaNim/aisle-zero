@@ -16,7 +16,7 @@ func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_curtain = ColorRect.new()
-	_curtain.color = Color(0.012, 0.016, 0.022, 1.0)
+	_curtain.color = Color(0.02, 0.027, 0.039, 1.0)
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_curtain)
@@ -61,16 +61,17 @@ func _mount_prewarm_rig() -> void:
 	var quad_mesh: BoxMesh = BoxMesh.new()
 	quad_mesh.size = Vector3(0.08, 0.08, 0.08)
 
-	# Warm world_wear_pbr, biomech carapace & wet tissue, soft_light_shaft, and projector textures
+	# Prebake all 4 ORM+NormalMap pairs and warm all world PBR + 5 UNIT-00 surface_part materials
+	ORMTextureBaker.prebake_all()
 	var mat_names: Array[String] = [
-		"concrete_floor", "concrete_wall", "rack_beam_orange_rust",
+		"concrete_floor", "concrete_wall", "rack_beam_orange_rust", "wood_pallet",
 		"entity_biomech_carapace", "entity_wet_tissue",
-		"entity_face_mask", "entity_face_lens",
+		"entity_face_mask", "entity_chrome_piston", "entity_face_lens",
 	]
 	for i: int in range(mat_names.size()):
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.mesh = quad_mesh
-		mi.position = Vector3(-0.32 + float(i) * 0.16, 0.0, -1.6)
+		mi.position = Vector3(-0.48 + float(i) * 0.12, 0.0, -1.6)
 		mi.material_override = ProceduralMaterials.get_material(mat_names[i])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_prewarm_rig.add_child(mi)

@@ -22,6 +22,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/spectator_ui.tscn" id="20_sui"]
 [ext_resource type="PackedScene" path="res://scenes/ui/achievement_toast.tscn" id="21_at"]
 [ext_resource type="PackedScene" path="res://scenes/ui/mobile_controls_ui.tscn" id="22_mc"]
+[ext_resource type="Script" path="res://scripts/world/mobile_perf_governor.gd" id="23_mpg"]
 
 [sub_resource type="GDScript" id="GDScript_game_root"]
 script/source = "extends Node3D
@@ -322,6 +323,15 @@ script = SubResource("GDScript_game_root")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_game")
 
+[node name="WarehouseReflectionProbe" type="ReflectionProbe" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 3.2, 24)
+update_mode = 0
+intensity = 0.85
+max_distance = 52.0
+size = Vector3(50, 7.5, 50)
+interior = true
+enable_shadows = false
+
 [node name="WarehouseBuilder" type="Node3D" parent="."]
 script = ExtResource("1_wb")
 
@@ -391,3 +401,6 @@ layer = 2
 
 [node name="ShaderPrewarmer" type="CanvasLayer" parent="."]
 script = ExtResource("13_pw")
+
+[node name="MobilePerfGovernor" type="Node" parent="."]
+script = ExtResource("23_mpg")
