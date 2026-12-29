@@ -20,5 +20,6 @@ assets/audio/raw_vo/
 assets/audio/raw_dispatch/
 assets/audio/raw_sfx/
 assets/audio/raw_sfx/*.import
+relay_server/target/
 ElevenLabs_*.mp3
 ElevenLabs_*.mp3.import

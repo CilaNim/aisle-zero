@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: aisle-zero-relay
+    runtime: docker
+    rootDir: relay_server
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: 8080

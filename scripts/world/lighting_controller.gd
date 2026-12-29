@@ -4,8 +4,8 @@ extends Node3D
 const SHADOW_BIAS: float = 0.03
 const SHADOW_NORMAL_BIAS: float = 1.4
 const SHADOW_BLUR: float = 1.2
-const LIGHT_FADE_BEGIN: float = 22.0
-const LIGHT_FADE_LENGTH: float = 8.0
+const LIGHT_FADE_BEGIN: float = 14.0
+const LIGHT_FADE_LENGTH: float = 6.0
 
 var _flicker_lights: Array[Dictionary] = []
 var _volumetric_cones: Array[MeshInstance3D] = []

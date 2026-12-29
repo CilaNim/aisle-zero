@@ -120,9 +120,15 @@ func _add_scale_slider() -> void:
 
 
 func _build_ui() -> void:
+	var top_btns: HBoxContainer = HBoxContainer.new()
+	top_btns.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_btns.add_theme_constant_override("separation", 10)
+	add_child(top_btns)
+
 	var auto_btn: Button = Button.new()
 	auto_btn.name = "AutoDetectGraphicsBtn"
 	auto_btn.text = LocalizationManager.t("gfx_auto_detect")
+	auto_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	auto_btn.custom_minimum_size.y = _row_height()
 	auto_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	auto_btn.pressed.connect(func() -> void:
@@ -130,7 +136,21 @@ func _build_ui() -> void:
 		sync_from_game_manager()
 		settings_changed.emit()
 	)
-	add_child(auto_btn)
+	top_btns.add_child(auto_btn)
+
+	var turbo_btn: Button = Button.new()
+	turbo_btn.name = "MaxFpsTurboBtn"
+	turbo_btn.text = LocalizationManager.t("gfx_max_fps_turbo")
+	turbo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	turbo_btn.custom_minimum_size.y = _row_height()
+	turbo_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	turbo_btn.add_theme_color_override("font_color", Color("#70f09c"))
+	turbo_btn.pressed.connect(func() -> void:
+		GameManager.apply_max_fps_turbo_preset()
+		sync_from_game_manager()
+		settings_changed.emit()
+	)
+	top_btns.add_child(turbo_btn)
 
 	_add_section("gfx_sec_lighting")
 	_add_opt_row("gfx_lighting_quality", "gfx_opt_lighting", [LocalizationManager.t("gfx_l_min"), LocalizationManager.t("gfx_l_opt"), LocalizationManager.t("gfx_l_full")], [0, 1, 2])

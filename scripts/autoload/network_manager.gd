@@ -23,9 +23,13 @@ signal player_status_changed(peer_id: int, alive: bool)
 signal team_cctv_ping(cam_name: String, zone_key: String, sender_name: String)
 signal peer_dropped_in_game(peer_id: int)
 signal coop_shift_starting(shift_level: int, difficulty_preset: int, rng_seed: int)
+signal room_code_ready(code: String)
+signal relay_status_changed(status_key: String)
 
 var players: Dictionary = {}
 var local_nickname: String = ""
+var room_code: String = ""
+var transport_mode: String = "none"  # "relay" | "enet" | "none"
 var active_rng_seed: int = 0
 var lobby_shift_level: int = 1
 var lobby_difficulty: int = 1
@@ -34,7 +38,8 @@ var is_coop: bool = false
 
 var _online: bool = false
 var _in_game: bool = false
-var _peer: ENetMultiplayerPeer = null
+var _peer: MultiplayerPeer = null
+var _relay_peer: RelayMultiplayerPeer = null
 
 
 func _ready() -> void:
@@ -63,6 +68,136 @@ func get_local_peer_id() -> int:
 	return multiplayer.get_unique_id() if is_online() else 1
 
 
+func get_local_platform_tag() -> String:
+	if OS.has_feature("android"):
+		return "android"
+	if OS.has_feature("ios"):
+		return "ios"
+	return "pc"
+
+
+func get_peer_platform(peer_id: int) -> String:
+	if players.has(peer_id):
+		return str((players[peer_id] as Dictionary).get("platform", "pc"))
+	if _relay_peer != null:
+		return _relay_peer.get_peer_platform(peer_id)
+	return get_local_platform_tag() if peer_id == get_local_peer_id() else "pc"
+
+
+func _resolve_relay_url(override_url: String) -> String:
+	var u: String = override_url.strip_edges()
+	if u != "":
+		return u
+	if GameManager != null and GameManager.relay_server_url.strip_edges() != "":
+		return GameManager.relay_server_url.strip_edges()
+	return GameManager.DEFAULT_RELAY_URL
+
+
+func host_relay_lobby(nickname: String = "", relay_url: String = "") -> Error:
+	disconnect_session()
+	local_nickname = _sanitize_nickname(nickname)
+	var url: String = _resolve_relay_url(relay_url)
+	var rpeer: RelayMultiplayerPeer = RelayMultiplayerPeer.new()
+	rpeer.room_created.connect(_on_relay_room_created)
+	rpeer.relay_status_changed.connect(func(st: String) -> void: relay_status_changed.emit(st))
+	rpeer.relay_error.connect(_on_relay_error)
+	rpeer.peer_info_updated.connect(_on_relay_peer_info)
+	rpeer.host_left.connect(_on_server_disconnected)
+	var err: Error = rpeer.create_room(url, get_local_platform_tag(), local_nickname, MAX_PLAYERS)
+	if err != OK:
+		connection_failed.emit("net_err_connect")
+		return err
+	_relay_peer = rpeer
+	_peer = rpeer
+	transport_mode = "relay"
+	multiplayer.multiplayer_peer = rpeer
+	_online = true
+	is_coop = true
+	_in_game = false
+	room_code = ""
+	lobby_mutators = GameManager.active_mutators.duplicate()
+	players.clear()
+	players[1] = {
+		"name": local_nickname,
+		"slot": 0,
+		"ready": true,
+		"alive": true,
+		"platform": get_local_platform_tag(),
+	}
+	print("NETWORK: creating relay lobby via %s as %s (%s)" % [url, local_nickname, get_local_platform_tag()])
+	relay_status_changed.emit("CONNECTING")
+	lobby_updated.emit(players.duplicate(true))
+	return OK
+
+
+func join_relay_lobby(code: String, nickname: String = "", relay_url: String = "") -> Error:
+	disconnect_session()
+	local_nickname = _sanitize_nickname(nickname)
+	var clean_code: String = code.strip_edges().to_upper()
+	var url: String = _resolve_relay_url(relay_url)
+	var rpeer: RelayMultiplayerPeer = RelayMultiplayerPeer.new()
+	rpeer.room_joined.connect(_on_relay_room_joined)
+	rpeer.relay_status_changed.connect(func(st: String) -> void: relay_status_changed.emit(st))
+	rpeer.relay_error.connect(_on_relay_error)
+	rpeer.peer_info_updated.connect(_on_relay_peer_info)
+	rpeer.host_left.connect(_on_server_disconnected)
+	var err: Error = rpeer.join_room(url, clean_code, get_local_platform_tag(), local_nickname)
+	if err != OK:
+		connection_failed.emit("relay_err_invalid_code")
+		return err
+	_relay_peer = rpeer
+	_peer = rpeer
+	transport_mode = "relay"
+	room_code = clean_code
+	multiplayer.multiplayer_peer = rpeer
+	_online = true
+	is_coop = true
+	_in_game = false
+	lobby_mutators.clear()
+	players.clear()
+	print("NETWORK: joining relay room %s via %s as %s (%s)" % [clean_code, url, local_nickname, get_local_platform_tag()])
+	relay_status_changed.emit("CONNECTING")
+	return OK
+
+
+func _on_relay_room_created(code: String, _pid: int) -> void:
+	room_code = code
+	room_code_ready.emit(code)
+	lobby_updated.emit(players.duplicate(true))
+
+
+func _on_relay_room_joined(code: String, my_pid: int, _peers: Array) -> void:
+	room_code = code
+	room_code_ready.emit(code)
+	print("NETWORK: joined relay room %s as peer %d" % [code, my_pid])
+	_rpc_register_player.rpc_id(1, local_nickname, get_local_platform_tag())
+	connection_succeeded.emit()
+
+
+func _on_relay_peer_info(pid: int, platform: String, pname: String) -> void:
+	if players.has(pid):
+		var entry: Dictionary = players[pid] as Dictionary
+		entry["platform"] = platform
+		if pname != "":
+			entry["name"] = pname
+		players[pid] = entry
+		lobby_updated.emit(players.duplicate(true))
+
+
+func _on_relay_error(error_code: String) -> void:
+	var key: String = "net_err_connect"
+	match error_code:
+		"ROOM_NOT_FOUND": key = "relay_err_not_found"
+		"ROOM_FULL": key = "relay_err_full"
+		"INVALID_CODE": key = "relay_err_invalid_code"
+		"VERSION_MISMATCH": key = "relay_err_version"
+		"RATE_LIMIT": key = "relay_err_rate_limit"
+		"HOST_DISCONNECTED": key = "relay_err_host_disc"
+		"CONNECT_TIMEOUT": key = "relay_err_timeout"
+	disconnect_session()
+	connection_failed.emit(key)
+
+
 func _sanitize_nickname(raw: String) -> String:
 	var trimmed: String = raw.strip_edges().left(16)
 	if trimmed == "":
@@ -81,6 +216,9 @@ func host_game(port: int = DEFAULT_PORT, nickname: String = "") -> Error:
 		connection_failed.emit("net_err_host")
 		return err
 	_peer = peer
+	_relay_peer = null
+	transport_mode = "enet"
+	room_code = ""
 	multiplayer.multiplayer_peer = peer
 	_online = true
 	is_coop = true
@@ -92,6 +230,7 @@ func host_game(port: int = DEFAULT_PORT, nickname: String = "") -> Error:
 		"slot": 0,
 		"ready": true,
 		"alive": true,
+		"platform": get_local_platform_tag(),
 	}
 	print("NETWORK: hosting ENet server on port %d as %s" % [port, local_nickname])
 	lobby_updated.emit(players.duplicate(true))
@@ -110,6 +249,9 @@ func join_game(address: String, port: int = DEFAULT_PORT, nickname: String = "")
 		connection_failed.emit("net_err_connect")
 		return err
 	_peer = peer
+	_relay_peer = null
+	transport_mode = "enet"
+	room_code = ""
 	multiplayer.multiplayer_peer = peer
 	_online = true
 	is_coop = true
@@ -125,10 +267,13 @@ func disconnect_session() -> void:
 	_online = false
 	is_coop = false
 	_in_game = false
+	transport_mode = "none"
+	room_code = ""
 	players.clear()
 	if _peer != null:
 		_peer.close()
 		_peer = null
+	_relay_peer = null
 	if multiplayer != null:
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if was_online:
@@ -282,7 +427,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	print("NETWORK: connected_to_server as peer %d" % multiplayer.get_unique_id())
-	_rpc_register_player.rpc_id(1, local_nickname)
+	_rpc_register_player.rpc_id(1, local_nickname, get_local_platform_tag())
 	connection_succeeded.emit()
 
 
@@ -299,7 +444,7 @@ func _on_server_disconnected() -> void:
 
 
 @rpc("any_peer", "reliable")
-func _rpc_register_player(nickname: String) -> void:
+func _rpc_register_player(nickname: String, platform: String = "pc") -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
@@ -311,14 +456,18 @@ func _rpc_register_player(nickname: String) -> void:
 	var clean_name: String = nickname.strip_edges().left(16)
 	if clean_name == "":
 		clean_name = "CONTRACTOR-%02d" % (sender_id % 100)
+	var clean_plat: String = platform.strip_edges().to_lower()
+	if clean_plat != "android" and clean_plat != "ios":
+		clean_plat = "pc"
 	var slot: int = _find_free_slot() if not players.has(sender_id) else int((players[sender_id] as Dictionary).get("slot", 0))
 	players[sender_id] = {
 		"name": clean_name,
 		"slot": slot,
 		"ready": false,
 		"alive": true,
+		"platform": clean_plat,
 	}
-	print("NETWORK: registered peer %d (%s) in slot %d" % [sender_id, clean_name, slot])
+	print("NETWORK: registered peer %d (%s [%s]) in slot %d" % [sender_id, clean_name, clean_plat, slot])
 	_rpc_sync_lobby.rpc(players, lobby_shift_level, lobby_difficulty, lobby_mutators)
 	lobby_updated.emit(players.duplicate(true))
 

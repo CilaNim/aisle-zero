@@ -48,6 +48,9 @@ static func apply_shift_01_environment(env: Environment, is_mobile: bool, qualit
 	env.tonemap_exposure = TONEMAP_EXPOSURE
 	env.tonemap_agx_contrast = TONEMAP_AGX_CONTRAST
 	env.ssao_enabled = false
+	env.ssil_enabled = false
+	env.sdfgi_enabled = false
+	env.ssr_enabled = false
 	env.volumetric_fog_enabled = false
 	env.glow_enabled = (quality_preset >= 2) or (quality_preset == 1 and not is_mobile)
 	env.glow_intensity = GLOW_INTENSITY

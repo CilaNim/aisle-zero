@@ -3,12 +3,12 @@ extends Node
 
 const SAMPLE_WINDOW_SEC: float = 1.50
 const RING_SIZE: int = 90
-const MIN_SCALE_FLOOR: float = 0.58
+const MIN_SCALE_FLOOR: float = 0.50
 const STEP_DOWN: float = 0.05
 const STEP_UP: float = 0.03
-const MAX_LOD_THRESHOLD: float = 2.4
-const LOD_STEP_UP: float = 0.35
-const LOD_STEP_DOWN: float = 0.35
+const MAX_LOD_THRESHOLD: float = 4.5
+const LOD_STEP_UP: float = 0.45
+const LOD_STEP_DOWN: float = 0.40
 const MIN_PARTICLE_RATIO: float = 0.40
 
 var dynamic_res_enabled: bool = true
@@ -33,15 +33,15 @@ func _ready() -> void:
 	_samples.resize(RING_SIZE)
 	_sample_sort.resize(RING_SIZE)
 	var mobile: bool = GameManager.is_mobile_ui()
-	var cap: int = GameManager.mobile_fps_limit if GameManager.is_mobile_platform() else int(GameManager.settings.get("fps_limit", 60))
+	var cap: int = GameManager.mobile_fps_limit if GameManager.is_mobile_platform() else int(GameManager.settings.get("gfx_fps_limit", GameManager.settings.get("fps_limit", 60)))
 	if cap <= 0:
 		cap = 60
-	var b_scale: float = float(GameManager.settings.get("render_scale", 0.78 if mobile else 0.85))
-	configure(cap, b_scale, GameManager.dynamic_res_enabled and mobile)
+	var b_scale: float = float(GameManager.settings.get("gfx_render_scale", GameManager.settings.get("render_scale", 0.78 if mobile else 0.85)))
+	configure(cap, b_scale, GameManager.dynamic_res_enabled)
 
 
 func configure(target: int, base: float, enabled: bool) -> void:
-	target_fps = 30 if target == 30 else 60
+	target_fps = clampi(target, 30, 120)
 	base_scale = clampf(base, MIN_SCALE_FLOOR, 1.0)
 	min_scale = minf(MIN_SCALE_FLOOR, base_scale)
 	dynamic_res_enabled = enabled
@@ -88,8 +88,8 @@ func evaluate_frame_time_ms(avg_ms: float, p95_ms: float = -1.0) -> float:
 		return current_scale
 	var eff_p95: float = avg_ms if p95_ms < 0.0 else p95_ms
 	var budget_ms: float = 1000.0 / float(maxi(30, target_fps))
-	var s1_thresh: float = budget_ms * 1.092
-	var s2_thresh: float = budget_ms * 1.17
+	var s1_thresh: float = budget_ms * 1.11
+	var s2_thresh: float = budget_ms * 1.20
 	var recover_thresh: float = budget_ms * 0.83
 	var changed: bool = false
 

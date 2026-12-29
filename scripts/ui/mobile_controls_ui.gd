@@ -1,7 +1,9 @@
 class_name MobileControlsUI
 extends Control
 
-const JOYSTICK_BASE_RADIUS: float = 92.0
+const JOYSTICK_BASE_RADIUS: float = 115.0
+const JOYSTICK_KNOB_RADIUS: float = 48.0
+const JOYSTICK_HIT_PAD: float = 28.0
 const JOYSTICK_DEADZONE: float = 0.12
 const SPRINT_THRESHOLD: float = 0.85
 const FLASH_HOLD_UV_SEC: float = 0.35
@@ -50,6 +52,7 @@ var _joystick_touch_idx: int = -1
 var _joystick_origin: Vector2 = Vector2.ZERO
 var _joystick_pos: Vector2 = Vector2.ZERO
 var _look_touch_idx: int = -1
+var _button_touch_indices: Dictionary = {}
 
 var _flash_holding: bool = false
 var _flash_hold_timer: float = 0.0
@@ -401,32 +404,43 @@ func apply_button_sizes() -> void:
 	var avail_w: float = maxf(480.0, vp_size.x - m_l - m_r)
 	var avail_h: float = maxf(300.0, vp_size.y - m_t - m_b)
 
-	var raw_cs: float = clampf(GameManager.touch_controls_scale, 0.70, 1.75)
-	var raw_as: float = clampf(GameManager.touch_action_scale, 0.75, 1.75)
+	var raw_cs: float = clampf(GameManager.touch_controls_scale, 0.85, 1.80)
+	var raw_js: float = clampf(GameManager.touch_joystick_scale, 0.85, 1.80)
+	var raw_as: float = clampf(GameManager.touch_action_scale, 0.85, 1.80)
 	var op: float = clampf(GameManager.touch_buttons_opacity, 0.30, 0.95)
 
-	# Safe fit clamping so RightArc + CarryRow + BreathBtn never overlap or clip SafeArea
-	var max_arc_w: float = avail_w * 0.46
-	var max_arc_h: float = avail_h * 0.84
-	var raw_arc_w: float = (76.0 + 76.0 + 76.0) * raw_cs + 16.0
-	var raw_arc_h: float = 104.0 * raw_as + (76.0 + 76.0) * raw_cs + 24.0
+	# Smart fit clamping so RightArc + CarryRow + PeekRow + Joystick never overlap or clip SafeArea (even at 180%)
+	var max_arc_w: float = avail_w * 0.44
+	var max_arc_h: float = avail_h * 0.68
+	var base_sec: float = 86.0
+	var base_pri: float = 96.0
+	var base_act_w: float = 148.0
+	var base_act_h: float = 124.0
+	var raw_arc_w: float = maxf(base_act_w * raw_as, (base_sec * 3.0) * raw_cs + 20.0)
+	var raw_arc_h: float = base_act_h * raw_as + base_sec * raw_cs + base_pri * raw_cs + 24.0
 	var fit: float = minf(1.0, minf(max_arc_w / maxf(1.0, raw_arc_w), max_arc_h / maxf(1.0, raw_arc_h)))
 	var cs: float = raw_cs * fit
 	var as_: float = raw_as * fit
 
-	crouch_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
-	flash_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
-	uv_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
-	dynamo_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
-	overload_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
-	action_btn.custom_minimum_size = Vector2(maxf(104.0, 148.0 * as_), maxf(74.0, 104.0 * as_))
-	drop_btn.custom_minimum_size = Vector2(maxf(86.0, 124.0 * cs), maxf(56.0, 80.0 * cs))
-	throw_btn.custom_minimum_size = Vector2(maxf(86.0, 124.0 * cs), maxf(56.0, 80.0 * cs))
-	pause_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
-	tasks_btn.custom_minimum_size = Vector2(maxf(78.0, 112.0 * cs), maxf(52.0, 76.0 * cs))
-	mic_ptt_btn.custom_minimum_size = Vector2(maxf(78.0, 112.0 * cs), maxf(52.0, 76.0 * cs))
+	# Enforce readable minimums while respecting Compact < Max growth
+	var sec_sz: float = maxf(54.0, base_sec * cs)
+	var pri_sz: float = maxf(60.0, base_pri * cs)
+	var act_w: float = maxf(108.0, base_act_w * as_)
+	var act_h: float = maxf(84.0, base_act_h * as_)
 
-	var gap: int = maxi(6, int(round(8.0 * fit)))
+	crouch_btn.custom_minimum_size = Vector2(pri_sz, pri_sz)
+	flash_btn.custom_minimum_size = Vector2(pri_sz, pri_sz)
+	uv_btn.custom_minimum_size = Vector2(sec_sz, sec_sz)
+	dynamo_btn.custom_minimum_size = Vector2(sec_sz, sec_sz)
+	overload_btn.custom_minimum_size = Vector2(sec_sz, sec_sz)
+	action_btn.custom_minimum_size = Vector2(act_w, act_h)
+	drop_btn.custom_minimum_size = Vector2(maxf(86.0, 128.0 * cs), maxf(64.0, 86.0 * cs))
+	throw_btn.custom_minimum_size = Vector2(maxf(86.0, 128.0 * cs), maxf(64.0, 86.0 * cs))
+	pause_btn.custom_minimum_size = Vector2(maxf(62.0, 86.0 * cs), maxf(62.0, 86.0 * cs))
+	tasks_btn.custom_minimum_size = Vector2(maxf(88.0, 118.0 * cs), maxf(62.0, 86.0 * cs))
+	mic_ptt_btn.custom_minimum_size = Vector2(maxf(88.0, 118.0 * cs), maxf(62.0, 86.0 * cs))
+
+	var gap: int = maxi(6, int(round(10.0 * fit)))
 	right_arc.add_theme_constant_override("separation", gap)
 	mid_row.add_theme_constant_override("separation", gap)
 	bottom_row.add_theme_constant_override("separation", gap)
@@ -440,7 +454,7 @@ func apply_button_sizes() -> void:
 	right_arc.offset_top = -(arc_h + 4.0)
 
 	if _peek_row != null and _peek_left_btn != null and _peek_right_btn != null:
-		var ps: float = maxf(68.0, 68.0 * cs)
+		var ps: float = maxf(64.0, 86.0 * cs)
 		_peek_left_btn.custom_minimum_size = Vector2(ps, ps)
 		_peek_right_btn.custom_minimum_size = Vector2(ps, ps)
 		var pw: float = ps * 2.0 + 10.0
@@ -449,20 +463,29 @@ func apply_button_sizes() -> void:
 		_peek_row.offset_bottom = right_arc.offset_top - 10.0
 		_peek_row.offset_top = _peek_row.offset_bottom - ps
 
+	var joy_d: float = get_joystick_diameter()
 	var carry_w: float = drop_btn.custom_minimum_size.x + throw_btn.custom_minimum_size.x + float(gap)
 	var carry_h: float = drop_btn.custom_minimum_size.y
 	var carry_right: float = -(arc_w + 14.0)
-	carry_row.offset_right = carry_right
-	carry_row.offset_left = carry_right - carry_w
-	carry_row.offset_bottom = -8.0
-	carry_row.offset_top = -(carry_h + 8.0)
+	var min_carry_left: float = m_l + joy_d + 24.0
+	if avail_w + carry_right - carry_w < min_carry_left - m_l:
+		carry_row.offset_right = carry_right
+		carry_row.offset_left = carry_right - carry_w
+		carry_row.offset_bottom = -(arc_h + 16.0)
+		carry_row.offset_top = carry_row.offset_bottom - carry_h
+	else:
+		carry_row.offset_right = carry_right
+		carry_row.offset_left = carry_right - carry_w
+		carry_row.offset_bottom = -8.0
+		carry_row.offset_top = -(carry_h + 8.0)
 
-	var br_w: float = minf(avail_w * 0.48, maxf(200.0, 290.0 * as_))
-	var br_h: float = minf(avail_h * 0.22, maxf(64.0, 92.0 * as_))
+	var br_w: float = minf(avail_w * 0.42, maxf(210.0, 300.0 * as_))
+	var br_h: float = minf(avail_h * 0.20, maxf(72.0, 96.0 * as_))
 	breath_btn.offset_left = -br_w * 0.5
 	breath_btn.offset_right = br_w * 0.5
-	breath_btn.offset_bottom = -(carry_h + 22.0)
-	breath_btn.offset_top = breath_btn.offset_bottom - br_h
+	var br_bot: float = carry_row.offset_top - 14.0 if carry_row.offset_bottom <= -100.0 else -(carry_h + 22.0)
+	breath_btn.offset_bottom = br_bot
+	breath_btn.offset_top = br_bot - br_h
 
 	var top_w: float = pause_btn.custom_minimum_size.x + tasks_btn.custom_minimum_size.x + 12.0
 	top_left_row.offset_left = minf(340.0, maxf(12.0, avail_w * 0.24))
@@ -519,30 +542,81 @@ func _process(delta: float) -> void:
 		joystick_canvas.queue_redraw()
 
 
+func get_joystick_radius() -> float:
+	var vp_size: Vector2 = get_viewport_rect().size
+	if vp_size.x < 10.0 or vp_size.y < 10.0:
+		vp_size = Vector2(1280.0, 720.0)
+	var max_r: float = minf(vp_size.x * 0.16, vp_size.y * 0.26)
+	var raw_r: float = JOYSTICK_BASE_RADIUS * clampf(GameManager.touch_joystick_scale, 0.85, 1.80)
+	return minf(raw_r, maxf(90.0, max_r))
+
+
+func get_joystick_diameter() -> float:
+	return get_joystick_radius() * 2.0
+
+
+func get_joystick_preview_center() -> Vector2:
+	var vp_size: Vector2 = get_viewport_rect().size
+	if vp_size.x < 10.0 or vp_size.y < 10.0:
+		vp_size = Vector2(1280.0, 720.0)
+	var r: float = get_joystick_radius()
+	var m_l: float = float(safe_area.get_theme_constant("margin_left")) if safe_area != null else 20.0
+	var m_b: float = float(safe_area.get_theme_constant("margin_bottom")) if safe_area != null else 18.0
+	return Vector2(m_l + r + 20.0, vp_size.y - m_b - r - 20.0)
+
+
+func get_joystick_preview_rect() -> Rect2:
+	var r: float = get_joystick_radius()
+	var c: Vector2 = get_joystick_preview_center()
+	return Rect2(c - Vector2(r, r), Vector2(r * 2.0, r * 2.0))
+
+
+func is_touch_owned_by_controls(idx: int) -> bool:
+	return idx == _joystick_touch_idx or _button_touch_indices.has(idx)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		reset_all_touches()
+
+
 func _input(event: InputEvent) -> void:
 	if _preview_showcase or not visible or not GameManager.is_mobile_ui():
 		return
+	var vp: Viewport = get_viewport()
 	var vp_size: Vector2 = get_viewport_rect().size
 	var split_x: float = vp_size.x * 0.44
+	var joy_hit_rect: Rect2 = get_joystick_preview_rect().grow(JOYSTICK_HIT_PAD)
 
 	if event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event as InputEventScreenTouch
 		if st.pressed:
-			if not _spectator_active and st.position.x < split_x and _joystick_touch_idx == -1:
-				if not _is_point_on_button(st.position):
-					_joystick_touch_idx = st.index
-					_joystick_origin = st.position
-					_joystick_pos = st.position
-					_push_joystick_from_pos(st.position)
+			var hit_btn: Button = _get_button_at_point(st.position)
+			if hit_btn != null:
+				_button_touch_indices[st.index] = hit_btn
+				return
+			if not _spectator_active and _joystick_touch_idx == -1 and (joy_hit_rect.has_point(st.position) or st.position.x < split_x):
+				_joystick_touch_idx = st.index
+				_joystick_origin = st.position
+				_joystick_pos = st.position
+				_push_joystick_from_pos(st.position)
+				if joystick_canvas != null:
 					joystick_canvas.queue_redraw()
-			elif st.position.x >= split_x and _look_touch_idx == -1:
-				if not _is_point_on_button(st.position):
-					_look_touch_idx = st.index
+				if vp != null:
+					vp.set_input_as_handled()
+				return
+			if not is_touch_owned_by_controls(st.index) and _look_touch_idx == -1:
+				_look_touch_idx = st.index
 		else:
 			if st.index == _joystick_touch_idx:
 				_joystick_touch_idx = -1
 				simulate_joystick_vector(Vector2.ZERO)
-				joystick_canvas.queue_redraw()
+				if joystick_canvas != null:
+					joystick_canvas.queue_redraw()
+				if vp != null:
+					vp.set_input_as_handled()
+			elif _button_touch_indices.has(st.index):
+				_button_touch_indices.erase(st.index)
 			elif st.index == _look_touch_idx:
 				_look_touch_idx = -1
 
@@ -551,12 +625,18 @@ func _input(event: InputEvent) -> void:
 		if sd.index == _joystick_touch_idx:
 			_joystick_pos = sd.position
 			_push_joystick_from_pos(sd.position)
-			joystick_canvas.queue_redraw()
+			if joystick_canvas != null:
+				joystick_canvas.queue_redraw()
+			if vp != null:
+				vp.set_input_as_handled()
+		elif _button_touch_indices.has(sd.index):
+			if vp != null:
+				vp.set_input_as_handled()
 		elif sd.index == _look_touch_idx:
 			simulate_look_delta(sd.relative)
 
 
-func _is_point_on_button(pt: Vector2) -> bool:
+func _get_button_at_point(pt: Vector2) -> Button:
 	var btns: Array[Button] = [
 		pause_btn, tasks_btn, mic_ptt_btn, action_btn, drop_btn, throw_btn,
 		crouch_btn, flash_btn, uv_btn, dynamo_btn, overload_btn, breath_btn,
@@ -565,15 +645,19 @@ func _is_point_on_button(pt: Vector2) -> bool:
 	]
 	for b: Button in btns:
 		if b != null and b.is_visible_in_tree() and b.get_global_rect().has_point(pt):
-			return true
+			return b
 	for sb: Button in _spec_cam_buttons:
 		if sb != null and sb.is_visible_in_tree() and sb.get_global_rect().has_point(pt):
-			return true
-	return false
+			return sb
+	return null
+
+
+func _is_point_on_button(pt: Vector2) -> bool:
+	return _get_button_at_point(pt) != null
 
 
 func _push_joystick_from_pos(cur_pos: Vector2) -> void:
-	var radius: float = JOYSTICK_BASE_RADIUS * GameManager.touch_joystick_scale
+	var radius: float = get_joystick_radius()
 	var offset: Vector2 = cur_pos - _joystick_origin
 	if offset.length() > radius:
 		offset = offset.normalized() * radius
@@ -602,22 +686,25 @@ func simulate_look_delta(delta_px: Vector2) -> void:
 
 
 func _on_draw_joystick() -> void:
-	var radius: float = JOYSTICK_BASE_RADIUS * GameManager.touch_joystick_scale
+	var radius: float = get_joystick_radius()
+	var knob_r: float = clampf(JOYSTICK_KNOB_RADIUS * (radius / JOYSTICK_BASE_RADIUS), 32.0, radius * 0.48)
 	var op: float = clampf(GameManager.touch_buttons_opacity, 0.30, 0.95)
 	if _joystick_touch_idx == -1:
 		if not _preview_showcase:
 			return
-		var vp_size: Vector2 = get_viewport_rect().size
-		var preview_center: Vector2 = Vector2(maxf(radius + 36.0, vp_size.x * 0.14), vp_size.y - maxf(radius + 32.0, vp_size.y * 0.22))
+		var preview_center: Vector2 = get_joystick_preview_center()
 		var p_col: Color = Color(0.84, 0.90, 0.96, op * 0.95)
-		joystick_canvas.draw_arc(preview_center, radius, 0.0, TAU, 36, p_col, 3.0)
+		joystick_canvas.draw_arc(preview_center, radius, 0.0, TAU, 44, p_col, 4.0)
 		joystick_canvas.draw_circle(preview_center, radius, Color(0.05, 0.07, 0.10, op * 0.42))
-		joystick_canvas.draw_circle(preview_center, 28.0 * GameManager.touch_joystick_scale, p_col)
+		joystick_canvas.draw_circle(preview_center, knob_r, p_col)
 		return
-	var ring_col: Color = Color("#f5c256") if is_touch_sprinting else Color(0.84, 0.90, 0.96, minf(1.0, op + 0.15))
-	joystick_canvas.draw_arc(_joystick_origin, radius, 0.0, TAU, 36, ring_col, 3.0)
-	joystick_canvas.draw_circle(_joystick_origin, radius, Color(0.05, 0.07, 0.10, op * 0.48))
-	joystick_canvas.draw_circle(_joystick_pos, 28.0 * GameManager.touch_joystick_scale, ring_col)
+	var ring_col: Color = Color("#f5c256") if is_touch_sprinting else Color(0.88, 0.92, 0.98, minf(1.0, op + 0.18))
+	joystick_canvas.draw_arc(_joystick_origin, radius, 0.0, TAU, 44, ring_col, 4.0)
+	joystick_canvas.draw_circle(_joystick_origin, radius, Color(0.05, 0.07, 0.10, op * 0.50))
+	if move_vector.length() > 0.08:
+		var ang: float = move_vector.angle()
+		joystick_canvas.draw_arc(_joystick_origin, radius - 3.0, ang - 0.55, ang + 0.55, 16, Color(0.96, 0.76, 0.34, 0.85), 6.0)
+	joystick_canvas.draw_circle(_joystick_pos, knob_r, ring_col)
 
 
 func set_prompt_text(prompt: String) -> void:
@@ -695,6 +782,7 @@ func set_spectator_mode(info: Dictionary) -> void:
 func reset_all_touches() -> void:
 	_joystick_touch_idx = -1
 	_look_touch_idx = -1
+	_button_touch_indices.clear()
 	_flash_holding = false
 	_flash_hold_timer = 0.0
 	_flash_uv_fired = false

@@ -41,12 +41,15 @@ func _ready() -> void:
 	add_to_group("touch_size_customizer_ui")
 	visible = false
 	_apply_styles()
-	ctrl_slider.min_value = 0.70
-	ctrl_slider.max_value = 1.75
-	joy_slider.min_value = 0.70
-	joy_slider.max_value = 1.75
-	act_slider.min_value = 0.75
-	act_slider.max_value = 1.75
+	ctrl_slider.min_value = 0.85
+	ctrl_slider.max_value = 1.80
+	ctrl_slider.step = 0.05
+	joy_slider.min_value = 0.85
+	joy_slider.max_value = 1.80
+	joy_slider.step = 0.05
+	act_slider.min_value = 0.85
+	act_slider.max_value = 1.80
+	act_slider.step = 0.05
 	for pb: Button in [preset_compact_btn, preset_std_btn, preset_large_btn, preset_max_btn]:
 		pb.set_meta("keep_compact_height", true)
 		pb.custom_minimum_size.y = 54.0

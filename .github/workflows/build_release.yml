@@ -20,6 +20,19 @@ env:
   GODOT_TPL_DIR: "4.8.stable"
 
 jobs:
+  test-relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Test and build Rust crossplay relay server
+        run: |
+          cd relay_server
+          cargo test
+          cargo build --release
+          ls -lh target/release/aisle-zero-relay
+
   build-windows-and-android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -57,9 +70,10 @@ jobs:
           rm -rf /tmp/godot/godot.zip /tmp/godot/templates.tpz /tmp/godot/tpl
           ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}/"
 
-      - name: Import project and run v5.4 verification gate
+      - name: Import project and run v5.5 verification gate
         run: |
           /tmp/godot/godot --headless --path . --import --quit
+          /tmp/godot/godot --headless --path . --script res://tests/verify_crossplay_fps_touch.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_source_sfx_duration_sync.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_main_menu_unit00_head.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_dispatch_split_vo.gd

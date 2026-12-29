@@ -8,21 +8,36 @@ signal closed()
 @onready var nick_label: Label = $Margin/VBox/NickRow/NickLabel
 @onready var nick_edit: LineEdit = $Margin/VBox/NickRow/NickEdit
 @onready var connect_tabs: TabContainer = $Margin/VBox/ConnectTabs
-@onready var host_shift_label: Label = $Margin/VBox/ConnectTabs/HostTab/ShiftRow/ShiftLabel
-@onready var host_shift_opt: OptionButton = $Margin/VBox/ConnectTabs/HostTab/ShiftRow/ShiftOpt
-@onready var host_diff_label: Label = $Margin/VBox/ConnectTabs/HostTab/DiffRow/DiffLabel
-@onready var host_diff_opt: OptionButton = $Margin/VBox/ConnectTabs/HostTab/DiffRow/DiffOpt
-@onready var host_port_label: Label = $Margin/VBox/ConnectTabs/HostTab/PortRow/PortLabel
-@onready var host_port_edit: LineEdit = $Margin/VBox/ConnectTabs/HostTab/PortRow/PortEdit
-@onready var host_hint_label: Label = $Margin/VBox/ConnectTabs/HostTab/HintLabel
-@onready var host_open_btn: Button = $Margin/VBox/ConnectTabs/HostTab/OpenLobbyBtn
-@onready var join_ip_label: Label = $Margin/VBox/ConnectTabs/JoinTab/IpRow/IpLabel
-@onready var join_ip_edit: LineEdit = $Margin/VBox/ConnectTabs/JoinTab/IpRow/IpEdit
-@onready var join_port_label: Label = $Margin/VBox/ConnectTabs/JoinTab/PortRow/PortLabel
-@onready var join_port_edit: LineEdit = $Margin/VBox/ConnectTabs/JoinTab/PortRow/PortEdit
-@onready var join_btn: Button = $Margin/VBox/ConnectTabs/JoinTab/JoinLobbyBtn
+
+# Tab 0: Online Crossplay by Room Code
+@onready var online_hint_label: Label = $Margin/VBox/ConnectTabs/OnlineTab/OnlineHintLabel
+@onready var create_relay_btn: Button = $Margin/VBox/ConnectTabs/OnlineTab/CreateRelayBtn
+@onready var join_code_edit: LineEdit = $Margin/VBox/ConnectTabs/OnlineTab/JoinCodeRow/JoinCodeEdit
+@onready var join_relay_btn: Button = $Margin/VBox/ConnectTabs/OnlineTab/JoinCodeRow/JoinRelayBtn
+@onready var relay_toggle_btn: Button = $Margin/VBox/ConnectTabs/OnlineTab/RelayToggleBtn
+@onready var relay_url_row: HBoxContainer = $Margin/VBox/ConnectTabs/OnlineTab/RelayUrlRow
+@onready var relay_url_edit: LineEdit = $Margin/VBox/ConnectTabs/OnlineTab/RelayUrlRow/RelayUrlEdit
+@onready var relay_save_btn: Button = $Margin/VBox/ConnectTabs/OnlineTab/RelayUrlRow/RelaySaveBtn
+
+# Tab 1: Local Wi-Fi / LAN (ENet)
+@onready var host_shift_label: Label = $Margin/VBox/ConnectTabs/LanTab/ShiftRow/ShiftLabel
+@onready var host_shift_opt: OptionButton = $Margin/VBox/ConnectTabs/LanTab/ShiftRow/ShiftOpt
+@onready var host_diff_label: Label = $Margin/VBox/ConnectTabs/LanTab/DiffRow/DiffLabel
+@onready var host_diff_opt: OptionButton = $Margin/VBox/ConnectTabs/LanTab/DiffRow/DiffOpt
+@onready var host_port_label: Label = $Margin/VBox/ConnectTabs/LanTab/PortRow/PortLabel
+@onready var host_port_edit: LineEdit = $Margin/VBox/ConnectTabs/LanTab/PortRow/PortEdit
+@onready var host_hint_label: Label = $Margin/VBox/ConnectTabs/LanTab/HintLabel
+@onready var host_open_btn: Button = $Margin/VBox/ConnectTabs/LanTab/OpenLobbyBtn
+@onready var join_ip_label: Label = $Margin/VBox/ConnectTabs/LanTab/JoinIpRow/IpLabel
+@onready var join_ip_edit: LineEdit = $Margin/VBox/ConnectTabs/LanTab/JoinIpRow/IpEdit
+@onready var join_port_edit: LineEdit = $Margin/VBox/ConnectTabs/LanTab/JoinIpRow/JoinPortEdit
+@onready var join_btn: Button = $Margin/VBox/ConnectTabs/LanTab/JoinLobbyBtn
 
 @onready var active_box: VBoxContainer = $Margin/VBox/ActiveLobbyBox
+@onready var code_banner: HBoxContainer = $Margin/VBox/ActiveLobbyBox/CodeBanner
+@onready var code_caption: Label = $Margin/VBox/ActiveLobbyBox/CodeBanner/CodeCaption
+@onready var room_code_label: Label = $Margin/VBox/ActiveLobbyBox/CodeBanner/RoomCodeLabel
+@onready var copy_code_btn: Button = $Margin/VBox/ActiveLobbyBox/CodeBanner/CopyCodeBtn
 @onready var status_label: Label = $Margin/VBox/StatusLabel
 @onready var slot_list: VBoxContainer = $Margin/VBox/ActiveLobbyBox/SlotList
 @onready var ready_btn: Button = $Margin/VBox/ActiveLobbyBox/ActionRow/ReadyBtn
@@ -37,15 +52,30 @@ func _ready() -> void:
 	add_to_group("coop_lobby_ui")
 	visible = false
 	_apply_styles()
+	if GameManager.is_mobile_ui():
+		create_relay_btn.custom_minimum_size.y = 84.0
+		join_relay_btn.custom_minimum_size.y = 84.0
 	GameManager.apply_mobile_touch_sizing(self)
 	var mp_scene: PackedScene = load("res://scenes/ui/mutators_panel.tscn") as PackedScene
 	if mp_scene != null and active_box != null:
 		_mutators_panel = mp_scene.instantiate() as MutatorsPanel
 		active_box.add_child(_mutators_panel)
-		active_box.move_child(_mutators_panel, mini(1, active_box.get_child_count() - 1))
+		active_box.move_child(_mutators_panel, mini(2, active_box.get_child_count() - 1))
 		_mutators_panel.set_embedded(true)
+
 	nick_edit.text = GameManager.player_nickname
 	nick_edit.text_submitted.connect(func(txt: String) -> void: GameManager.set_player_nickname(txt))
+	relay_url_edit.text = GameManager.relay_server_url
+	join_code_edit.text_changed.connect(_on_join_code_changed)
+	relay_toggle_btn.pressed.connect(func() -> void: relay_url_row.visible = not relay_url_row.visible)
+	relay_save_btn.pressed.connect(func() -> void:
+		GameManager.set_relay_server_url(relay_url_edit.text)
+		relay_url_edit.text = GameManager.relay_server_url
+		_set_status(LocalizationManager.t("coop_relay_saved"), Color("#5fd987"))
+	)
+	copy_code_btn.pressed.connect(_on_copy_code_pressed)
+	create_relay_btn.pressed.connect(_on_create_relay_pressed)
+	join_relay_btn.pressed.connect(_on_join_relay_pressed)
 	close_btn.pressed.connect(_on_close_pressed)
 	host_open_btn.pressed.connect(_on_host_pressed)
 	join_btn.pressed.connect(_on_join_pressed)
@@ -56,11 +86,40 @@ func _ready() -> void:
 	host_diff_opt.item_selected.connect(_on_host_config_changed)
 
 	NetworkManager.lobby_updated.connect(_on_lobby_updated)
+	NetworkManager.room_code_ready.connect(_on_room_code_ready)
+	NetworkManager.relay_status_changed.connect(_on_relay_status_changed)
 	NetworkManager.connection_succeeded.connect(func() -> void: _set_status(LocalizationManager.t("coop_status_connected"), Color("#5fd987")))
 	NetworkManager.connection_failed.connect(func(key: String) -> void: _set_status(LocalizationManager.t(key), Color("#ff6e66")))
 	NetworkManager.server_disconnected.connect(func() -> void: _set_status(LocalizationManager.t("net_err_disconnected"), Color("#ff6e66")))
 	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
 	refresh_texts()
+
+
+func _on_join_code_changed(new_text: String) -> void:
+	var up: String = new_text.to_upper()
+	if up != new_text:
+		var caret: int = join_code_edit.caret_column
+		join_code_edit.text = up
+		join_code_edit.caret_column = mini(caret, up.length())
+
+
+func _on_copy_code_pressed() -> void:
+	if NetworkManager.room_code != "":
+		DisplayServer.clipboard_set(NetworkManager.room_code)
+		_set_status(LocalizationManager.t("coop_code_copied", [NetworkManager.room_code]), Color("#5fd987"))
+
+
+func _on_room_code_ready(code: String) -> void:
+	room_code_label.text = code
+	code_banner.visible = (code != "")
+	_set_status(LocalizationManager.t("coop_status_code_ready", [code]), Color("#5fd987"))
+
+
+func _on_relay_status_changed(status_code: String) -> void:
+	if status_code == "WAKING_SERVER":
+		_set_status(LocalizationManager.t("relay_status_waking"), Color("#f5c256"))
+	elif status_code == "CONNECTING":
+		_set_status(LocalizationManager.t("relay_status_connecting"), Color("#f5c256"))
 
 
 func _make_btn_style(bg: Color, border: Color, pad: int = 8) -> StyleBoxFlat:
@@ -80,13 +139,18 @@ func _apply_styles() -> void:
 
 	var bn: StyleBoxFlat = _make_btn_style(Color(0.07, 0.10, 0.14, 0.95), Color("#3f5569"), 10)
 	var bh: StyleBoxFlat = _make_btn_style(Color(0.11, 0.18, 0.24, 0.98), Color("#24b8d6"), 10)
+	for b: Button in [close_btn, relay_toggle_btn, relay_save_btn, copy_code_btn]:
+		b.add_theme_stylebox_override("normal", bn)
+		b.add_theme_stylebox_override("hover", bh)
 	close_btn.custom_minimum_size.y = maxf(close_btn.custom_minimum_size.y, 44.0)
-	close_btn.add_theme_stylebox_override("normal", bn)
-	close_btn.add_theme_stylebox_override("hover", bh)
+	if create_relay_btn is HorrorMenuButton:
+		(create_relay_btn as HorrorMenuButton).configure_horror("01", LocalizationManager.t("coop_create_code_btn"), "HOST", true, false, 1.0)
+	if join_relay_btn is HorrorMenuButton:
+		(join_relay_btn as HorrorMenuButton).configure_horror("02", LocalizationManager.t("coop_join_code_btn"), "CODE", true, false, 2.0)
 	if host_open_btn is HorrorMenuButton:
-		(host_open_btn as HorrorMenuButton).configure_horror("01", LocalizationManager.t("coop_open_btn"), "HOST", true, false, 1.5)
+		(host_open_btn as HorrorMenuButton).configure_horror("LN", LocalizationManager.t("coop_open_btn"), "LAN", true, false, 1.5)
 	if join_btn is HorrorMenuButton:
-		(join_btn as HorrorMenuButton).configure_horror("02", LocalizationManager.t("coop_join_btn"), "JOIN", true, false, 2.5)
+		(join_btn as HorrorMenuButton).configure_horror("IP", LocalizationManager.t("coop_join_btn"), "LAN", true, false, 2.5)
 	if ready_btn is HorrorMenuButton:
 		(ready_btn as HorrorMenuButton).configure_horror("RD", LocalizationManager.t("coop_ready_on"), "", false, false, 3.5)
 	if start_coop_btn is HorrorMenuButton:
@@ -97,6 +161,7 @@ func _apply_styles() -> void:
 
 func open_lobby() -> void:
 	nick_edit.text = GameManager.player_nickname
+	relay_url_edit.text = GameManager.relay_server_url
 	refresh_texts()
 	visible = true
 	_refresh_view()
@@ -106,22 +171,37 @@ func refresh_texts() -> void:
 	title_label.text = LocalizationManager.t("coop_title")
 	close_btn.text = LocalizationManager.t("btn_close")
 	nick_label.text = LocalizationManager.t("coop_nick_label")
-	connect_tabs.set_tab_title(0, LocalizationManager.t("coop_tab_host"))
-	connect_tabs.set_tab_title(1, LocalizationManager.t("coop_tab_join"))
+	connect_tabs.set_tab_title(0, LocalizationManager.t("coop_tab_code"))
+	connect_tabs.set_tab_title(1, LocalizationManager.t("coop_tab_lan"))
+	online_hint_label.text = LocalizationManager.t("coop_online_hint")
+	relay_toggle_btn.text = LocalizationManager.t("coop_relay_server_btn")
+	code_caption.text = LocalizationManager.t("coop_code_label")
+	copy_code_btn.text = LocalizationManager.t("coop_copy_btn")
+
+	var cr_txt: String = LocalizationManager.t("coop_create_code_btn")
+	if create_relay_btn is HorrorMenuButton:
+		(create_relay_btn as HorrorMenuButton).set_horror_texts(cr_txt, "HOST")
+	else:
+		create_relay_btn.text = cr_txt
+	var jr_txt: String = LocalizationManager.t("coop_join_code_btn")
+	if join_relay_btn is HorrorMenuButton:
+		(join_relay_btn as HorrorMenuButton).set_horror_texts(jr_txt, "CODE")
+	else:
+		join_relay_btn.text = jr_txt
+
 	host_shift_label.text = LocalizationManager.t("coop_shift_label")
 	host_diff_label.text = LocalizationManager.t("coop_diff_label")
 	host_port_label.text = LocalizationManager.t("coop_port_label")
 	host_hint_label.text = LocalizationManager.t("coop_host_hint")
 	var op_txt: String = LocalizationManager.t("coop_open_btn")
 	if host_open_btn is HorrorMenuButton:
-		(host_open_btn as HorrorMenuButton).set_horror_texts(op_txt, "HOST")
+		(host_open_btn as HorrorMenuButton).set_horror_texts(op_txt, "LAN")
 	else:
 		host_open_btn.text = op_txt
 	join_ip_label.text = LocalizationManager.t("coop_ip_label")
-	join_port_label.text = LocalizationManager.t("coop_port_label")
 	var jn_txt: String = LocalizationManager.t("coop_join_btn")
 	if join_btn is HorrorMenuButton:
-		(join_btn as HorrorMenuButton).set_horror_texts(jn_txt, "JOIN")
+		(join_btn as HorrorMenuButton).set_horror_texts(jn_txt, "LAN")
 	else:
 		join_btn.text = jn_txt
 	var rd_txt: String = LocalizationManager.t("coop_ready_off" if _local_ready else "coop_ready_on")
@@ -162,6 +242,29 @@ func _set_status(text: String, col: Color) -> void:
 	if status_label != null:
 		status_label.text = text
 		status_label.modulate = col
+
+
+func _on_create_relay_pressed() -> void:
+	GameManager.set_player_nickname(nick_edit.text)
+	if relay_url_edit.text.strip_edges() != "":
+		GameManager.set_relay_server_url(relay_url_edit.text)
+	_set_status(LocalizationManager.t("relay_status_connecting"), Color("#f5c256"))
+	var err: Error = NetworkManager.host_relay_lobby(GameManager.player_nickname, GameManager.relay_server_url)
+	if err == OK:
+		var s_lvl: int = maxi(1, host_shift_opt.get_selected_id())
+		var diff: int = clampi(host_diff_opt.get_selected_id(), 0, 3)
+		NetworkManager.set_lobby_config(s_lvl, diff)
+	_refresh_view()
+
+
+func _on_join_relay_pressed() -> void:
+	GameManager.set_player_nickname(nick_edit.text)
+	if relay_url_edit.text.strip_edges() != "":
+		GameManager.set_relay_server_url(relay_url_edit.text)
+	var code: String = join_code_edit.text.strip_edges().to_upper()
+	_set_status(LocalizationManager.t("relay_status_connecting"), Color("#f5c256"))
+	NetworkManager.join_relay_lobby(code, GameManager.player_nickname, GameManager.relay_server_url)
+	_refresh_view()
 
 
 func _on_host_pressed() -> void:
@@ -218,6 +321,7 @@ func _on_start_coop_pressed() -> void:
 func _on_leave_pressed() -> void:
 	_local_ready = false
 	NetworkManager.disconnect_session()
+	code_banner.visible = false
 	_set_status("", Color("#d0d7e2"))
 	_refresh_view()
 
@@ -231,12 +335,23 @@ func _on_lobby_updated(_players: Dictionary) -> void:
 	_refresh_view()
 
 
+func _format_platform_badge(plat: String) -> String:
+	match plat.to_lower():
+		"android": return LocalizationManager.t("coop_plat_android")
+		"ios": return LocalizationManager.t("coop_plat_ios")
+		_: return LocalizationManager.t("coop_plat_pc")
+
+
 func _refresh_view() -> void:
 	var online: bool = NetworkManager.is_online()
 	connect_tabs.visible = not online
 	active_box.visible = online
 	if not online:
+		code_banner.visible = false
 		return
+
+	code_banner.visible = (NetworkManager.transport_mode == "relay")
+	room_code_label.text = NetworkManager.room_code if NetworkManager.room_code != "" else "...."
 
 	var is_host: bool = NetworkManager.is_authority()
 	ready_btn.visible = not is_host
@@ -260,7 +375,8 @@ func _refresh_view() -> void:
 		var name_lbl: Label = Label.new()
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var host_tag: String = (" [%s]" % LocalizationManager.t("coop_tag_host")) if pid == 1 else ""
-		name_lbl.text = "%s%s" % [str(entry.get("name", "P%d" % pid)), host_tag]
+		var plat_tag: String = _format_platform_badge(str(entry.get("platform", "pc")))
+		name_lbl.text = "%s [%s]%s" % [str(entry.get("name", "P%d" % pid)), plat_tag, host_tag]
 		name_lbl.add_theme_font_size_override("font_size", 16)
 		row.add_child(name_lbl)
 

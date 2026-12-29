@@ -117,6 +117,7 @@ func _enter_tree() -> void:
 	set_multiplayer_authority(1)
 	var sync: MultiplayerSynchronizer = get_node_or_null("MultiplayerSynchronizer") as MultiplayerSynchronizer
 	if sync != null:
+		sync.replication_interval = 0.05
 		var cfg: SceneReplicationConfig = SceneReplicationConfig.new()
 		for prop_always: String in ["net_position", "net_rot_y", "net_look_yaw", "net_speed"]:
 			var np: NodePath = NodePath(".:" + prop_always)

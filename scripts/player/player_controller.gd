@@ -214,6 +214,7 @@ func _enter_tree() -> void:
 		set_multiplayer_authority(peer_id)
 	var sync: MultiplayerSynchronizer = get_node_or_null("MultiplayerSynchronizer") as MultiplayerSynchronizer
 	if sync != null:
+		sync.replication_interval = 0.05
 		var cfg: SceneReplicationConfig = SceneReplicationConfig.new()
 		for prop_always: String in ["net_position", "net_yaw", "net_pitch"]:
 			var np: NodePath = NodePath(".:" + prop_always)
@@ -409,6 +410,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventMouseMotion:
+		if event.device == InputEvent.DEVICE_ID_EMULATION or OS.has_feature("mobile") or GameManager.is_mobile_ui():
+			return
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		var sens: float = float(GameManager.settings.get("sensitivity", 0.0022))
 		if _current_locker != null:

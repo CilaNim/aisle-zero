@@ -5,8 +5,9 @@ enum DifficultyPreset { EASY, STANDARD, HARD, NIGHTMARE }
 enum GraphicsQuality { LOW, MEDIUM, HIGH }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
-const APP_VERSION: String = "5.4.2"
-const APP_VERSION_CODE: int = 5303
+const DEFAULT_RELAY_URL: String = "wss://aisle-zero-relay.onrender.com/ws"
+const APP_VERSION: String = "5.5.0"
+const APP_VERSION_CODE: int = 5500
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -133,11 +134,12 @@ var skip_launch_cutscene: bool = false
 var launch_cutscene_played_this_run: bool = false
 var intro_cutscene_replay_mode: bool = false
 var mobile_preview_mode: bool = false
+var relay_server_url: String = DEFAULT_RELAY_URL
 var touch_sensitivity: float = 0.45
-var touch_controls_scale: float = 1.0
-var touch_joystick_scale: float = 1.0
-var touch_action_scale: float = 1.0
-var touch_buttons_opacity: float = 0.65
+var touch_controls_scale: float = 1.10
+var touch_joystick_scale: float = 1.15
+var touch_action_scale: float = 1.15
+var touch_buttons_opacity: float = 0.68
 var gyro_aim: bool = false
 var mobile_fps_limit: int = 60
 var dynamic_res_enabled: bool = true
@@ -240,9 +242,15 @@ func set_cursor_captured_safe(captured: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
 
 
+func set_relay_server_url(url: String) -> void:
+	var clean: String = url.strip_edges()
+	relay_server_url = clean if clean != "" else DEFAULT_RELAY_URL
+	save_settings()
+
+
 func set_mobile_settings(sens: float, ctrl_scale: float, gyro: bool, fps_cap: int) -> void:
 	touch_sensitivity = clampf(sens, 0.15, 1.40)
-	touch_controls_scale = clampf(ctrl_scale, 0.70, 1.75)
+	touch_controls_scale = clampf(ctrl_scale, 0.85, 1.80)
 	gyro_aim = gyro
 	mobile_fps_limit = 30 if fps_cap <= 30 else (120 if fps_cap >= 120 else 60)
 	if is_mobile_platform():
@@ -259,9 +267,9 @@ func set_detailed_perf_overlay(enabled: bool) -> void:
 
 
 func set_touch_layout(ctrl_scale: float, joy_scale: float, act_scale: float, opacity: float) -> void:
-	touch_controls_scale = clampf(ctrl_scale, 0.70, 1.75)
-	touch_joystick_scale = clampf(joy_scale, 0.70, 1.75)
-	touch_action_scale = clampf(act_scale, 0.75, 1.75)
+	touch_controls_scale = clampf(ctrl_scale, 0.85, 1.80)
+	touch_joystick_scale = clampf(joy_scale, 0.85, 1.80)
+	touch_action_scale = clampf(act_scale, 0.85, 1.80)
 	touch_buttons_opacity = clampf(opacity, 0.30, 0.95)
 	save_settings()
 	touch_layout_changed.emit()
@@ -270,13 +278,13 @@ func set_touch_layout(ctrl_scale: float, joy_scale: float, act_scale: float, opa
 func apply_touch_size_preset(preset_id: String) -> void:
 	match preset_id:
 		"compact":
-			set_touch_layout(0.85, 0.88, 0.90, 0.60)
+			set_touch_layout(0.85, 0.85, 0.85, 0.62)
 		"large":
-			set_touch_layout(1.38, 1.32, 1.42, 0.74)
+			set_touch_layout(1.40, 1.40, 1.45, 0.74)
 		"max":
-			set_touch_layout(1.65, 1.55, 1.68, 0.80)
+			set_touch_layout(1.80, 1.80, 1.80, 0.82)
 		_:
-			set_touch_layout(1.22, 1.18, 1.28, 0.68)
+			set_touch_layout(1.10, 1.15, 1.15, 0.68)
 
 
 func apply_mobile_touch_sizing(root_ctrl: Node) -> void:
@@ -459,12 +467,14 @@ func load_settings() -> void:
 		player_nickname = saved_nick if saved_nick != "" else "CONTRACTOR-%02d" % randi_range(10, 99)
 		if NetworkManager != null:
 			NetworkManager.local_nickname = player_nickname
+		var saved_relay: String = str(cfg.get_value("network", "relay_server_url", DEFAULT_RELAY_URL)).strip_edges()
+		relay_server_url = saved_relay if saved_relay != "" else DEFAULT_RELAY_URL
 		mic_mode = clampi(int(cfg.get_value("audio", "mic_mode", 1)), 0, 2)
 		mic_threshold = clampf(float(cfg.get_value("audio", "mic_threshold", 0.09)), 0.02, 0.60)
 		touch_sensitivity = clampf(float(cfg.get_value("mobile", "touch_sensitivity", 0.45)), 0.15, 1.40)
-		touch_controls_scale = clampf(float(cfg.get_value("mobile", "touch_controls_scale", 1.22 if is_mobile_platform() else 1.0)), 0.70, 1.75)
-		touch_joystick_scale = clampf(float(cfg.get_value("mobile", "touch_joystick_scale", 1.18 if is_mobile_platform() else 1.0)), 0.70, 1.75)
-		touch_action_scale = clampf(float(cfg.get_value("mobile", "touch_action_scale", 1.28 if is_mobile_platform() else 1.0)), 0.75, 1.75)
+		touch_controls_scale = clampf(float(cfg.get_value("mobile", "touch_controls_scale", 1.10)), 0.85, 1.80)
+		touch_joystick_scale = clampf(float(cfg.get_value("mobile", "touch_joystick_scale", 1.15)), 0.85, 1.80)
+		touch_action_scale = clampf(float(cfg.get_value("mobile", "touch_action_scale", 1.15)), 0.85, 1.80)
 		touch_buttons_opacity = clampf(float(cfg.get_value("mobile", "touch_buttons_opacity", 0.68)), 0.30, 0.95)
 		gyro_aim = bool(cfg.get_value("mobile", "gyro_aim", false))
 		var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
@@ -531,6 +541,7 @@ func save_settings() -> void:
 	if player_nickname == "":
 		player_nickname = "CONTRACTOR-%02d" % randi_range(10, 99)
 	cfg.set_value("network", "player_nickname", player_nickname)
+	cfg.set_value("network", "relay_server_url", relay_server_url)
 	cfg.set_value("audio", "mic_mode", mic_mode)
 	cfg.set_value("audio", "mic_threshold", mic_threshold)
 	cfg.set_value("achievements", "unlocked", unlocked_achievements)
@@ -765,6 +776,7 @@ func get_display_status_text() -> String:
 func set_graphics_quality(quality: GraphicsQuality, override_render_scale: bool = true) -> void:
 	var q: int = clampi(int(quality), 0, 2)
 	settings["graphics_quality"] = q
+	settings["gfx_crt_user_override"] = false
 	var mob: bool = is_mobile_ui()
 	if q == 0:
 		settings["gfx_lighting_quality"] = 0
@@ -821,6 +833,33 @@ func auto_configure_graphics_for_device() -> void:
 	settings["gfx_vsync_mode"] = true
 	dynamic_res_enabled = is_mobile_ui()
 	save_settings()
+
+
+func apply_max_fps_turbo_preset() -> void:
+	var mob: bool = is_mobile_ui()
+	settings["graphics_quality"] = 0
+	settings["gfx_lighting_quality"] = 0
+	settings["gfx_shadows_mode"] = 0
+	settings["gfx_shadow_resolution"] = 512
+	settings["gfx_texture_quality"] = 0
+	settings["gfx_normal_wear_detail"] = false
+	settings["gfx_reflections_enabled"] = false
+	settings["gfx_particles_level"] = 0
+	settings["gfx_light_shafts"] = false
+	settings["gfx_glow_enabled"] = false
+	settings["gfx_crt_mode"] = 0
+	settings["gfx_crt_user_override"] = true
+	settings["gfx_view_distance"] = 26
+	settings["gfx_render_scale"] = 0.65
+	settings["render_scale"] = 0.65
+	settings["gfx_vsync_mode"] = false
+	settings["vsync"] = false
+	settings["gfx_fps_limit"] = 90 if mob else 120
+	settings["fps_limit"] = 90 if mob else 120
+	mobile_fps_limit = 90 if mob else 120
+	dynamic_res_enabled = true
+	save_settings()
+	apply_custom_graphics()
 
 
 func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: Node = null, crt_mat: ShaderMaterial = null) -> void:
@@ -881,7 +920,10 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 		env.tonemap_mode = Environment.TONE_MAPPER_AGX
 		env.fog_enabled = true
 		env.ssao_enabled = false
-		env.volumetric_fog_enabled = (is_forward_plus and not is_mobile_platform() and l_qual >= 2)
+		env.ssil_enabled = false
+		env.sdfgi_enabled = false
+		env.ssr_enabled = false
+		env.volumetric_fog_enabled = false
 		env.glow_enabled = glow_on
 
 	if lighting_ctrl != null and lighting_ctrl.has_method("apply_graphics_quality"):
