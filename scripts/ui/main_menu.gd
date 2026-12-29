@@ -112,6 +112,7 @@ var _sway_cables: Array[Node3D] = []
 var _apparition_rig: Node3D = null
 var _apparition_jaw: Node3D = null
 var _apparition_head: Node3D = null
+var _unit_head_base_yaw: float = 0.0
 var _apparition_state: int = 0  # 0=walk_in, 1=search_look, 2=retreat
 var _apparition_timer: float = 0.0
 var _menu_patrol_phase_t: float = 0.0
@@ -491,14 +492,14 @@ func _update_apparition(delta: float) -> void:
 		return
 	_menu_patrol_phase_t += delta
 	if _apparition_state == 0:
-		# Phase 0: slow looming patrol forward Z=-16.0 -> -5.2 with heavy stride bob
+		# Phase 0: slow looming patrol forward Z=-16.0 -> -5.2 facing +Z camera with heavy stride bob
 		var p: float = clampf(_menu_patrol_phase_t / 6.0, 0.0, 1.0)
 		var pz: float = lerpf(-16.0, -5.2, p)
 		var stride: float = sin(_menu_patrol_phase_t * 3.8)
 		_apparition_rig.position = Vector3(-0.35 + sin(_menu_patrol_phase_t * 1.1) * 0.12, absf(stride) * 0.05, pz)
-		_apparition_rig.rotation = Vector3(0.03, 0.0 + sin(_menu_patrol_phase_t * 1.9) * 0.05, stride * 0.025)
+		_apparition_rig.rotation = Vector3(-0.03, PI + sin(_menu_patrol_phase_t * 1.9) * 0.05, stride * 0.025)
 		if _apparition_head != null:
-			_apparition_head.rotation = Vector3(0.06, sin(_menu_patrol_phase_t * 1.2) * 0.14, stride * 0.03)
+			_apparition_head.rotation = Vector3(-0.04, _unit_head_base_yaw + sin(_menu_patrol_phase_t * 1.2) * deg_to_rad(8.0), stride * 0.03)
 		if _apparition_jaw != null:
 			_apparition_jaw.rotation.x = 0.08 + absf(sin(_menu_patrol_phase_t * 1.6)) * 0.08
 		if _apparition_fault_light != null:
@@ -507,16 +508,22 @@ func _update_apparition(delta: float) -> void:
 			_apparition_state = 1
 			_menu_patrol_phase_t = 0.0
 	elif _apparition_state == 1:
-		# Phase 1: close inspection at Z=-4.6 — head sweep left/right/camera glance + mandible flare
+		# Phase 1: close inspection at Z=-4.6 facing +Z camera — head sweep left (-52 deg) -> right (+52 deg) -> camera lock (0 deg)
 		var sp: float = clampf(_menu_patrol_phase_t / 5.0, 0.0, 1.0)
 		var pz: float = lerpf(-5.2, -4.6, minf(sp * 3.0, 1.0))
 		_apparition_rig.position = Vector3(-0.28, sin(_menu_patrol_phase_t * 2.2) * 0.02, pz)
-		_apparition_rig.rotation = Vector3(0.06, 0.0, sin(_menu_patrol_phase_t * 4.5) * 0.015)
+		_apparition_rig.rotation = Vector3(-0.04, PI, sin(_menu_patrol_phase_t * 4.5) * 0.015)
 		if _apparition_head != null:
-			var hy: float = sin(_menu_patrol_phase_t * 2.3) * 0.48
-			if sp > 0.62 and sp < 0.86:
+			var hy: float = 0.0
+			if sp < 0.30:
+				hy = -deg_to_rad(52.0) * sin((sp / 0.30) * PI * 0.5)
+			elif sp < 0.62:
+				hy = lerpf(-deg_to_rad(52.0), deg_to_rad(52.0), smoothstep(0.30, 0.62, sp))
+			elif sp < 0.88:
+				hy = lerpf(deg_to_rad(52.0), 0.0, minf((sp - 0.62) / 0.06, 1.0))
+			else:
 				hy = 0.0
-			_apparition_head.rotation = Vector3(0.08 if sp < 0.62 else -0.04, hy, sin(_menu_patrol_phase_t * 7.0) * 0.05)
+			_apparition_head.rotation = Vector3(-0.05 if sp < 0.62 else 0.02, _unit_head_base_yaw + hy, sin(_menu_patrol_phase_t * 7.0) * 0.04)
 		if _apparition_jaw != null:
 			_apparition_jaw.rotation.x = deg_to_rad(28.0 if sp > 0.62 and sp < 0.86 else 14.0)
 		if _apparition_fault_light != null:
@@ -531,14 +538,14 @@ func _update_apparition(delta: float) -> void:
 			_apparition_state = 2
 			_menu_patrol_phase_t = 0.0
 	else:
-		# Phase 2: turn away and retreat back into AISLE 00 darkness
+		# Phase 2: turn away (PI -> 0.0) and retreat back into AISLE 00 darkness (-Z)
 		var rp: float = clampf(_menu_patrol_phase_t / 6.0, 0.0, 1.0)
 		var pz: float = lerpf(-4.6, -16.0, rp)
 		var stride: float = sin(_menu_patrol_phase_t * 3.8)
 		_apparition_rig.position = Vector3(-0.35, absf(stride) * 0.045, pz)
-		_apparition_rig.rotation = Vector3(0.02, lerpf(0.0, PI, minf(rp * 4.0, 1.0)), stride * 0.02)
+		_apparition_rig.rotation = Vector3(-0.02, lerpf(PI, 0.0, minf(rp * 4.0, 1.0)), stride * 0.02)
 		if _apparition_head != null:
-			_apparition_head.rotation = Vector3(0.04, 0.0, 0.0)
+			_apparition_head.rotation = Vector3(-0.02, _unit_head_base_yaw, 0.0)
 		if _apparition_jaw != null:
 			_apparition_jaw.rotation.x = 0.06
 		if _apparition_fault_light != null:
@@ -774,6 +781,7 @@ func _build_apparition_rig() -> void:
 	_apparition_rig.rotation = Vector3(0.0, PI, 0.0)
 	_apparition_rig.visible = true
 	_apparition_head = _apparition_rig.find_child("HeadPivot", true, false) as Node3D
+	_unit_head_base_yaw = _apparition_head.rotation.y if _apparition_head != null else 0.0
 	_apparition_jaw = _apparition_rig.find_child("JawPivot", true, false) as Node3D
 	bg_world.add_child(_apparition_rig)
 	_apparition_fault_light = OmniLight3D.new()

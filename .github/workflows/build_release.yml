@@ -61,6 +61,7 @@ jobs:
         run: |
           /tmp/godot/godot --headless --path . --import --quit
           /tmp/godot/godot --headless --path . --script res://tests/verify_source_sfx_duration_sync.gd
+          /tmp/godot/godot --headless --path . --script res://tests/verify_main_menu_unit00_head.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_dispatch_split_vo.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_v5_2_master_audit.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_v5_0_stealth_random.gd
