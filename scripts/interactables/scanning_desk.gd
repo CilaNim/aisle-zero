@@ -1,6 +1,8 @@
 class_name ScanningDesk
 extends InteractableBase
 
+signal scan_math_requested(desk: ScanningDesk, crate: CargoCrate)
+
 const SCAN_DURATION: float = 2.0
 
 var _placed_crate: CargoCrate = null
@@ -91,7 +93,9 @@ func has_unscanned_crate() -> bool:
 
 func get_prompt_text(player: Node) -> String:
 	if _placed_crate != null:
-		return LocalizationManager.t("prompt_desk_scan", [_placed_crate.crate_code])
+		if _placed_crate.is_scanned:
+			return ""
+		return LocalizationManager.t("prompt_desk_verify", [_placed_crate.crate_code])
 	if player.has_method("is_carrying_bio_canister") and bool(player.call("is_carrying_bio_canister")):
 		return LocalizationManager.t("prompt_bio_canister_deliver")
 	if player.has_method("get_carried_crate"):
@@ -105,7 +109,7 @@ func get_prompt_text(player: Node) -> String:
 
 func can_interact(player: Node) -> bool:
 	if _placed_crate != null:
-		return true
+		return not _placed_crate.is_scanned
 	if player.has_method("is_carrying_bio_canister") and bool(player.call("is_carrying_bio_canister")):
 		return true
 	if player.has_method("get_carried_crate"):
@@ -116,6 +120,8 @@ func can_interact(player: Node) -> bool:
 
 func interact(player: Node) -> void:
 	if _placed_crate != null:
+		if not _placed_crate.is_scanned:
+			scan_math_requested.emit(self, _placed_crate)
 		return
 	if player.has_method("get_carried_bio_canister"):
 		var cn: Node3D = player.call("get_carried_bio_canister") as Node3D
@@ -144,22 +150,16 @@ func interact(player: Node) -> void:
 	_set_indicator(Color("#e0b000"), "target_stripe_a", 1.35)
 
 
-func interact_hold(_player: Node, delta: float) -> float:
-	if _placed_crate == null:
-		return -1.0
-	_is_scanning_now = true
-	var mods: Dictionary = GameManager.get_effective_modifiers()
-	var effective_duration: float = maxf(0.5, SCAN_DURATION * float(mods["task_time_mult"]))
-	_scan_progress = minf(1.0, _scan_progress + delta / effective_duration)
-	if _scan_progress >= 1.0:
-		_complete_scan()
-		return 1.0
-	return _scan_progress
+func interact_hold(_player: Node, _delta: float) -> float:
+	return -1.0
 
 
 func interact_release(_player: Node) -> void:
-	if _placed_crate != null and _scan_progress < 1.0:
-		_scan_progress = maxf(0.0, _scan_progress - 0.15)
+	return
+
+
+func on_math_solved() -> void:
+	_complete_scan()
 
 
 func _complete_scan() -> void:
@@ -169,13 +169,20 @@ func _complete_scan() -> void:
 	_placed_crate = null
 	_scan_progress = 0.0
 	crate.is_scanned = true
+	crate.is_placed_on_desk = false
 	var mods: Dictionary = GameManager.get_effective_modifiers()
 	var n_rad: float = 18.0 * float(mods.get("task_noise_mult", 1.0))
-	AudioManager.play_sfx_3d("scanner_beep", global_position + Vector3(0.0, 1.5, 0.0), 26.0, 1.5, 1.0)
+	AudioManager.play_sfx_3d("scanner_conveyor_roll", global_position + Vector3(0.0, 1.1, 0.0), 18.0, -3.0, 1.0)
+	AudioManager.play_sfx_3d("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), 18.0, -2.0, 1.0)
+	AudioManager.play_sfx_3d("math_accept_chime", global_position + Vector3(0.0, 1.5, 0.0), 22.0, 0.0, 1.0)
 	NoiseBus.emit_noise(global_position, n_rad, 80.0, "scanner")
 	_set_indicator(Color("#26e06a"), "emissive_green", 2.1)
 	_green_flash_timer = 4.0
-	TaskManager.complete_task(crate.task_id)
-	# Keep scanned crate neatly moved off the scanner slot side
-	crate.position = Vector3(0.85, 1.13, 0.0)
-	crate.visible = false
+	# Keep scanned crate visible & pickupable on the output edge of the scanner desk for CargoReceiver delivery
+	crate.position = Vector3(0.75, 1.13, 0.0)
+	crate.visible = true
+	if crate._interact_shape != null:
+		crate._interact_shape.disabled = false
+	if crate._physics_col != null:
+		crate._physics_col.disabled = false
+	crate.freeze = true

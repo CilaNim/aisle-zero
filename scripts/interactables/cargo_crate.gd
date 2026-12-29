@@ -12,6 +12,7 @@ const IMPACT_SPEED_THRESHOLD: float = 2.5
 var is_carried: bool = false
 var is_placed_on_desk: bool = false
 var is_scanned: bool = false
+var is_delivered: bool = false
 var holder_peer_id: int = 0
 
 var _armed_for_throw: bool = false
@@ -88,19 +89,21 @@ func _physics_process(_delta: float) -> void:
 
 
 func get_prompt_text(player: Node) -> String:
-	if is_carried or is_placed_on_desk or is_scanned:
+	if is_carried or is_delivered or (is_placed_on_desk and not is_scanned):
 		return ""
 	if player.has_method("is_carrying_crate") and bool(player.call("is_carrying_crate")):
 		return ""
 	if player.has_method("is_carrying_beacon") and bool(player.call("is_carrying_beacon")):
 		return ""
+	if is_scanned:
+		return LocalizationManager.t("prompt_crate_scanned_pickup", [crate_code])
 	if crate_code != "":
 		return LocalizationManager.t("prompt_crate_code", [crate_code])
 	return LocalizationManager.t("prompt_crate_empty")
 
 
 func can_interact(player: Node) -> bool:
-	if is_carried or is_placed_on_desk or is_scanned or holder_peer_id != 0:
+	if is_carried or is_delivered or (is_placed_on_desk and not is_scanned) or holder_peer_id != 0:
 		return false
 	if player.has_method("is_carrying_crate") and bool(player.call("is_carrying_crate")):
 		return false
@@ -127,7 +130,7 @@ func interact(player: Node) -> void:
 
 @rpc("any_peer", "reliable")
 func _rpc_req_pickup() -> void:
-	if not multiplayer.is_server() or holder_peer_id != 0 or is_placed_on_desk or is_scanned:
+	if not multiplayer.is_server() or holder_peer_id != 0 or is_delivered or (is_placed_on_desk and not is_scanned):
 		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
 	_rpc_sync_carried.rpc(true, sender_id)

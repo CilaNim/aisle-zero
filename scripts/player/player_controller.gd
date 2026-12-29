@@ -10,6 +10,7 @@ signal local_player_captured()
 signal mobile_context_updated(carrying_crate: bool, carrying_beacon: bool, in_locker: bool, inspecting_locker: bool, battery_pct: float, is_crouching_now: bool, is_uv: bool, flash_cd: float)
 signal stealth_state_changed(state_id: int, exposure: float, floor_surface: String)
 signal keycards_changed(count: int)
+signal temperature_updated(temp_c: float, warning_level: int)
 
 const SPEED_WALK: float = 3.6
 const SPEED_SPRINT: float = 6.0
@@ -70,6 +71,13 @@ var current_floor_surface: String = "concrete"
 var peek_amount: float = 0.0
 var mobile_peek_dir: float = 0.0
 var keycards: Array[String] = []
+var player_temp_c: float = 36.6
+var _cool_buff_timer: float = 0.0
+var _heat_beep_timer: float = 0.0
+var _heat_hb_timer: float = 0.0
+var _last_temp_warn: int = -1
+var _last_temp_emit: float = -1.0
+var _pant_player: AudioStreamPlayer = null
 
 # Multiplayer synchronized state
 var peer_id: int = 1
@@ -283,6 +291,12 @@ func _ready() -> void:
 	_floor_bounce_light.distance_fade_length = 6.0
 	add_child(_floor_bounce_light)
 	_create_dust_particles()
+	_pant_player = AudioStreamPlayer.new()
+	_pant_player.name = "PantPlayer"
+	_pant_player.bus = "Master"
+	_pant_player.volume_db = -14.0
+	_pant_player.stream = AudioManager.get_stream("player_sprint_pant_loop")
+	add_child(_pant_player)
 	_beam_ray_query.collision_mask = 1
 	_beam_ray_query.exclude = [get_rid()]
 	_bounce_ray_query.collision_mask = 1
@@ -313,24 +327,27 @@ func _on_upgrades_changed() -> void:
 
 func apply_graphics_quality(quality: int) -> void:
 	var mobile: bool = GameManager.is_mobile_ui()
+	var s_dict: Dictionary = GameManager.settings
+	var view_d: float = float(s_dict.get("gfx_view_distance", 36 if mobile else 75))
+	var sh_mode: int = int(s_dict.get("gfx_shadows_mode", 1 if mobile else 2))
+	var l_qual: int = int(s_dict.get("gfx_lighting_quality", 1))
+	var p_lvl: int = int(s_dict.get("gfx_particles_level", 1 if mobile else 2))
 	if camera != null:
-		camera.far = (28.0 if quality == 0 else 32.0) if mobile else 75.0
+		camera.far = clampf(view_d, 22.0, 90.0)
 	if flashlight != null:
-		flashlight.shadow_enabled = not (mobile and quality == 0)
-		flashlight.shadow_contact_shadows_allow = (quality == 2 and not mobile)
+		flashlight.shadow_enabled = sh_mode >= 1
+		flashlight.shadow_contact_shadows_allow = (sh_mode >= 3 and not mobile)
 	if _floor_bounce_light != null:
-		var bounce_on: bool = not (mobile and quality <= 1)
+		var bounce_on: bool = (l_qual >= 2) and not (mobile and quality <= 0)
 		_floor_bounce_light.visible = bounce_on
 		if not bounce_on:
 			_floor_bounce_light.light_energy = 0.0
 	if _dust_particles != null:
-		if quality <= 0:
+		if p_lvl <= 0:
 			_dust_particles.emitting = false
-		elif quality == 1:
-			_dust_particles.amount = 12 if mobile else 16
-			_dust_particles.emitting = true
 		else:
-			_dust_particles.amount = 20 if mobile else 32
+			var caps: Array[int] = [0, 8, 16, 28]
+			_dust_particles.amount = caps[clampi(p_lvl, 0, 3)]
 			_dust_particles.emitting = true
 
 
@@ -597,11 +614,15 @@ func _physics_process(delta: float) -> void:
 	if _chill_timer > 0.0:
 		target_speed *= 0.75
 
+	_tick_temperature(delta, wants_sprint)
+	_tick_pant_audio()
+
 	if not wants_sprint:
 		if _stamina_delay_timer > 0.0:
 			_stamina_delay_timer -= delta
 		else:
-			stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN * delta)
+			var regen_mult: float = 0.60 if player_temp_c >= 39.5 else 1.0
+			stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN * regen_mult * delta)
 		if _exhausted and stamina >= STAMINA_EXHAUST_RECOVER:
 			_exhausted = false
 
@@ -843,22 +864,86 @@ func _update_stealth_visibility(delta: float) -> void:
 		stealth_state_changed.emit(current_concealment_state, current_light_exposure, current_floor_surface)
 
 
+func _tick_temperature(delta: float, sprinting: bool) -> void:
+	if _cool_buff_timer > 0.0:
+		_cool_buff_timer = maxf(0.0, _cool_buff_timer - delta)
+		player_temp_c = move_toward(player_temp_c, 36.6, delta * 0.85)
+	else:
+		var in_cold: bool = global_position.z > 34.0 and global_position.x > 14.0
+		var in_sec: bool = global_position.x < 10.5 and global_position.z < 10.5
+		var s_lvl: int = GameManager.shift_level if GameManager != null else 1
+		var rate: float = 0.045 + float(maxi(0, s_lvl - 1)) * 0.008
+		if sprinting:
+			rate *= 1.80
+		if _carried_crate != null or _carried_beacon != null or _carried_canister != null:
+			rate *= 1.30
+		if in_cold:
+			rate -= 0.065
+		elif in_sec:
+			rate *= 0.35
+		player_temp_c = clampf(player_temp_c + rate * delta, 36.0, 43.0)
+
+	var warn_lvl: int = 0
+	if player_temp_c >= 43.0:
+		warn_lvl = 3
+	elif player_temp_c >= 41.2:
+		warn_lvl = 2
+	elif player_temp_c >= 39.5:
+		warn_lvl = 1
+
+	if warn_lvl >= 1:
+		_heat_hb_timer -= delta
+		if _heat_hb_timer <= 0.0:
+			_heat_hb_timer = 0.95 if warn_lvl >= 2 else 1.55
+			AudioManager.play_sfx_2d("overheat_heartbeat", -8.0 if warn_lvl == 1 else -4.0, 1.0 + float(warn_lvl) * 0.06)
+	if warn_lvl >= 2:
+		_heat_beep_timer -= delta
+		if _heat_beep_timer <= 0.0:
+			_heat_beep_timer = 3.5 if warn_lvl == 2 else 1.9
+			AudioManager.play_sfx_2d("overheat_warning_beep", -4.0, 1.0)
+			NoiseBus.emit_noise(global_position, 20.0 if warn_lvl >= 3 else 12.0, 85.0 if warn_lvl >= 3 else 55.0, "overheat")
+
+	if warn_lvl != _last_temp_warn or absf(player_temp_c - _last_temp_emit) >= 0.10:
+		_last_temp_warn = warn_lvl
+		_last_temp_emit = player_temp_c
+		temperature_updated.emit(player_temp_c, warn_lvl)
+
+
+func apply_cryo_cooling(duration: float = 25.0) -> void:
+	player_temp_c = 36.6
+	_cool_buff_timer = maxf(_cool_buff_timer, duration)
+	_last_temp_warn = 0
+	_last_temp_emit = 36.6
+	temperature_updated.emit(player_temp_c, 0)
+
+
+func _tick_pant_audio() -> void:
+	if _pant_player == null or _pant_player.stream == null or DisplayServer.get_name() == "headless":
+		return
+	var should_pant: bool = (stamina < 30.0 or player_temp_c >= 39.8) and GameManager.current_state == GameManager.GameState.PLAYING and _current_locker == null
+	if should_pant:
+		if not _pant_player.playing:
+			_pant_player.play()
+		_pant_player.volume_db = -8.0 if player_temp_c >= 41.2 else -14.0
+	elif _pant_player.playing:
+		_pant_player.stop()
+
+
 func _emit_footstep(sprinting: bool) -> void:
-	var idx: int = _rng.randi_range(1, 3)
-	var sfx: String = "footstep_%d" % idx
 	var surf: String = StealthVisibility.get_floor_surface(global_position)
+	var prefix: String = "player_run_grate" if surf == "metal_grate" else ("player_run_rubber" if surf == "rubber_mat" else "player_run_concrete")
+	var vcount: int = 2 if (surf == "metal_grate" or surf == "rubber_mat") else 3
 	var surf_mult: float = 1.35 if surf == "metal_grate" else (0.70 if surf == "rubber_mat" else 1.00)
 	var surf_db: float = 1.5 if surf == "metal_grate" else (-3.0 if surf == "rubber_mat" else 0.0)
-	var surf_pitch: float = 1.14 if surf == "metal_grate" else (0.90 if surf == "rubber_mat" else 1.00)
 	if is_crouching:
-		AudioManager.play_sfx_2d(sfx, -16.0 + surf_db, _rng.randf_range(0.86, 0.96) * surf_pitch)
+		AudioManager.play_sfx_variant_2d(prefix, vcount, 0.07, -15.0 + surf_db)
 		NoiseBus.emit_noise(global_position, 1.5 * surf_mult, 12.0 * surf_mult, "player_crouch")
 	elif sprinting:
-		AudioManager.play_sfx_2d(sfx, -2.0 + surf_db, _rng.randf_range(0.98, 1.12) * surf_pitch)
+		AudioManager.play_sfx_variant_2d(prefix, vcount, 0.09, -1.5 + surf_db)
 		NoiseBus.emit_noise(global_position, 16.0 * surf_mult, 75.0 * surf_mult, "player_sprint")
 	else:
 		var walk_mult: float = 0.80 if GameManager.has_upgrade("soft_insoles") else 1.0
-		AudioManager.play_sfx_2d(sfx, -8.0 + surf_db, _rng.randf_range(0.92, 1.05) * surf_pitch)
+		AudioManager.play_sfx_variant_2d(prefix, vcount, 0.08, -7.5 + surf_db)
 		NoiseBus.emit_noise(global_position, 7.0 * walk_mult * surf_mult, 35.0 * surf_mult, "player_walk")
 
 

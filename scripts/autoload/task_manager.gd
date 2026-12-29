@@ -12,6 +12,9 @@ const ALL_TASK_IDS: Array[String] = [
 	"fuse_1",
 	"fuse_2",
 	"fuse_3",
+	"relay_1",
+	"relay_2",
+	"relay_3",
 	"vent_1",
 	"vent_2",
 	"vent_3",
@@ -55,11 +58,21 @@ func _ready() -> void:
 	configure_for_shift(1)
 
 
+func _label_for_task(task_id: String) -> String:
+	if task_metadata.has(task_id):
+		var cid: String = str((task_metadata[task_id] as Dictionary).get("contract_id", ""))
+		if cid != "":
+			var clbl: String = ShiftTaskCatalog.get_contract_label(cid, LocalizationManager.current_locale)
+			if clbl != "":
+				return clbl
+	return LocalizationManager.t("task_" + task_id)
+
+
 func _on_language_changed(_locale: String) -> void:
 	for task_id: String in active_task_ids:
 		if tasks.has(task_id):
 			var entry: Dictionary = tasks[task_id] as Dictionary
-			entry["label"] = LocalizationManager.t("task_" + task_id)
+			entry["label"] = _label_for_task(task_id)
 			tasks[task_id] = entry
 			task_updated.emit(task_id, bool(entry.get("completed", false)))
 
@@ -76,12 +89,12 @@ func configure_from_layout(layout: Dictionary) -> void:
 		if tid == "":
 			continue
 		active_task_ids.append(tid)
+		task_metadata[tid] = td.duplicate()
 		tasks[tid] = {
 			"id": tid,
-			"label": LocalizationManager.t("task_" + tid),
+			"label": _label_for_task(tid),
 			"completed": false,
 		}
-		task_metadata[tid] = td.duplicate()
 	tasks_reconfigured.emit()
 	for tid: String in active_task_ids:
 		task_updated.emit(tid, false)

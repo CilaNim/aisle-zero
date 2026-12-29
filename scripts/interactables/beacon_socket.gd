@@ -1,6 +1,8 @@
 class_name BeaconSocket
 extends InteractableBase
 
+signal wire_cut_requested(socket: BeaconSocket, player: Node, series: String)
+
 const HOLD_DURATION: float = 2.5
 const DECAY_RATE: float = 0.25
 
@@ -84,25 +86,27 @@ func can_interact(player: Node) -> bool:
 	return not is_done and _player_has_beacon(player)
 
 
-func interact(_player: Node) -> void:
-	return
-
-
-func interact_hold(player: Node, delta: float) -> float:
+func interact(player: Node) -> void:
 	if not can_interact(player):
-		return -1.0
-	_is_holding = true
-	var mods: Dictionary = GameManager.get_effective_modifiers()
-	var effective_dur: float = maxf(1.0, HOLD_DURATION * float(mods.get("task_time_mult", 1.0)))
-	_progress = minf(1.0, _progress + delta / effective_dur)
-	if _progress >= 1.0:
-		_complete_mount(player)
-		return 1.0
-	return _progress
+		return
+	var ser: String = "ALPHA"
+	if player != null and player.has_method("get_carried_beacon"):
+		var bm: Node = player.call("get_carried_beacon") as Node
+		if bm != null and "beacon_series" in bm:
+			ser = str(bm.get("beacon_series"))
+	wire_cut_requested.emit(self, player, ser)
+
+
+func interact_hold(_player: Node, _delta: float) -> float:
+	return -1.0
 
 
 func interact_release(_player: Node) -> void:
-	_is_holding = false
+	return
+
+
+func complete_mount_after_wires(player: Node) -> void:
+	_complete_mount(player)
 
 
 func _complete_mount(player: Node) -> void:

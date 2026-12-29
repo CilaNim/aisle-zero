@@ -54,6 +54,7 @@ var _mic_thr_slider: HSlider = null
 var _mic_status_lbl: Label = null
 var _mic_lvl_bar: ProgressBar = null
 var _touch_customizer_btn: Button = null
+var _custom_gfx_panel: CustomGraphicsPanel = null
 
 
 func _ready() -> void:
@@ -329,6 +330,20 @@ func _build_mobile_controls() -> void:
 		fps_limit_opt.add_item("120 FPS", 2)
 		fps_limit_opt.select(0 if GameManager.mobile_fps_limit <= 30 else (2 if GameManager.mobile_fps_limit >= 120 else 1))
 	if disp_tab != null:
+		for legacy_n: String in ["QualityRow", "FpsRow", "RenderScaleRow", "VsyncCheck"]:
+			var ln: CanvasItem = disp_tab.get_node_or_null(legacy_n) as CanvasItem
+			if ln != null:
+				ln.visible = false
+		_custom_gfx_panel = CustomGraphicsPanel.new()
+		_custom_gfx_panel.name = "CustomGraphicsPanel"
+		_custom_gfx_panel.settings_changed.connect(func() -> void:
+			GameManager.apply_custom_graphics()
+			graphics_setting_changed.emit()
+		)
+		disp_tab.add_child(_custom_gfx_panel)
+		if apply_display_btn != null and apply_display_btn.get_parent() == disp_tab:
+			disp_tab.move_child(_custom_gfx_panel, apply_display_btn.get_index())
+
 		var dp_cb: CheckButton = CheckButton.new()
 		dp_cb.name = "DetailedPerfCheck"
 		dp_cb.text = LocalizationManager.t("set_detailed_perf")
@@ -493,18 +508,13 @@ func _on_apply_display_pressed() -> void:
 	GameManager.settings["window_mode"] = win_mode_opt.selected
 	var ri: int = clampi(res_opt.selected, 0, GameManager.RESOLUTIONS.size() - 1)
 	GameManager.settings["resolution"] = GameManager.RESOLUTIONS[ri]
-	GameManager.settings["graphics_quality"] = clampi(gfx_quality_opt.selected, 0, 2)
-	var fps_vals: Array[int] = [30, 60, 120] if GameManager.is_mobile_platform() else [60, 120, 0]
-	GameManager.settings["fps_limit"] = fps_vals[clampi(fps_limit_opt.selected, 0, 2)]
-	if GameManager.is_mobile_platform():
-		GameManager.mobile_fps_limit = int(GameManager.settings["fps_limit"])
 	GameManager.settings["show_fps"] = show_fps_check.button_pressed
-	var scales: Array[float] = [0.75, 0.85, 1.0]
-	GameManager.settings["render_scale"] = scales[clampi(render_scale_opt.selected, 0, 2)]
 	GameManager.settings["ui_scale"] = ui_scale_slider.value
-	GameManager.settings["vsync"] = vsync_check.button_pressed
 	GameManager.save_settings()
+	if _custom_gfx_panel != null:
+		_custom_gfx_panel.sync_from_game_manager()
 	GameManager.apply_display_settings()
+	GameManager.apply_custom_graphics()
 	graphics_setting_changed.emit()
 
 

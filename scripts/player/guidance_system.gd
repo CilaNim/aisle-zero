@@ -27,6 +27,9 @@ const TASK_TARGET_NODES: Dictionary = {
 	"fuse_1": "FuseBox_fuse_1",
 	"fuse_2": "FuseBox_fuse_2",
 	"fuse_3": "FuseBox_fuse_3",
+	"relay_1": "OpticalRelay_relay_1",
+	"relay_2": "OpticalRelay_relay_2",
+	"relay_3": "OpticalRelay_relay_3",
 	"vent_1": "CoolingValve_vent_1",
 	"vent_2": "CoolingValve_vent_2",
 	"vent_3": "CoolingValve_vent_3",
@@ -351,10 +354,18 @@ func _resolve_task_node(tid: String) -> Node3D:
 
 
 func _resolve_priority_target() -> Dictionary:
-	# 1. Carried target crate or bio canister -> ScanningDesk
+	# 1. Carried target crate -> CargoReceiver if scanned, else ScanningDesk
 	if _player.has_method("get_carried_crate"):
 		var carried: Node = _player.call("get_carried_crate") as Node
 		if carried != null and str(carried.get("task_id")) != "":
+			if bool(carried.get("is_scanned")):
+				var recv: Node3D = _warehouse.get_node_or_null("CargoReceiver_0") as Node3D
+				if recv != null:
+					return {
+						"pos": recv.global_position,
+						"color": COLOR_EMERALD,
+						"hint": LocalizationManager.t("prompt_receiver_deposit", [str(carried.get("crate_code"))]),
+					}
 			var desk: Node3D = _warehouse.get_node_or_null("ScanningDesk") as Node3D
 			if desk != null:
 				return {
@@ -525,6 +536,8 @@ func _hint_for_task(tid: String, target_node: Node3D) -> String:
 			return LocalizationManager.t("guide_box_d11")
 		"fuse_1", "fuse_2", "fuse_3":
 			return LocalizationManager.t("guide_fuse")
+		"relay_1", "relay_2", "relay_3":
+			return LocalizationManager.t("guide_relay")
 		"vent_1", "vent_2", "vent_3":
 			return LocalizationManager.t("guide_valve")
 		"upload_sec", "upload_pack", "upload_cold":

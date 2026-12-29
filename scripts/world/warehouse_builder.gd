@@ -2,6 +2,8 @@ class_name WarehouseBuilder
 extends Node3D
 
 signal fuse_box_requested(fuse_box: FuseBox)
+signal scan_math_requested(desk: ScanningDesk, crate: CargoCrate)
+signal beacon_wire_cut_requested(socket: BeaconSocket, player: Node, series: String)
 signal lore_terminal_requested(log_id: String)
 signal upload_ready_requested(task_id: String)
 signal clamp_warning_changed(active: bool)
@@ -425,7 +427,17 @@ func _build_packing_bay() -> void:
 	desk.name = "ScanningDesk"
 	desk.position = Vector3(42.0, 0.0, 12.0)
 	desk.rotation = Vector3(0.0, -PI * 0.5, 0.0)
+	desk.scan_math_requested.connect(func(d: ScanningDesk, c: CargoCrate) -> void: scan_math_requested.emit(d, c))
 	add_child(desk)
+
+	var recv_defs: Array = _shift_layout.get("cargo_receivers", []) as Array
+	for ri: int in range(recv_defs.size()):
+		var rd: Dictionary = recv_defs[ri] as Dictionary
+		var recv: CargoReceiver = CargoReceiver.new()
+		recv.name = "CargoReceiver_%d" % ri
+		recv.position = rd.get("pos", Vector3(36.2, 0.0, 6.2)) as Vector3
+		recv.rotation = Vector3(0.0, float(rd.get("rot_y", -PI * 0.5)), 0.0)
+		add_child(recv)
 
 	# Decorative conveyor along X = 46.5, Z = 4..20
 	_add_batched_static_box(nav_region, "ConveyorBelt", Vector3(46.5, 0.45, 12.0), Vector3(1.1, 0.9, 16.0), "rack_upright_steel")
@@ -844,10 +856,20 @@ func _build_v50_dynamic_tasks_and_breakers() -> void:
 				add_child(fb)
 				fuse_boxes.append(fb)
 				spawned = fb
+			"optical_relay":
+				var rel: OpticalRelay = OpticalRelay.new()
+				rel.name = "OpticalRelay_%s" % tid
+				rel.task_id = tid
+				rel.relay_label = lbl
+				rel.position = pos
+				rel.rotation = Vector3(0.0, ry, 0.0)
+				add_child(rel)
+				spawned = rel
 			"vent":
 				var v: CoolingValve = CoolingValve.new()
 				v.name = "CoolingValve_%s" % tid
 				v.task_id = tid
+				v.is_cooling_station = false
 				v.position = pos
 				v.rotation = Vector3(0.0, ry, 0.0)
 				add_child(v)
@@ -878,6 +900,7 @@ func _build_v50_dynamic_tasks_and_breakers() -> void:
 				sock.socket_label = lbl
 				sock.position = pos
 				sock.rotation = Vector3(0.0, ry, 0.0)
+				sock.wire_cut_requested.connect(func(sk: BeaconSocket, pl: Node, ser: String) -> void: beacon_wire_cut_requested.emit(sk, pl, ser))
 				add_child(sock)
 				spawned = sock
 				active_beacons += 1
@@ -962,13 +985,38 @@ func _build_v50_dynamic_tasks_and_breakers() -> void:
 		mmi_ped.visibility_range_end = 36.0
 		mmi_ped.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	if active_beacons > 0:
-		_add_static_box(self, "BeaconStand", Vector3(6.1, 0.25, 8.8), Vector3(2.2, 0.50, 0.72), "rack_upright_steel", 1)
+	# 3 permanent reusable CryoAirVentValve cooling stations (NOT quests!)
+	var cryo_defs: Array = _shift_layout.get("cryo_stations", []) as Array
+	for ci: int in range(cryo_defs.size()):
+		var cd: Dictionary = cryo_defs[ci] as Dictionary
+		var cs: CoolingValve = CoolingValve.new()
+		cs.name = "CryoStation_%d" % (ci + 1)
+		cs.task_id = ""
+		cs.is_cooling_station = true
+		cs.position = cd.get("pos", Vector3(13.8, 1.25, 2.2)) as Vector3
+		cs.rotation = Vector3(0.0, float(cd.get("rot_y", PI * 0.5)), 0.0)
+		add_child(cs)
+
+	var scattered_b: Array = _shift_layout.get("scattered_beacons", []) as Array
+	if not scattered_b.is_empty():
+		for bi: int in range(scattered_b.size()):
+			var sb_d: Dictionary = scattered_b[bi] as Dictionary
+			var bpos: Vector3 = sb_d["pos"] as Vector3
+			var mod: BeaconModule = BeaconModule.new()
+			mod.name = "BeaconModule_%d" % (bi + 1)
+			mod.beacon_label = str(sb_d.get("label", "BCN-%d" % (bi + 1)))
+			mod.beacon_series = str(sb_d.get("series", "ALPHA"))
+			mod.position = bpos
+			add_child(mod)
+	elif active_beacons > 0:
+		var fallback_pts: Array[Vector3] = [Vector3(18.0, 0.85, 12.9), Vector3(28.0, 0.85, 18.9), Vector3(29.0, 0.85, 36.2)]
+		var ser_pool: Array[String] = ["ALPHA", "BETA", "GAMMA", "DELTA"]
 		for bi: int in range(active_beacons):
 			var mod: BeaconModule = BeaconModule.new()
 			mod.name = "BeaconModule_%d" % (bi + 1)
 			mod.beacon_label = "BCN-%d" % (bi + 1)
-			mod.position = Vector3(5.4 + float(bi) * 0.7, 0.50, 8.8)
+			mod.beacon_series = ser_pool[bi % ser_pool.size()]
+			mod.position = fallback_pts[bi % fallback_pts.size()]
 			add_child(mod)
 
 	# 6 LocalLightBreakers with 1 shared MultiMeshInstance3D (0 extra MIs!)

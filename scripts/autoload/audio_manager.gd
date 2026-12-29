@@ -63,6 +63,35 @@ const SOUND_NAMES: Array[String] = [
 	"monster_apex_screech",
 	"light_switch_clack",
 	"bio_vial_alert",
+	"player_run_concrete_01",
+	"player_run_concrete_02",
+	"player_run_concrete_03",
+	"player_run_grate_01",
+	"player_run_grate_02",
+	"player_run_rubber_01",
+	"player_run_rubber_02",
+	"player_sprint_pant_loop",
+	"robot_move_step_01",
+	"robot_move_step_02",
+	"robot_move_step_03",
+	"robot_servo_whir_01",
+	"robot_servo_whir_02",
+	"robot_claw_drag",
+	"robot_attack_lunge",
+	"robot_kill_impact",
+	"scanner_laser_sweep",
+	"scanner_conveyor_roll",
+	"receiver_chute_deposit",
+	"wire_snip_cut",
+	"wire_connect_click",
+	"wire_short_zap",
+	"cryo_air_blast_loop",
+	"cryo_valve_turn",
+	"overheat_warning_beep",
+	"overheat_heartbeat",
+	"math_key_click",
+	"math_accept_chime",
+	"math_cheat_alarm",
 ]
 
 const OCCLUDED_SFX_NAMES: Array[String] = [
@@ -72,6 +101,14 @@ const OCCLUDED_SFX_NAMES: Array[String] = [
 	"monster_rasp_breath",
 	"monster_jaw_click",
 	"monster_apex_screech",
+	"robot_move_step_01",
+	"robot_move_step_02",
+	"robot_move_step_03",
+	"robot_servo_whir_01",
+	"robot_servo_whir_02",
+	"robot_claw_drag",
+	"robot_attack_lunge",
+	"robot_kill_impact",
 ]
 
 const POOL_SIZE_2D: int = 12
@@ -83,6 +120,7 @@ var _pool_3d: Array[AudioStreamPlayer3D] = []
 var _ambient_player: AudioStreamPlayer
 var _next_2d: int = 0
 var _next_3d: int = 0
+var _last_variant_idx: Dictionary = {}
 var _occlusion_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
@@ -172,7 +210,7 @@ func _build_pools() -> void:
 func _load_all_streams() -> void:
 	for sound_name: String in SOUND_NAMES:
 		var path: String = "res://assets/audio/%s.wav" % sound_name
-		var should_loop: bool = (sound_name == "ambient_hum" or sound_name == "drone_hum" or sound_name == "elevator_shaft_rumble")
+		var should_loop: bool = (sound_name == "ambient_hum" or sound_name == "drone_hum" or sound_name == "elevator_shaft_rumble" or sound_name == "player_sprint_pant_loop" or sound_name == "cryo_air_blast_loop")
 		var stream: AudioStream = _load_wav_stream(path, should_loop)
 		if stream != null:
 			_streams[sound_name] = stream
@@ -268,6 +306,45 @@ func get_pool_3d_count() -> int:
 
 func get_pool_2d_count() -> int:
 	return _pool_2d.size()
+
+
+func _pick_variant_name(prefix: String, count: int) -> String:
+	var n: int = maxi(1, count)
+	var prev: int = int(_last_variant_idx.get(prefix, -1))
+	var idx: int = randi_range(1, n)
+	if n > 1 and idx == prev:
+		idx = (idx % n) + 1
+	_last_variant_idx[prefix] = idx
+	return "%s_%02d" % [prefix, idx]
+
+
+func play_sfx_variant_2d(prefix: String, count: int, pitch_jitter: float = 0.08, vol_db: float = 0.0) -> void:
+	var sname: String = _pick_variant_name(prefix, count)
+	var p: float = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	var v: float = vol_db + randf_range(-1.2, 0.8)
+	play_sfx_2d(sname, v, p)
+
+
+func play_sfx_variant_3d(prefix: String, count: int, pos: Vector3, pitch_jitter: float = 0.08, vol_db: float = 0.0, check_occlusion: bool = true, max_distance: float = 28.0) -> void:
+	var sname: String = _pick_variant_name(prefix, count)
+	var p: float = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	var v: float = vol_db + randf_range(-1.2, 0.8)
+	if check_occlusion:
+		play_sfx_3d(sname, pos, max_distance, v, p)
+	else:
+		if not _streams.has(sname) or _pool_3d.is_empty():
+			return
+		var pl: AudioStreamPlayer3D = _pool_3d[_next_3d]
+		_next_3d = (_next_3d + 1) % _pool_3d.size()
+		pl.stream = _streams[sname] as AudioStream
+		pl.bus = "WarehouseSFX"
+		pl.global_position = pos
+		pl.max_distance = max_distance
+		pl.unit_size = 4.0
+		pl.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		pl.volume_db = v
+		pl.pitch_scale = p
+		pl.play()
 
 
 func play_sfx_2d(sound_name: String, volume_db: float = 0.0, pitch_scale: float = 1.0) -> void:

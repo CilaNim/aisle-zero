@@ -5,8 +5,8 @@ enum DifficultyPreset { EASY, STANDARD, HARD, NIGHTMARE }
 enum GraphicsQuality { LOW, MEDIUM, HIGH }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
-const APP_VERSION: String = "5.0.1"
-const APP_VERSION_CODE: int = 5001
+const APP_VERSION: String = "5.2.0"
+const APP_VERSION_CODE: int = 5200
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -179,6 +179,20 @@ var settings: Dictionary = {
 	"graphics_quality": 1,
 	"fps_limit": 60,
 	"show_fps": false,
+	"gfx_lighting_quality": 1,
+	"gfx_shadows_mode": 2,
+	"gfx_shadow_resolution": 1024,
+	"gfx_texture_quality": 1,
+	"gfx_normal_wear_detail": true,
+	"gfx_reflections_enabled": true,
+	"gfx_particles_level": 2,
+	"gfx_light_shafts": true,
+	"gfx_glow_enabled": true,
+	"gfx_crt_mode": 2,
+	"gfx_view_distance": 75,
+	"gfx_render_scale": 0.90,
+	"gfx_fps_limit": 60,
+	"gfx_vsync_mode": true,
 }
 var stats: Dictionary = {
 	"elapsed_time": 0.0,
@@ -313,6 +327,8 @@ func _handle_android_back() -> void:
 	var close_checks: Array[Dictionary] = [
 		{"group": "touch_size_customizer_ui", "method": "close_customizer"},
 		{"group": "manual_book_ui", "method": "close_manual"},
+		{"group": "scan_math_minigame_ui", "method": "close_minigame"},
+		{"group": "beacon_wire_cut_ui", "method": "close_minigame"},
 		{"group": "fuse_minigame_ui", "method": "close_minigame"},
 		{"group": "lore_reader_ui", "method": "close_reader"},
 		{"group": "security_console_ui", "method": "close_console"},
@@ -454,6 +470,15 @@ func load_settings() -> void:
 		var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
 		mobile_fps_limit = 30 if m_fps <= 30 else (120 if m_fps >= 120 else 60)
 		dynamic_res_enabled = bool(cfg.get_value("mobile", "dynamic_res_enabled", true))
+		for gk: String in [
+			"gfx_lighting_quality", "gfx_shadows_mode", "gfx_shadow_resolution",
+			"gfx_texture_quality", "gfx_normal_wear_detail", "gfx_reflections_enabled",
+			"gfx_particles_level", "gfx_light_shafts", "gfx_glow_enabled",
+			"gfx_crt_mode", "gfx_view_distance", "gfx_render_scale",
+			"gfx_fps_limit", "gfx_vsync_mode",
+		]:
+			if cfg.has_section_key("graphics", gk):
+				settings[gk] = cfg.get_value("graphics", gk, settings.get(gk))
 
 	# Load progress from resilient versioned save file (primary -> .bak -> legacy settings.cfg)
 	var save_res: Dictionary = SaveBackupManager.load_progress(APP_VERSION)
@@ -517,6 +542,14 @@ func save_settings() -> void:
 	cfg.set_value("mobile", "gyro_aim", gyro_aim)
 	cfg.set_value("mobile", "mobile_fps_limit", mobile_fps_limit)
 	cfg.set_value("mobile", "dynamic_res_enabled", dynamic_res_enabled)
+	for gk: String in [
+		"gfx_lighting_quality", "gfx_shadows_mode", "gfx_shadow_resolution",
+		"gfx_texture_quality", "gfx_normal_wear_detail", "gfx_reflections_enabled",
+		"gfx_particles_level", "gfx_light_shafts", "gfx_glow_enabled",
+		"gfx_crt_mode", "gfx_view_distance", "gfx_render_scale",
+		"gfx_fps_limit", "gfx_vsync_mode",
+	]:
+		cfg.set_value("graphics", gk, settings.get(gk))
 	cfg.save(SETTINGS_PATH)
 	SaveBackupManager.save_progress(export_progress_dict(), APP_VERSION)
 	last_save_source = "primary"
@@ -732,10 +765,191 @@ func get_display_status_text() -> String:
 func set_graphics_quality(quality: GraphicsQuality, override_render_scale: bool = true) -> void:
 	var q: int = clampi(int(quality), 0, 2)
 	settings["graphics_quality"] = q
-	if override_render_scale:
-		var scales: Array[float] = [0.75, 0.85, 1.0]
-		settings["render_scale"] = scales[q]
+	var mob: bool = is_mobile_ui()
+	if q == 0:
+		settings["gfx_lighting_quality"] = 0
+		settings["gfx_shadows_mode"] = 0
+		settings["gfx_shadow_resolution"] = 512
+		settings["gfx_texture_quality"] = 0
+		settings["gfx_normal_wear_detail"] = false
+		settings["gfx_reflections_enabled"] = false
+		settings["gfx_particles_level"] = 0
+		settings["gfx_light_shafts"] = false
+		settings["gfx_glow_enabled"] = false
+		settings["gfx_crt_mode"] = 1 if mob else 1
+		settings["gfx_view_distance"] = 26 if mob else 36
+		if override_render_scale:
+			settings["render_scale"] = 0.75
+			settings["gfx_render_scale"] = 0.60 if mob else 0.75
+	elif q == 1:
+		settings["gfx_lighting_quality"] = 1
+		settings["gfx_shadows_mode"] = 1 if mob else 2
+		settings["gfx_shadow_resolution"] = 512 if mob else 1024
+		settings["gfx_texture_quality"] = 1
+		settings["gfx_normal_wear_detail"] = true
+		settings["gfx_reflections_enabled"] = not mob
+		settings["gfx_particles_level"] = 1 if mob else 2
+		settings["gfx_light_shafts"] = not mob
+		settings["gfx_glow_enabled"] = not mob
+		settings["gfx_crt_mode"] = 1 if mob else 2
+		settings["gfx_view_distance"] = 36 if mob else 55
+		if override_render_scale:
+			settings["render_scale"] = 0.85
+			settings["gfx_render_scale"] = 0.75 if mob else 0.85
+	else:
+		settings["gfx_lighting_quality"] = 2
+		settings["gfx_shadows_mode"] = 2 if mob else 3
+		settings["gfx_shadow_resolution"] = 1024 if mob else 2048
+		settings["gfx_texture_quality"] = 2
+		settings["gfx_normal_wear_detail"] = true
+		settings["gfx_reflections_enabled"] = true
+		settings["gfx_particles_level"] = 2 if mob else 3
+		settings["gfx_light_shafts"] = true
+		settings["gfx_glow_enabled"] = true
+		settings["gfx_crt_mode"] = 2
+		settings["gfx_view_distance"] = 55 if mob else 75
+		if override_render_scale:
+			settings["render_scale"] = 1.0
+			settings["gfx_render_scale"] = 0.90 if mob else 1.0
 	save_settings()
+
+
+func auto_configure_graphics_for_device() -> void:
+	set_graphics_quality(GraphicsQuality.MEDIUM, true)
+	settings["dynamic_res_enabled"] = is_mobile_ui()
+	settings["gfx_fps_limit"] = 60
+	settings["gfx_vsync_mode"] = true
+	dynamic_res_enabled = is_mobile_ui()
+	save_settings()
+
+
+func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: Node = null, crt_mat: ShaderMaterial = null) -> void:
+	var mobile_profile: bool = is_mobile_ui()
+	var l_qual: int = clampi(int(settings.get("gfx_lighting_quality", 1)), 0, 2)
+	var sh_mode: int = clampi(int(settings.get("gfx_shadows_mode", 1 if mobile_profile else 2)), 0, 3)
+	var sh_res: int = int(settings.get("gfx_shadow_resolution", 1024))
+	if sh_res != 512 and sh_res != 2048:
+		sh_res = 1024
+	var tex_q: int = clampi(int(settings.get("gfx_texture_quality", 1)), 0, 2)
+	var normal_detail: bool = bool(settings.get("gfx_normal_wear_detail", true))
+	var refl_on: bool = bool(settings.get("gfx_reflections_enabled", not mobile_profile))
+	var part_lvl: int = clampi(int(settings.get("gfx_particles_level", 1 if mobile_profile else 2)), 0, 3)
+	var shafts_on: bool = bool(settings.get("gfx_light_shafts", not mobile_profile))
+	var glow_on: bool = bool(settings.get("gfx_glow_enabled", not mobile_profile))
+	var crt_mode: int = clampi(int(settings.get("gfx_crt_mode", 1 if mobile_profile else 2)), 0, 2)
+	if mobile_profile and crt_mode == 2 and not bool(settings.get("gfx_crt_user_override", false)):
+		crt_mode = 1
+	var view_d: float = clampf(float(settings.get("gfx_view_distance", 36 if mobile_profile else 75)), 22.0, 90.0)
+	var r_scale: float = clampf(float(settings.get("gfx_render_scale", 0.75 if mobile_profile else 0.90)), 0.50, 1.00)
+	var fps_cap: int = int(settings.get("gfx_fps_limit", 60))
+	var vsync_on: bool = bool(settings.get("gfx_vsync_mode", true))
+	Engine.max_fps = fps_cap
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_on else DisplayServer.VSYNC_DISABLED)
+
+	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "mobile"))
+	var is_forward_plus: bool = (renderer == "forward_plus")
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = r_scale
+		if is_forward_plus and r_scale < 0.99:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		else:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.positional_shadow_atlas_size = sh_res
+		if mobile_profile:
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			vp.use_taa = false
+			vp.use_debanding = false
+			vp.use_hdr_2d = false
+
+	if sh_mode <= 1:
+		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+	elif sh_mode == 2:
+		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	else:
+		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+
+	ORMTextureBaker.set_texture_quality(tex_q)
+	ProceduralMaterials.set_normal_maps_enabled(normal_detail)
+	ProceduralMaterials.set_high_detail(normal_detail)
+	AudioManager.set_mobile_reverb_enabled(not (mobile_profile and l_qual == 0))
+
+	if world_env != null and world_env.environment != null:
+		var env: Environment = world_env.environment
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		env.fog_enabled = true
+		env.ssao_enabled = false
+		env.volumetric_fog_enabled = (is_forward_plus and not is_mobile_platform() and l_qual >= 2)
+		env.glow_enabled = glow_on
+
+	if lighting_ctrl != null and lighting_ctrl.has_method("apply_graphics_quality"):
+		lighting_ctrl.call("apply_graphics_quality", l_qual)
+
+	if crt_mat != null:
+		crt_mat.shader = SharedVisualProfile.get_crt_shader(mobile_profile, 2 if crt_mode >= 2 else 1)
+		crt_mat.set_shader_parameter("fast_mode", crt_mode <= 1)
+		crt_mat.set_shader_parameter("crt_enabled", crt_mode > 0)
+
+	if get_tree() != null:
+		var probe_root: Node = get_tree().current_scene
+		if probe_root == null and world_env != null:
+			probe_root = world_env.get_parent()
+		if probe_root != null:
+			_set_reflection_probes_visible(probe_root, refl_on)
+			_apply_crt_mode(probe_root, crt_mode)
+			if not shafts_on:
+				for sn: Node in probe_root.find_children("*LightCone*", "GeometryInstance3D", true, false):
+					(sn as GeometryInstance3D).visible = false
+		var caps: Array[int] = [0, 8, 16, 28]
+		var max_particles: int = caps[part_lvl]
+		for n: Node in get_tree().get_nodes_in_group("decor_particles"):
+			if n is GPUParticles3D:
+				var gp: GPUParticles3D = n as GPUParticles3D
+				gp.emitting = max_particles > 0
+				if max_particles > 0:
+					gp.amount = max_particles
+		for pn: Node in get_tree().get_nodes_in_group("player"):
+			var cam: Camera3D = pn.find_child("Camera3D", true, false) as Camera3D
+			if cam != null:
+				cam.far = view_d
+			var fl: SpotLight3D = pn.find_child("SpotLight3D", true, false) as SpotLight3D
+			if fl != null:
+				fl.shadow_enabled = sh_mode >= 1
+	graphics_settings_applied.emit(clampi(l_qual, 0, 2) as GraphicsQuality)
+
+
+func _apply_crt_mode(scene_root: Node, crt_mode: int) -> void:
+	var crt_node: ColorRect = scene_root.get_node_or_null("CrtLayer/CrtRect") as ColorRect
+	if crt_node == null:
+		crt_node = scene_root.get_node_or_null("CutsceneCanvas/CRTOverlay") as ColorRect
+	if crt_node == null:
+		return
+	var host: Node = crt_node.get_parent()
+	if host == null:
+		return
+	var mob_tr: TextureRect = host.get_node_or_null("MobileCrtTextureRect") as TextureRect
+	if crt_mode == 0:
+		crt_node.visible = false
+		if mob_tr != null:
+			mob_tr.visible = false
+	elif crt_mode == 1:
+		if mob_tr == null:
+			mob_tr = TextureRect.new()
+			mob_tr.name = "MobileCrtTextureRect"
+			mob_tr.texture = SharedVisualProfile.get_mobile_crt_texture()
+			mob_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			mob_tr.stretch_mode = TextureRect.STRETCH_SCALE
+			mob_tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+			mob_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			host.add_child(mob_tr)
+		mob_tr.visible = true
+		crt_node.visible = false
+	else:
+		if mob_tr != null:
+			mob_tr.visible = false
+		crt_node.visible = true
 
 
 func _set_reflection_probes_visible(node: Node, enabled: bool) -> void:
@@ -774,96 +988,7 @@ func _apply_zero_alu_mobile_crt(scene_root: Node, use_zero_alu: bool) -> void:
 
 
 func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: Node = null, crt_mat: ShaderMaterial = null) -> void:
-	var q: int = clampi(int(settings.get("graphics_quality", 1)), 0, 2)
-	var mobile_profile: bool = is_mobile_ui()
-	var fps_cap: int = mobile_fps_limit if is_mobile_platform() else int(settings.get("fps_limit", 60))
-	Engine.max_fps = fps_cap
-
-	var desktop_scales: Array[float] = [0.75, 0.85, 1.0]
-	var mobile_scales: Array[float] = [0.60, 0.72, 0.88]
-	var r_scale: float = mobile_scales[q] if mobile_profile else clampf(float(settings.get("render_scale", desktop_scales[q])), 0.75, 1.0)
-	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "mobile"))
-	var is_forward_plus: bool = (renderer == "forward_plus")
-	var vp: Viewport = get_viewport()
-	if vp != null:
-		vp.scaling_3d_scale = r_scale
-		if is_forward_plus and q < 2 and r_scale < 0.99:
-			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-		else:
-			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		if mobile_profile:
-			vp.msaa_3d = Viewport.MSAA_DISABLED
-			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-			vp.use_taa = false
-			vp.use_debanding = false
-			vp.use_hdr_2d = false
-			vp.positional_shadow_atlas_size = 1024 if q == 2 else 512
-		else:
-			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (q == 2 and not is_mobile_platform()) else Viewport.SCREEN_SPACE_AA_DISABLED
-			vp.positional_shadow_atlas_size = 1024 if q == 0 else 2048
-
-	# Mobile LOW disables shadows completely; MEDIUM uses fast HARD/PCF5 shadows
-	if q == 0:
-		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
-	elif mobile_profile and q == 1:
-		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
-	else:
-		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-
-	AudioManager.set_mobile_reverb_enabled(not (mobile_profile and q == 0))
-
-	ProceduralMaterials.set_normal_maps_enabled(q != 0)
-	ProceduralMaterials.set_high_detail(q >= 1)
-
-	if world_env != null and world_env.environment != null:
-		var env: Environment = world_env.environment
-		env.tonemap_mode = Environment.TONE_MAPPER_AGX
-		env.fog_enabled = true
-		if q == 0:
-			env.ssao_enabled = false
-			env.volumetric_fog_enabled = false
-			env.glow_enabled = false
-		elif q == 1:
-			env.ssao_enabled = false
-			env.volumetric_fog_enabled = false
-			env.glow_enabled = not mobile_profile
-		else:
-			env.ssao_enabled = (is_forward_plus or renderer == "gl_compatibility") and not is_mobile_platform()
-			env.volumetric_fog_enabled = is_forward_plus and not is_mobile_platform()
-			env.glow_enabled = true
-
-	if lighting_ctrl != null and lighting_ctrl.has_method("apply_graphics_quality"):
-		lighting_ctrl.call("apply_graphics_quality", q)
-
-	if crt_mat != null:
-		crt_mat.shader = SharedVisualProfile.get_crt_shader(mobile_profile, q)
-		crt_mat.set_shader_parameter("fast_mode", (q == 0) or (mobile_profile and q <= 1))
-
-	if get_tree() != null:
-		var probe_root: Node = get_tree().current_scene
-		if probe_root == null and world_env != null:
-			probe_root = world_env.get_parent()
-		if probe_root != null:
-			_set_reflection_probes_visible(probe_root, q >= 1)
-			_apply_zero_alu_mobile_crt(probe_root, mobile_profile and q <= 1)
-		var max_particles: int = 8 if q == 0 else (12 if (mobile_profile and q == 1) else (16 if q == 1 else 24))
-		for n: Node in get_tree().get_nodes_in_group("decor_particles"):
-			if n is GPUParticles3D:
-				var gp: GPUParticles3D = n as GPUParticles3D
-				if mobile_profile:
-					gp.amount = mini(gp.amount, max_particles)
-				gp.emitting = (q != 0)
-		for gov: Node in get_tree().get_nodes_in_group("mobile_perf_governor"):
-			if gov.has_method("configure"):
-				gov.call("configure", fps_cap if fps_cap > 0 else 60, r_scale, dynamic_res_enabled and mobile_profile)
-		for p: Node in get_tree().get_nodes_in_group("player"):
-			if p.has_method("apply_graphics_quality"):
-				p.call("apply_graphics_quality", q)
-		for ent: Node in get_tree().get_nodes_in_group("entity"):
-			if ent.has_method("apply_graphics_quality"):
-				ent.call("apply_graphics_quality", q)
-
-	graphics_settings_applied.emit(q as GraphicsQuality)
+	apply_custom_graphics(world_env, lighting_ctrl, crt_mat)
 
 
 func apply_display_settings() -> void:

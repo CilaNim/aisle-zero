@@ -57,9 +57,10 @@ jobs:
           rm -rf /tmp/godot/godot.zip /tmp/godot/templates.tpz /tmp/godot/tpl
           ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}/"
 
-      - name: Import project and run v5.0 verification gate
+      - name: Import project and run v5.2 verification gate
         run: |
           /tmp/godot/godot --headless --path . --import --quit
+          /tmp/godot/godot --headless --path . --script res://tests/verify_v5_2_master_audit.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_v5_0_stealth_random.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_save_update.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_mobile_settings_customizer.gd
@@ -153,7 +154,7 @@ jobs:
           test -f AISLE_ZERO.pck
           SCHEME="$(xcodebuild -list -project AISLE_ZERO.xcodeproj | awk '/Schemes:/{flag=1;next} flag && NF{$1=$1; print; exit}')"
           echo "Detected Xcode scheme: ${SCHEME}"
-          xcodebuild -project AISLE_ZERO.xcodeproj -scheme "${SCHEME}" -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_USER_SCRIPT_SANDBOXING=NO -derivedDataPath derived build
+          xcodebuild -project AISLE_ZERO.xcodeproj -scheme "${SCHEME}" -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_USER_SCRIPT_SANDBOXING=NO 'OTHER_LDFLAGS=$(inherited) -Wl,-U,_CADynamicRangeAutomatic -Wl,-U,_CADynamicRangeConstrainedHigh -Wl,-U,_CADynamicRangeHigh -Wl,-U,_CADynamicRangeStandard -Wl,-U,_MTLTensorDomain' -derivedDataPath derived build
           mkdir -p Payload
           cp -r derived/Build/Products/Release-iphoneos/*.app Payload/
           zip -r -y ../AISLE_ZERO_arm64.ipa Payload

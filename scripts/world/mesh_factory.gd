@@ -33,6 +33,9 @@ static var _mag_lock_safe_cache: ArrayMesh = null
 static var _keycard_cache: ArrayMesh = null
 static var _bio_canister_cache: ArrayMesh = null
 static var _black_box_wipe_cache: ArrayMesh = null
+static var _cargo_receiver_cache: ArrayMesh = null
+static var _cryo_air_station_cache: ArrayMesh = null
+static var _optical_relay_cache: ArrayMesh = null
 
 
 static func _try_load_glb(model_name: String) -> Node3D:
@@ -2505,3 +2508,70 @@ static func get_black_box_wipe_mesh() -> ArrayMesh:
 		], "mat": "emissive_amber"},
 	])
 	return _black_box_wipe_cache
+
+
+static func get_cargo_receiver_mesh() -> ArrayMesh:
+	if _cargo_receiver_cache != null:
+		return _cargo_receiver_cache
+	_cargo_receiver_cache = build_multi_surface_mesh([
+		{"parts": [
+			{"pos": Vector3(0.0, 0.90, 0.0), "size": Vector3(1.85, 1.80, 1.15)},
+			{"pos": Vector3(0.0, 0.34, 0.68), "size": Vector3(1.36, 0.14, 0.56), "rot_deg": Vector3(16.0, 0.0, 0.0)},
+		], "mat": "dark_steel_trim"},
+		{"parts": [
+			{"pos": Vector3(-0.78, 0.95, 0.60), "size": Vector3(0.14, 1.38, 0.10)},
+			{"pos": Vector3(0.78, 0.95, 0.60), "size": Vector3(0.14, 1.38, 0.10)},
+			{"pos": Vector3(0.0, 1.62, 0.60), "size": Vector3(1.70, 0.16, 0.10)},
+			{"pos": Vector3(0.0, 0.18, 0.60), "size": Vector3(1.70, 0.16, 0.10)},
+		], "mat": "hazard_yellow_black"},
+		{"parts": [
+			{"pos": Vector3(0.0, 1.48, 0.66), "size": Vector3(0.46, 0.08, 0.03)},
+		], "mat": "emissive_amber"},
+		{"parts": [
+			{"pos": Vector3(-0.34, 0.88, 0.56), "size": Vector3(0.28, 0.90, 0.03)},
+			{"pos": Vector3(0.0, 0.88, 0.56), "size": Vector3(0.28, 0.90, 0.03)},
+			{"pos": Vector3(0.34, 0.88, 0.56), "size": Vector3(0.28, 0.90, 0.03)},
+		], "mat": "corrugated_metal"},
+	])
+	return _cargo_receiver_cache
+
+
+static func get_cryo_air_station_mesh() -> ArrayMesh:
+	if _cryo_air_station_cache != null:
+		return _cryo_air_station_cache
+	_cryo_air_station_cache = build_multi_surface_mesh([
+		{"parts": [
+			{"pos": Vector3(0.0, 0.0, 0.14), "size": Vector3(0.68, 0.94, 0.28)},
+			{"type": "cyl", "pos": Vector3(-0.18, 0.68, 0.16), "top_r": 0.085, "bot_r": 0.085, "height": 0.56, "segs": 8},
+			{"type": "cyl", "pos": Vector3(0.18, 0.68, 0.16), "top_r": 0.085, "bot_r": 0.085, "height": 0.56, "segs": 8},
+		], "mat": "pipe_industrial"},
+		{"parts": [
+			{"pos": Vector3(0.0, 0.26, 0.29), "size": Vector3(0.52, 0.26, 0.04)},
+			{"type": "cyl", "pos": Vector3(0.0, -0.14, 0.34), "top_r": 0.18, "bot_r": 0.18, "height": 0.06, "rot_deg": Vector3(90.0, 0.0, 0.0), "segs": 10},
+			{"type": "cyl", "pos": Vector3(0.18, 0.30, 0.30), "top_r": 0.075, "bot_r": 0.075, "height": 0.04, "rot_deg": Vector3(90.0, 0.0, 0.0), "segs": 10},
+		], "mat": "dark_steel_trim"},
+		{"parts": [
+			{"pos": Vector3(-0.16, 0.26, 0.315), "size": Vector3(0.18, 0.06, 0.02)},
+		], "mat": "emissive_cyan"},
+	])
+	return _cryo_air_station_cache
+
+
+static func get_optical_relay_mesh() -> ArrayMesh:
+	if _optical_relay_cache != null:
+		return _optical_relay_cache
+	_optical_relay_cache = build_multi_surface_mesh([
+		{"parts": [
+			{"pos": Vector3(0.0, 0.0, 0.15), "size": Vector3(0.64, 0.78, 0.30)},
+			{"pos": Vector3(0.0, 0.12, 0.31), "size": Vector3(0.54, 0.36, 0.04)},
+		], "mat": "dark_steel_trim"},
+		{"parts": [
+			{"type": "cyl", "pos": Vector3(-0.16, 0.12, 0.34), "top_r": 0.065, "bot_r": 0.065, "height": 0.06, "rot_deg": Vector3(90.0, 0.0, 0.0), "segs": 10},
+			{"type": "cyl", "pos": Vector3(0.0, 0.12, 0.34), "top_r": 0.065, "bot_r": 0.065, "height": 0.06, "rot_deg": Vector3(90.0, 0.0, 0.0), "segs": 10},
+			{"type": "cyl", "pos": Vector3(0.16, 0.12, 0.34), "top_r": 0.065, "bot_r": 0.065, "height": 0.06, "rot_deg": Vector3(90.0, 0.0, 0.0), "segs": 10},
+		], "mat": "rack_upright_steel"},
+		{"parts": [
+			{"pos": Vector3(0.0, -0.18, 0.32), "size": Vector3(0.36, 0.06, 0.02)},
+		], "mat": "emissive_amber"},
+	])
+	return _optical_relay_cache

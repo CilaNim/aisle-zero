@@ -2,6 +2,7 @@ class_name BeaconModule
 extends InteractableBase
 
 @export var beacon_label: String = "BCN"
+@export var beacon_series: String = "ALPHA"
 
 var is_carried: bool = false
 var is_mounted: bool = false
@@ -19,7 +20,7 @@ func _build_visuals() -> void:
 	add_child(visual)
 
 	var lbl: Label3D = Label3D.new()
-	lbl.text = beacon_label
+	lbl.text = "%s [%s]" % [beacon_label, beacon_series]
 	lbl.font_size = 24
 	lbl.pixel_size = 0.004
 	lbl.modulate = Color(0.56, 0.92, 1.0)

@@ -127,6 +127,9 @@ func _mount_prewarm_rig() -> void:
 		MeshFactory.get_keycard_mesh(),
 		MeshFactory.get_bio_canister_mesh(),
 		MeshFactory.get_black_box_wipe_mesh(),
+		MeshFactory.get_cargo_receiver_mesh(),
+		MeshFactory.get_cryo_air_station_mesh(),
+		MeshFactory.get_optical_relay_mesh(),
 	]
 	for vi: int in range(v5_meshes.size()):
 		var vmi: MeshInstance3D = MeshInstance3D.new()

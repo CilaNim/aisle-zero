@@ -2,6 +2,7 @@ class_name ORMTextureBaker
 extends RefCounted
 
 const TEX_SIZE: int = 256
+const QUALITY_SIZES: Array[int] = [128, 256, 512]
 
 const KINDS: Array[String] = [
 	"concrete",
@@ -11,6 +12,17 @@ const KINDS: Array[String] = [
 ]
 
 static var _cache: Dictionary = {}
+static var texture_quality: int = 1
+
+
+static func set_texture_quality(q: int) -> void:
+	var clamped: int = clampi(q, 0, 2)
+	if clamped == texture_quality and not _cache.is_empty():
+		return
+	texture_quality = clamped
+	_cache.clear()
+	prebake_all()
+	ProceduralMaterials.refresh_orm_textures()
 
 
 static func get_all_kinds() -> Array[String]:
@@ -55,7 +67,8 @@ static func _make_noise(seed_val: int, freq: float, ntype: FastNoiseLite.NoiseTy
 
 
 static func _bake_pair(kind: String) -> Dictionary:
-	var tex_sz: int = 512 if kind == "biomech_flesh" else TEX_SIZE
+	var base_sz: int = QUALITY_SIZES[clampi(texture_quality, 0, 2)]
+	var tex_sz: int = mini(512, base_sz * 2) if (kind == "biomech_flesh" and texture_quality >= 1) else base_sz
 	var seed_base: int = 4401
 	var freq_a: float = 0.055
 	var freq_b: float = 0.12
@@ -155,6 +168,12 @@ static func _bake_pair(kind: String) -> Dictionary:
 	if OS.has_feature("android") or OS.has_feature("ios"):
 		height_img.compress(Image.COMPRESS_ETC2)
 	var nrm_tex: ImageTexture = ImageTexture.create_from_image(height_img)
+
+	# Release temporary CPU Image buffers immediately after GPU upload
+	img_a = null
+	img_b = null
+	orm_img = null
+	height_img = null
 
 	return {
 		"orm": orm_tex,

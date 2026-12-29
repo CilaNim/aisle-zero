@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/warehouse_builder.gd" id="1_wb"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -25,6 +25,8 @@
 [ext_resource type="Script" path="res://scripts/world/mobile_perf_governor.gd" id="23_mpg"]
 [ext_resource type="Script" path="res://scripts/world/zone_light_culler.gd" id="24_zlc"]
 [ext_resource type="PackedScene" path="res://scenes/ui/touch_size_customizer_ui.tscn" id="25_tcu"]
+[ext_resource type="PackedScene" path="res://scenes/ui/scan_math_minigame_ui.tscn" id="26_smui"]
+[ext_resource type="PackedScene" path="res://scenes/ui/beacon_wire_cut_ui.tscn" id="27_bwui"]
 
 [sub_resource type="GDScript" id="GDScript_game_root"]
 script/source = "extends Node3D
@@ -42,6 +44,8 @@ const PLAYER_SCENE: PackedScene = preload(\"res://scenes/player.tscn\")
 @onready var crt_rect: ColorRect = $CrtLayer/CrtRect
 @onready var hud: HUDController = $UILayer/HUD
 @onready var fuse_ui: FuseMinigameUI = $UILayer/FuseMinigameUI
+@onready var scan_math_ui: ScanMathMinigameUI = $UILayer/ScanMathMinigameUI
+@onready var beacon_wire_ui: BeaconWireCutUI = $UILayer/BeaconWireCutUI
 @onready var pause_menu: PauseMenu = $UILayer/PauseMenu
 @onready var lore_ui: LoreReaderUI = $UILayer/LoreReaderUI
 @onready var end_screen: EndScreen = $UILayer/EndScreen
@@ -93,6 +97,10 @@ func _ready() -> void:
 
 	if warehouse != null and fuse_ui != null:
 		warehouse.fuse_box_requested.connect(fuse_ui.open_for_fuse_box)
+	if warehouse != null and scan_math_ui != null and warehouse.has_signal(\"scan_math_requested\"):
+		warehouse.connect(\"scan_math_requested\", scan_math_ui.open_for_desk)
+	if warehouse != null and beacon_wire_ui != null and warehouse.has_signal(\"beacon_wire_cut_requested\"):
+		warehouse.connect(\"beacon_wire_cut_requested\", beacon_wire_ui.open_for_socket)
 	if warehouse != null and lore_ui != null:
 		warehouse.lore_terminal_requested.connect(lore_ui.open_log)
 	if warehouse != null and security_console_ui != null:
@@ -206,6 +214,8 @@ func _try_wire_local_player(node: Node) -> void:
 			player.connect(\"stealth_state_changed\", hud.update_stealth_hud)
 		if player.has_signal(\"keycards_changed\") and hud.has_method(\"update_keycard_hud\"):
 			player.connect(\"keycards_changed\", hud.update_keycard_hud)
+		if player.has_signal(\"temperature_updated\") and hud.has_method(\"update_temperature_hud\"):
+			player.connect(\"temperature_updated\", hud.update_temperature_hud)
 		hud.set_pelengator_targets(player, entity)
 	if mobile_controls != null:
 		mobile_controls.setup(player, spectator_controller)
@@ -396,6 +406,10 @@ layer = 2
 [node name="MobileControlsUI" parent="UILayer" instance=ExtResource("22_mc")]
 
 [node name="FuseMinigameUI" parent="UILayer" instance=ExtResource("6_fuse")]
+
+[node name="ScanMathMinigameUI" parent="UILayer" instance=ExtResource("26_smui")]
+
+[node name="BeaconWireCutUI" parent="UILayer" instance=ExtResource("27_bwui")]
 
 [node name="PauseMenu" parent="UILayer" instance=ExtResource("7_pause")]
 

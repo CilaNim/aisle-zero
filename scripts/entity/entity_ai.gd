@@ -1,7 +1,7 @@
 class_name EntityAI
 extends CharacterBody3D
 
-enum State { INTRO_SCARE, PATROL, STALK, INVESTIGATE, CHECK_LOCKER, ALERT, CHASE, SEARCH, STUNNED, FALSE_RETREAT }
+enum State { INTRO_SCARE, PATROL, STALK, INVESTIGATE, CHECK_LOCKER, ALERT, CHASE, SEARCH, STUNNED, FALSE_RETREAT, LETHAL_PUNISH }
 
 const GRACE_PERIOD: float = 15.0
 const SPEED_PATROL: float = 2.4
@@ -79,6 +79,11 @@ var _cached_zone_culler: Node = null
 var _false_retreat_phase: int = 0
 var _false_retreat_timer: float = 0.0
 var _false_retreat_return_pos: Vector3 = Vector3.ZERO
+var _punish_speed_timer: float = 0.0
+var _punish_speed_mult: float = 1.0
+var _lethal_punish_target: Node3D = null
+var _lethal_punish_timer: float = 0.0
+var _claw_drag_timer: float = 8.0
 
 var _vision_timer: float = 0.0
 var _can_see_player: bool = false
@@ -220,6 +225,7 @@ func _get_state_name() -> String:
 		State.SEARCH: return "SEARCH"
 		State.STUNNED: return "STUNNED"
 		State.FALSE_RETREAT: return "STALK"
+		State.LETHAL_PUNISH: return "CHASE"
 	return "PATROL"
 
 
@@ -230,7 +236,7 @@ func _physics_process(delta: float) -> void:
 		var lt: float = minf(1.0, delta * 14.0)
 		global_position = global_position.lerp(net_position, lt)
 		rotation.y = lerp_angle(rotation.y, net_rot_y, lt)
-		current_state = clampi(net_state_int, 0, State.FALSE_RETREAT) as State
+		current_state = clampi(net_state_int, 0, State.LETHAL_PUNISH) as State
 		memory.aggression = net_aggression
 		visuals.update_animation_state(delta, net_speed, _get_state_name(), net_look_yaw)
 		return
@@ -273,6 +279,10 @@ func _physics_process(delta: float) -> void:
 		_shutter_slam_cooldown = maxf(0.0, _shutter_slam_cooldown - delta)
 	if _apex_screech_cooldown > 0.0:
 		_apex_screech_cooldown = maxf(0.0, _apex_screech_cooldown - delta)
+	if _punish_speed_timer > 0.0:
+		_punish_speed_timer = maxf(0.0, _punish_speed_timer - delta)
+		if _punish_speed_timer <= 0.0:
+			_punish_speed_mult = 1.0
 
 	_tick_horror_audio_and_aura(delta)
 
@@ -304,6 +314,8 @@ func _physics_process(delta: float) -> void:
 			_tick_stunned(delta)
 		State.FALSE_RETREAT:
 			_tick_false_retreat(delta)
+		State.LETHAL_PUNISH:
+			_tick_lethal_punish(delta)
 
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
@@ -321,7 +333,9 @@ func _physics_process(delta: float) -> void:
 			var step_mult: float = 0.65 if current_state == State.CHASE else (1.25 if current_state == State.STALK else 1.0)
 			_step_timer = STEP_INTERVAL * step_mult
 			var step_vol: float = -7.5 if current_state == State.STALK else 0.5
-			AudioManager.play_sfx_3d("entity_step", global_position, 26.0, step_vol, _rng.randf_range(0.92, 1.08))
+			var chase_jit: float = 0.14 if (current_state == State.CHASE or _punish_speed_timer > 0.0) else 0.08
+			AudioManager.play_sfx_variant_3d("robot_move_step", 3, global_position, chase_jit, step_vol, true, 26.0)
+			AudioManager.play_sfx_variant_3d("robot_servo_whir", 2, global_position + Vector3(0.0, 1.4, 0.0), chase_jit, step_vol - 6.0, true, 20.0)
 			var fwd_dir: Vector3 = -global_transform.basis.z
 			for uvn: Node in get_tree().get_nodes_in_group("uv_reveal"):
 				if uvn.has_method("record_monster_step"):
@@ -862,7 +876,7 @@ func _tick_chase(delta: float) -> void:
 		_lost_sight_timer = 0.0
 
 	var mods: Dictionary = GameManager.get_effective_modifiers()
-	_move_along_nav(float(mods["chase_speed"]))
+	_move_along_nav(float(mods["chase_speed"]) * _punish_speed_mult)
 
 
 func _tick_search(delta: float) -> void:
@@ -974,6 +988,82 @@ func _tick_horror_audio_and_aura(delta: float) -> void:
 		if _jaw_click_timer <= 0.0:
 			_jaw_click_timer = _rng.randf_range(9.0, 14.0)
 			AudioManager.play_sfx_3d("monster_jaw_click", global_position + Vector3(0.0, 2.1, 0.0), 24.0, -2.5, _rng.randf_range(0.92, 1.12))
+	if dist <= 24.0 and (current_state == State.STALK or current_state == State.SEARCH):
+		_claw_drag_timer -= delta
+		if _claw_drag_timer <= 0.0:
+			_claw_drag_timer = _rng.randf_range(7.0, 12.0)
+			AudioManager.play_sfx_3d("robot_claw_drag", global_position + Vector3(0.0, 0.6, 0.0), 22.0, -5.5, _rng.randf_range(0.92, 1.08))
+
+
+func is_punishment_active() -> bool:
+	return _punish_speed_timer > 0.0 or current_state == State.LETHAL_PUNISH
+
+
+func is_lethal_punish_active() -> bool:
+	return current_state == State.LETHAL_PUNISH
+
+
+func trigger_mistake_punishment(target_player: Node, reason: String = "mistake") -> void:
+	if target_player == null or not (target_player is Node3D):
+		target_player = _get_player()
+	if target_player == null:
+		return
+	var p3: Node3D = target_player as Node3D
+	if NetworkManager.is_online() and not NetworkManager.is_authority():
+		_rpc_req_mistake_punishment.rpc_id(1, int(p3.get("peer_id")), reason)
+		return
+	_apply_mistake_punishment(p3, reason)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_req_mistake_punishment(peer_id: int, reason: String) -> void:
+	if not multiplayer.is_server():
+		return
+	for p: Node3D in get_alive_players():
+		if int(p.get("peer_id")) == peer_id:
+			_apply_mistake_punishment(p, reason)
+			return
+
+
+func _apply_mistake_punishment(p3: Node3D, _reason: String) -> void:
+	var diff_i: int = int(GameManager.current_difficulty) if GameManager != null else 1
+	var mods: Dictionary = GameManager.get_effective_modifiers()
+	memory.add_aggression(25.0, float(mods.get("aggression_gain_mult", 1.0)))
+	_target_player = p3
+	_last_known_player_pos = p3.global_position
+	AudioManager.play_sfx_3d("robot_attack_lunge", p3.global_position + Vector3(0.0, 1.6, 0.0), 34.0, 2.0, 1.0)
+	if diff_i >= 2:
+		# HARD / NIGHTMARE: Lethal interception lunge behind player
+		current_state = State.LETHAL_PUNISH
+		_lethal_punish_target = p3
+		_lethal_punish_timer = 0.55
+		var behind: Vector3 = p3.global_position + p3.global_transform.basis.z.normalized() * 2.4
+		behind.y = 0.0
+		if get_world_3d() != null and get_world_3d().navigation_map.is_valid() and NavigationServer3D.map_get_iteration_id(get_world_3d().navigation_map) > 0:
+			behind = NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, behind)
+		global_position = Vector3(behind.x, 0.0, behind.z)
+		reset_physics_interpolation()
+		_set_nav_target(p3.global_position)
+	else:
+		# EASY / STANDARD: Enraged 1.45x speed chase straight toward player for 9s
+		_punish_speed_timer = 9.0
+		_punish_speed_mult = 1.45
+		current_state = State.CHASE
+		_lost_sight_timer = 0.0
+		_set_nav_target(p3.global_position)
+
+
+func _tick_lethal_punish(delta: float) -> void:
+	if _lethal_punish_target == null or not is_instance_valid(_lethal_punish_target):
+		current_state = State.SEARCH
+		return
+	var target_p: Node3D = _lethal_punish_target
+	_lethal_punish_timer -= delta
+	_set_nav_target(target_p.global_position)
+	_move_along_nav(9.5)
+	if _lethal_punish_timer <= 0.0 or global_position.distance_to(target_p.global_position) <= 1.85:
+		AudioManager.play_sfx_3d("robot_kill_impact", target_p.global_position + Vector3(0.0, 1.5, 0.0), 34.0, 2.5, 1.0)
+		_trigger_jumpscare(target_p)
 
 
 func _enter_investigate(pos: Vector3, is_noise_alert: bool) -> void:
@@ -1041,6 +1131,7 @@ func _trigger_jumpscare(player: Node3D) -> void:
 			_post_capture_pause_timer = 1.5
 		return
 	if player.has_method("start_capture_sequence"):
+		AudioManager.play_sfx_3d("robot_kill_impact", global_position + Vector3(0.0, 1.8, 0.0), 30.0, 1.5, 1.0)
 		player.call("start_capture_sequence", self)
 	else:
 		GameManager.set_state(GameManager.GameState.JUMPSCARE)

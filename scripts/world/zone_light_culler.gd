@@ -158,10 +158,10 @@ func update_culling_for_pos(cam_pos: Vector3, mobile_mode: bool) -> int:
 		_last_visible_count = 0
 		return 0
 
-	var quality: int = int(GameManager.settings.get("graphics_quality", 1)) if GameManager != null else 1
-	var cap_active: bool = mobile_mode and quality <= 1
-	var max_lights: int = MOBILE_LOW_MAX_LIGHTS if quality == 0 else MOBILE_MED_MAX_LIGHTS
-	var cull_d: float = (MOBILE_LOW_CULL_DIST if quality == 0 else MOBILE_MED_CULL_DIST) if cap_active else DESKTOP_CULL_DIST
+	var l_qual: int = int(GameManager.settings.get("gfx_lighting_quality", 1)) if GameManager != null else 1
+	var cap_active: bool = (l_qual <= 1) if (GameManager != null and mobile_mode) else (l_qual == 0)
+	var max_lights: int = 2 if l_qual == 0 else (3 if mobile_mode else 4)
+	var cull_d: float = (MOBILE_LOW_CULL_DIST if l_qual == 0 else MOBILE_MED_CULL_DIST) if cap_active else DESKTOP_CULL_DIST
 	var fade_s: float = MOBILE_FADE_START if mobile_mode else DESKTOP_FADE_START
 	var fade_s2: float = fade_s * fade_s
 	var cull_d2: float = cull_d * cull_d

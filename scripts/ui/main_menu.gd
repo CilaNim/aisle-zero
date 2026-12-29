@@ -112,8 +112,9 @@ var _sway_cables: Array[Node3D] = []
 var _apparition_rig: Node3D = null
 var _apparition_jaw: Node3D = null
 var _apparition_head: Node3D = null
-var _apparition_state: int = 0  # 0=lurking z=-11.0, 1=fault flash z=-7.5
-var _apparition_timer: float = 12.0
+var _apparition_state: int = 0  # 0=walk_in, 1=search_look, 2=retreat
+var _apparition_timer: float = 0.0
+var _menu_patrol_phase_t: float = 0.0
 var _apparition_fault_light: OmniLight3D = null
 var _subtitle_glitch_timer: float = 9.0
 var _subtitle_glitch_active: float = 0.0
@@ -141,6 +142,7 @@ var _mic_thr_lbl: Label = null
 var _mic_thr_slider: HSlider = null
 var _mic_lvl_bar: ProgressBar = null
 var _mic_status_lbl: Label = null
+var _custom_gfx_panel: CustomGraphicsPanel = null
 
 
 func _ready() -> void:
@@ -475,54 +477,78 @@ func _process(delta: float) -> void:
 	_update_apparition(delta)
 
 
+func get_menu_monster_debug_state() -> Dictionary:
+	return {
+		"phase": _apparition_state,
+		"pos": _apparition_rig.position if _apparition_rig != null else Vector3.ZERO,
+		"yaw": _apparition_rig.rotation.y if _apparition_rig != null else 0.0,
+		"head_yaw": _apparition_head.rotation.y if _apparition_head != null else 0.0,
+	}
+
+
 func _update_apparition(delta: float) -> void:
 	if _apparition_rig == null:
 		return
-	_apparition_timer -= delta
+	_menu_patrol_phase_t += delta
 	if _apparition_state == 0:
-		# Continuously visible lurking silhouette in dim corridor at z = -11.0
-		_apparition_rig.position = Vector3(-0.35, sin(_sway_time * 1.45) * 0.015, -11.0)
-		_apparition_rig.rotation = Vector3(0.0, PI + sin(_sway_time * 0.45) * 0.06, 0.0)
+		# Phase 0: slow looming patrol forward Z=-16.0 -> -5.2 with heavy stride bob
+		var p: float = clampf(_menu_patrol_phase_t / 6.0, 0.0, 1.0)
+		var pz: float = lerpf(-16.0, -5.2, p)
+		var stride: float = sin(_menu_patrol_phase_t * 3.8)
+		_apparition_rig.position = Vector3(-0.35 + sin(_menu_patrol_phase_t * 1.1) * 0.12, absf(stride) * 0.05, pz)
+		_apparition_rig.rotation = Vector3(0.03, 0.0 + sin(_menu_patrol_phase_t * 1.9) * 0.05, stride * 0.025)
 		if _apparition_head != null:
-			_apparition_head.rotation.z = sin(_sway_time * 1.2) * 0.03
-			_apparition_head.rotation.x = 0.08 + sin(_sway_time * 1.9) * 0.025
+			_apparition_head.rotation = Vector3(0.06, sin(_menu_patrol_phase_t * 1.2) * 0.14, stride * 0.03)
 		if _apparition_jaw != null:
-			_apparition_jaw.rotation.x = 0.08 + absf(sin(_sway_time * 0.9)) * 0.04
+			_apparition_jaw.rotation.x = 0.08 + absf(sin(_menu_patrol_phase_t * 1.6)) * 0.08
 		if _apparition_fault_light != null:
 			_apparition_fault_light.light_energy = 0.0
-		if _apparition_timer <= 0.0:
+		if p >= 1.0:
 			_apparition_state = 1
-			_apparition_timer = 0.16
-			_apparition_rig.position = Vector3(-0.22, 0.0, -7.5)
-			_apparition_rig.rotation = Vector3(0.04, PI + _rng.randf_range(-0.08, 0.08), _rng.randf_range(-0.05, 0.05))
-			if _apparition_jaw != null:
-				_apparition_jaw.rotation.x = deg_to_rad(28.0)
-			if _apparition_head != null:
-				_apparition_head.rotation.z = _rng.randf_range(-0.18, 0.18)
-			if _apparition_fault_light != null:
-				_apparition_fault_light.light_energy = 3.2
-				_apparition_fault_light.position = Vector3(-0.22, 2.25, -6.7)
-			if signal_label != null:
-				signal_label.text = "SIGNAL: 43%"
-				signal_label.add_theme_color_override("font_color", Color(0.95, 0.20, 0.16, 0.96))
-			if _oscilloscope != null:
-				_oscilloscope.set_fault_spike(1.0)
-			flicker_light.light_energy = 0.25
-			fill_light.light_energy = 0.12
-			_flicker_timer = 0.16
-			AudioManager.play_sfx_2d("glass_slam", -16.0, _rng.randf_range(0.75, 0.92))
+			_menu_patrol_phase_t = 0.0
 	elif _apparition_state == 1:
-		if _apparition_timer <= 0.0:
+		# Phase 1: close inspection at Z=-4.6 — head sweep left/right/camera glance + mandible flare
+		var sp: float = clampf(_menu_patrol_phase_t / 5.0, 0.0, 1.0)
+		var pz: float = lerpf(-5.2, -4.6, minf(sp * 3.0, 1.0))
+		_apparition_rig.position = Vector3(-0.28, sin(_menu_patrol_phase_t * 2.2) * 0.02, pz)
+		_apparition_rig.rotation = Vector3(0.06, 0.0, sin(_menu_patrol_phase_t * 4.5) * 0.015)
+		if _apparition_head != null:
+			var hy: float = sin(_menu_patrol_phase_t * 2.3) * 0.48
+			if sp > 0.62 and sp < 0.86:
+				hy = 0.0
+			_apparition_head.rotation = Vector3(0.08 if sp < 0.62 else -0.04, hy, sin(_menu_patrol_phase_t * 7.0) * 0.05)
+		if _apparition_jaw != null:
+			_apparition_jaw.rotation.x = deg_to_rad(28.0 if sp > 0.62 and sp < 0.86 else 14.0)
+		if _apparition_fault_light != null:
+			_apparition_fault_light.position = Vector3(-0.28, 2.25, pz + 0.7)
+			_apparition_fault_light.light_energy = 2.6 if sp > 0.62 and sp < 0.86 else 0.7
+		if signal_label != null:
+			signal_label.text = "SIGNAL: 43%" if sp > 0.62 and sp < 0.86 else "SIGNAL: 78%"
+			signal_label.add_theme_color_override("font_color", Color(0.95, 0.20, 0.16, 0.96) if sp > 0.62 and sp < 0.86 else Color(0.85, 0.65, 0.25, 0.90))
+		if _oscilloscope != null and sp > 0.62 and sp < 0.86:
+			_oscilloscope.set_fault_spike(0.85)
+		if sp >= 1.0:
+			_apparition_state = 2
+			_menu_patrol_phase_t = 0.0
+	else:
+		# Phase 2: turn away and retreat back into AISLE 00 darkness
+		var rp: float = clampf(_menu_patrol_phase_t / 6.0, 0.0, 1.0)
+		var pz: float = lerpf(-4.6, -16.0, rp)
+		var stride: float = sin(_menu_patrol_phase_t * 3.8)
+		_apparition_rig.position = Vector3(-0.35, absf(stride) * 0.045, pz)
+		_apparition_rig.rotation = Vector3(0.02, lerpf(0.0, PI, minf(rp * 4.0, 1.0)), stride * 0.02)
+		if _apparition_head != null:
+			_apparition_head.rotation = Vector3(0.04, 0.0, 0.0)
+		if _apparition_jaw != null:
+			_apparition_jaw.rotation.x = 0.06
+		if _apparition_fault_light != null:
+			_apparition_fault_light.light_energy = 0.0
+		if signal_label != null:
+			signal_label.text = "SIGNAL: 94%"
+			signal_label.add_theme_color_override("font_color", Color(0.45, 0.82, 0.56, 0.82))
+		if rp >= 1.0:
 			_apparition_state = 0
-			_apparition_timer = _rng.randf_range(10.0, 17.0)
-			_apparition_rig.position = Vector3(-0.35, 0.0, -11.0)
-			if _apparition_jaw != null:
-				_apparition_jaw.rotation.x = 0.08
-			if _apparition_fault_light != null:
-				_apparition_fault_light.light_energy = 0.0
-			if signal_label != null:
-				signal_label.text = "SIGNAL: 94%"
-				signal_label.add_theme_color_override("font_color", Color(0.45, 0.82, 0.56, 0.82))
+			_menu_patrol_phase_t = 0.0
 
 
 func _update_subtitle_glitch(delta: float) -> void:
@@ -1571,6 +1597,20 @@ func _build_mobile_controls() -> void:
 		render_scale_opt.select(0 if rs <= 0.68 else (1 if rs <= 0.78 else (2 if rs <= 0.90 else 3)))
 
 	if disp_vbox != null:
+		for legacy_n: String in ["QualityRow", "FpsRow", "ScaleRow", "VsyncCheck"]:
+			var ln: CanvasItem = disp_vbox.get_node_or_null(legacy_n) as CanvasItem
+			if ln != null:
+				ln.visible = false
+		_custom_gfx_panel = CustomGraphicsPanel.new()
+		_custom_gfx_panel.name = "CustomGraphicsPanel"
+		_custom_gfx_panel.settings_changed.connect(func() -> void:
+			GameManager.apply_custom_graphics($WorldEnvironment, null, crt_rect.material as ShaderMaterial)
+			_update_status_line()
+		)
+		disp_vbox.add_child(_custom_gfx_panel)
+		if apply_display_btn != null and apply_display_btn.get_parent() == disp_vbox:
+			disp_vbox.move_child(_custom_gfx_panel, apply_display_btn.get_index())
+
 		var dp_cb: CheckButton = CheckButton.new()
 		dp_cb.name = "DetailedPerfCheck"
 		dp_cb.text = LocalizationManager.t("set_detailed_perf")
@@ -1796,23 +1836,12 @@ func _on_apply_display_pressed() -> void:
 	GameManager.settings["window_mode"] = win_mode_opt.selected
 	var r_idx: int = clampi(res_opt.selected, 0, GameManager.RESOLUTIONS.size() - 1)
 	GameManager.settings["resolution"] = GameManager.RESOLUTIONS[r_idx]
-	GameManager.settings["graphics_quality"] = clampi(gfx_quality_opt.selected, 0, 2)
-	if GameManager.is_mobile_platform():
-		var m_fps_vals: Array[int] = [30, 60, 120]
-		GameManager.mobile_fps_limit = m_fps_vals[clampi(fps_limit_opt.selected, 0, 2)]
-		GameManager.settings["fps_limit"] = GameManager.mobile_fps_limit
-		var m_scales: Array[float] = [0.65, 0.75, 0.85, 1.0]
-		GameManager.settings["render_scale"] = m_scales[clampi(render_scale_opt.selected, 0, 3)]
-	else:
-		var fps_vals: Array[int] = [60, 120, 0]
-		GameManager.settings["fps_limit"] = fps_vals[clampi(fps_limit_opt.selected, 0, 2)]
-		var scales: Array[float] = [0.75, 0.85, 1.0]
-		GameManager.settings["render_scale"] = scales[clampi(render_scale_opt.selected, 0, 2)]
 	GameManager.settings["show_fps"] = show_fps_check.button_pressed
-	GameManager.settings["vsync"] = vsync_check.button_pressed
 	GameManager.settings["ui_scale"] = ui_scale_slider.value
 	GameManager.save_settings()
 	GameManager.apply_display_settings()
+	if _custom_gfx_panel != null:
+		_custom_gfx_panel.sync_from_game_manager()
 	GameManager.apply_graphics_settings($WorldEnvironment, null, crt_rect.material as ShaderMaterial)
 	_update_status_line()
 

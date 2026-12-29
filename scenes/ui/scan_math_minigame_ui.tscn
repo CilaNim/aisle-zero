@@ -1,0 +1,80 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/scan_math_minigame_ui.gd" id="1_sm"]
+
+[node name="ScanMathMinigameUI" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_sm")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterPanel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(540, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/CenterPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 22
+
+[node name="VBox" type="VBoxContainer" parent="Center/CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.29, 0.91, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "SCANNER // VERIFY CARGO"
+horizontal_alignment = 1
+
+[node name="LevelLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "LEVEL 1 / 5"
+horizontal_alignment = 1
+
+[node name="ExprLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.76, 0.34, 1)
+theme_override_font_sizes/font_size = 34
+text = "12 + 15 = ?"
+horizontal_alignment = 1
+
+[node name="InputLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "> _"
+horizontal_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "NO CALCULATOR ALLOWED"
+horizontal_alignment = 1
+
+[node name="KeypadGrid" type="GridContainer" parent="Center/CenterPanel/Margin/VBox"]
+layout_mode = 2
+columns = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="CloseButton" type="Button" parent="Center/CenterPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "[ESC] CLOSE"

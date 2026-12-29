@@ -7,12 +7,14 @@ const HOLD_DECAY_DELAY: float = 3.0
 const DECAY_RATE: float = 0.15
 
 @export var task_id: String = ""
+@export var is_cooling_station: bool = true
 var is_done: bool = false
 
 var _progress: float = 0.0
 var _noise_timer: float = 0.0
 var _decay_delay_timer: float = 0.0
 var _is_holding: bool = false
+var _cryo_loop_player: AudioStreamPlayer3D = null
 
 var _wheel_pivot: Node3D
 var _status_mesh: MeshInstance3D
@@ -26,11 +28,26 @@ func _ready() -> void:
 
 
 func _build_visuals() -> void:
-	var visual: Node3D = MeshFactory.create_cooling_valve()
-	add_child(visual)
-	_wheel_pivot = visual.find_child("WheelPivot", true, false) as Node3D
-	_status_mesh = visual.find_child("StatusMesh", true, false) as MeshInstance3D
-	_status_light = visual.find_child("StatusLight", true, false) as OmniLight3D
+	var visual: Node3D
+	if is_cooling_station:
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "CryoStationMesh"
+		mi.mesh = MeshFactory.get_cryo_air_station_mesh()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_wheel_pivot = mi
+		_cryo_loop_player = AudioStreamPlayer3D.new()
+		_cryo_loop_player.bus = &"SFX"
+		_cryo_loop_player.max_distance = 18.0
+		if AudioManager._streams.has("cryo_air_blast_loop"):
+			_cryo_loop_player.stream = AudioManager._streams["cryo_air_blast_loop"]
+		add_child(_cryo_loop_player)
+	else:
+		visual = MeshFactory.create_cooling_valve()
+		add_child(visual)
+		_wheel_pivot = visual.find_child("WheelPivot", true, false) as Node3D
+		_status_mesh = visual.find_child("StatusMesh", true, false) as MeshInstance3D
+		_status_light = visual.find_child("StatusLight", true, false) as OmniLight3D
 
 	_steam_particles = VFXFactory.create_valve_steam_particles()
 	_steam_particles.position = Vector3(0.18, 0.05, 0.0)
@@ -84,39 +101,47 @@ func _process(delta: float) -> void:
 
 
 func get_prompt_text(_player: Node) -> String:
+	if is_cooling_station:
+		return LocalizationManager.t("prompt_cryo_station_hold", [int(round(_progress * 100.0))])
 	if is_done:
 		return LocalizationManager.t("prompt_valve_done")
 	return LocalizationManager.t("prompt_valve_hold", [int(round(_progress * 100.0))])
 
 
 func can_interact(_player: Node) -> bool:
-	return not is_done
+	return is_cooling_station or not is_done
 
 
 func interact(_player: Node) -> void:
 	return
 
 
-func interact_hold(_player: Node, delta: float) -> float:
-	if is_done:
+func interact_hold(player: Node, delta: float) -> float:
+	if not is_cooling_station and is_done:
 		return -1.0
 	_is_holding = true
 	_decay_delay_timer = HOLD_DECAY_DELAY
 	var mods: Dictionary = GameManager.get_effective_modifiers()
-	var effective_duration: float = maxf(1.0, HOLD_DURATION * float(mods["task_time_mult"]) * float(mods.get("valve_time_mult", 1.0)))
+	var base_dur: float = 2.5 if is_cooling_station else HOLD_DURATION
+	var effective_duration: float = maxf(0.8, base_dur * float(mods["task_time_mult"]) * float(mods.get("valve_time_mult", 1.0)))
 	_progress = minf(1.0, _progress + delta / effective_duration)
-	if _wheel_pivot != null:
+	if _wheel_pivot != null and not is_cooling_station:
 		_wheel_pivot.rotation.z -= delta * 3.8
+	if _cryo_loop_player != null and not _cryo_loop_player.playing and _cryo_loop_player.stream != null:
+		_cryo_loop_player.play()
 
 	_noise_timer += delta
 	if _noise_timer >= NOISE_INTERVAL:
 		_noise_timer -= NOISE_INTERVAL
-		var n_rad: float = (10.0 + float(mods.get("valve_noise_bonus", 0.0))) * float(mods.get("task_noise_mult", 1.0))
-		AudioManager.play_sfx_3d("locker_door", global_position, 16.0, -7.0, 1.35)
-		NoiseBus.emit_noise(global_position, n_rad, 45.0, "vent")
+		var n_rad: float = (12.0 if is_cooling_station else (10.0 + float(mods.get("valve_noise_bonus", 0.0)))) * float(mods.get("task_noise_mult", 1.0))
+		AudioManager.play_sfx_3d("cryo_valve_turn" if is_cooling_station else "locker_door", global_position, 18.0, -4.0, 1.0)
+		NoiseBus.emit_noise(global_position, n_rad, 58.0, "cryo_cool" if is_cooling_station else "vent")
 
 	if _progress >= 1.0:
-		_complete_valve()
+		if is_cooling_station:
+			_trigger_cryo_burst(player)
+		else:
+			_complete_valve()
 		return 1.0
 	return _progress
 
@@ -124,6 +149,21 @@ func interact_hold(_player: Node, delta: float) -> float:
 func interact_release(_player: Node) -> void:
 	_is_holding = false
 	_decay_delay_timer = HOLD_DECAY_DELAY
+	if _cryo_loop_player != null and _cryo_loop_player.playing:
+		_cryo_loop_player.stop()
+
+
+func _trigger_cryo_burst(player: Node) -> void:
+	_progress = 0.0
+	_steam_burst_timer = 2.2
+	if _cryo_loop_player != null and _cryo_loop_player.playing:
+		_cryo_loop_player.stop()
+	if _steam_particles != null:
+		_steam_particles.emitting = true
+	if player != null and player.has_method("apply_cryo_cooling"):
+		player.call("apply_cryo_cooling", 25.0)
+	AudioManager.play_sfx_3d("vent_hiss", global_position, 28.0, 1.0, 1.05)
+	NoiseBus.emit_noise(global_position, 18.0, 72.0, "cryo_cool")
 
 
 func _complete_valve() -> void:

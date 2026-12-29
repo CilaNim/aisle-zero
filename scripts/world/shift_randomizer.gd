@@ -7,7 +7,7 @@ const OBSTACLE_MARGIN: float = 1.6
 const ALL_TASK_TYPES: Array[String] = [
 	"box",
 	"fuse",
-	"vent",
+	"optical_relay",
 	"upload",
 	"gen",
 	"beacon",
@@ -20,12 +20,14 @@ const ALL_TASK_TYPES: Array[String] = [
 
 const CARRYABLE_TYPES: Array[String] = ["box", "beacon", "bio_canister"]
 const NEW_STEALTH_TYPES: Array[String] = ["signal_tap", "mag_safe", "bio_canister", "black_box"]
-const LOUD_RISKY_TYPES: Array[String] = ["upload", "gen", "clamp", "vent"]
+const LOUD_RISKY_TYPES: Array[String] = ["upload", "gen", "clamp", "optical_relay"]
+
+const BEACON_SERIES_POOL: Array[String] = ["ALPHA", "BETA", "GAMMA", "DELTA"]
 
 const TASK_POOL: Dictionary = {
 	"box": {"kind": "SHELF", "ids": ["box_a14", "box_b07", "box_c03", "box_d11"], "codes": ["[A-14]", "[B-07]", "[C-03]", "[D-11]"], "stripes": ["target_stripe_a", "target_stripe_b", "target_stripe_c", "target_stripe_d"]},
 	"fuse": {"kind": "WALL", "ids": ["fuse_1", "fuse_2", "fuse_3"]},
-	"vent": {"kind": "WALL", "ids": ["vent_1", "vent_2", "vent_3"]},
+	"optical_relay": {"kind": "WALL", "ids": ["relay_1", "relay_2", "relay_3"], "labels": ["OPT-01", "OPT-02", "OPT-03"]},
 	"upload": {"kind": "FLOOR", "ids": ["upload_sec", "upload_pack", "upload_cold"], "labels": ["UPLINK-A", "UPLINK-P", "UPLINK-C"]},
 	"gen": {"kind": "FLOOR", "ids": ["gen_breaker", "gen_packing"], "labels": ["GEN-BRK", "GEN-PCK"]},
 	"beacon": {"kind": "WALL", "ids": ["beacon_a", "beacon_b", "beacon_c"], "labels": ["BCN-A", "BCN-B", "BCN-C"]},
@@ -35,6 +37,16 @@ const TASK_POOL: Dictionary = {
 	"bio_canister": {"kind": "SHELF", "ids": ["bio_canister_1", "bio_canister_2"], "labels": ["BIO-01", "BIO-02"]},
 	"black_box": {"kind": "WALL", "ids": ["black_box_1", "black_box_2"], "labels": ["BLK-01", "BLK-02"]},
 }
+
+const CRYO_STATIONS: Array[Dictionary] = [
+	{"id": "cryo_sec_north", "pos": Vector3(13.8, 1.25, 2.2), "rot_y": PI * 0.5},
+	{"id": "cryo_cold_s", "pos": Vector3(24.0, 1.20, 47.4), "rot_y": PI},
+	{"id": "cryo_east_pack", "pos": Vector3(47.4, 1.20, 38.0), "rot_y": -PI * 0.5},
+]
+
+const CARGO_RECEIVERS: Array[Dictionary] = [
+	{"id": "receiver_pack", "pos": Vector3(36.2, 0.0, 6.2), "rot_y": -PI * 0.5},
+]
 
 # 44 verified safe anchors (12 SHELF, 12 WALL, 8 FLOOR, 6 LOCKER_SLOT, 6 LIGHT_BREAKER)
 const ANCHORS_SHELF: Array[Dictionary] = [
@@ -174,15 +186,15 @@ static func generate_shift_layout(shift_level: int, rng_seed: int, active_mutato
 	for lb: Dictionary in ANCHORS_LIGHT_BREAKER:
 		breakers.append(lb.duplicate())
 
-	# Shift 01: fixed 6 classic onboarding tasks
+	# Shift 01: fixed 6 classic onboarding tasks (OpticalRelay replaces legacy vent pressure quest)
 	if s <= 1:
 		var s1_tasks: Array[Dictionary] = [
-			{"id": "box_a14", "type": "box", "code": "[A-14]", "stripe": "target_stripe_a", "label": "[A-14]", "pos": Vector3(18.0, 0.85, 6.9), "rot_y": 0.0, "sector": "sector_a", "anchor_id": "shelf_a1_n"},
-			{"id": "box_b07", "type": "box", "code": "[B-07]", "stripe": "target_stripe_b", "label": "[B-07]", "pos": Vector3(28.0, 0.85, 24.9), "rot_y": 0.0, "sector": "sector_b", "anchor_id": "shelf_b4_n"},
-			{"id": "fuse_1", "type": "fuse", "label": "FUSE-1", "pos": Vector3(0.45, 1.50, 41.0), "rot_y": 0.0, "sector": "breaker_room", "anchor_id": "wall_w_brk"},
-			{"id": "fuse_2", "type": "fuse", "label": "FUSE-2", "pos": Vector3(0.45, 1.50, 22.0), "rot_y": 0.0, "sector": "sector_a", "anchor_id": "wall_w_mid"},
-			{"id": "vent_1", "type": "vent", "label": "VENT-1", "pos": Vector3(24.0, 1.20, 47.4), "rot_y": PI, "sector": "cold_storage", "anchor_id": "wall_s_cold2"},
-			{"id": "vent_2", "type": "vent", "label": "VENT-2", "pos": Vector3(47.4, 1.20, 38.0), "rot_y": -PI * 0.5, "sector": "cold_storage", "anchor_id": "wall_e_cold2"},
+			{"id": "box_a14", "contract_id": "contract_01", "type": "box", "code": "[A-14]", "stripe": "target_stripe_a", "label": "[A-14]", "pos": Vector3(18.0, 0.85, 6.9), "rot_y": 0.0, "sector": "sector_a", "anchor_id": "shelf_a1_n"},
+			{"id": "box_b07", "contract_id": "contract_02", "type": "box", "code": "[B-07]", "stripe": "target_stripe_b", "label": "[B-07]", "pos": Vector3(28.0, 0.85, 24.9), "rot_y": 0.0, "sector": "sector_b", "anchor_id": "shelf_b4_n"},
+			{"id": "fuse_1", "contract_id": "contract_06", "type": "fuse", "label": "FUSE-1", "pos": Vector3(0.45, 1.50, 41.0), "rot_y": 0.0, "sector": "breaker_room", "anchor_id": "wall_w_brk"},
+			{"id": "fuse_2", "contract_id": "contract_07", "type": "fuse", "label": "FUSE-2", "pos": Vector3(0.45, 1.50, 22.0), "rot_y": 0.0, "sector": "sector_a", "anchor_id": "wall_w_mid"},
+			{"id": "relay_1", "contract_id": "contract_11", "type": "optical_relay", "label": "OPT-01", "pos": Vector3(20.0, 1.35, 0.45), "rot_y": 0.0, "sector": "sector_a", "anchor_id": "wall_n_a"},
+			{"id": "relay_2", "contract_id": "contract_12", "type": "optical_relay", "label": "OPT-02", "pos": Vector3(34.0, 1.25, 47.4), "rot_y": PI, "sector": "cold_storage", "anchor_id": "wall_s_cold3"},
 		]
 		var s1_decoys: Array[Vector3] = [
 			Vector3(14.0, 0.35, 15.0),
@@ -195,6 +207,9 @@ static func generate_shift_layout(shift_level: int, rng_seed: int, active_mutato
 			"shift_level": s,
 			"tasks": s1_tasks,
 			"keycards": [] as Array[Dictionary],
+			"scattered_beacons": [] as Array[Dictionary],
+			"cargo_receivers": CARGO_RECEIVERS.duplicate(true),
+			"cryo_stations": CRYO_STATIONS.duplicate(true),
 			"roving_lockers": [] as Array[Dictionary],
 			"decoy_positions": s1_decoys,
 			"light_breakers": breakers,
@@ -287,8 +302,10 @@ static func generate_shift_layout(shift_level: int, rng_seed: int, active_mutato
 			ry = 0.0
 		used_positions.append(pos)
 
+		var c_spec: Dictionary = ShiftTaskCatalog.pick_contract_for_task(tid, ttype, rng)
 		var t_entry: Dictionary = {
 			"id": tid,
+			"contract_id": str(c_spec.get("id", "")),
 			"type": ttype,
 			"pos": pos,
 			"rot_y": ry,
@@ -367,11 +384,39 @@ static func generate_shift_layout(shift_level: int, rng_seed: int, active_mutato
 	for hi: int in range(mini(hazard_count, haz_pool.size())):
 		hazards_out.append(haz_pool[hi] as Vector2)
 
+	# Scatter BeaconModules strictly OUTSIDE SECURITY POST (x >= 11.0 || z >= 11.0)
+	var scattered_beacons: Array[Dictionary] = []
+	for te: Dictionary in tasks_out:
+		if str(te["type"]) != "beacon":
+			continue
+		var bp_idx: int = -1
+		for bi: int in range(shelf_pool.size()):
+			var ba: Dictionary = shelf_pool[bi] as Dictionary
+			var bpos: Vector3 = ba["pos"] as Vector3
+			if (bpos.x >= 11.0 or bpos.z >= 11.0) and _is_far_enough(bpos, used_positions, 3.0):
+				bp_idx = bi
+				break
+		var chosen_bpos: Vector3 = Vector3(23.25, 0.85, 18.0)
+		if bp_idx >= 0:
+			var b_anc: Dictionary = shelf_pool[bp_idx] as Dictionary
+			shelf_pool.remove_at(bp_idx)
+			chosen_bpos = b_anc["pos"] as Vector3
+		used_positions.append(chosen_bpos)
+		var ser: String = BEACON_SERIES_POOL[rng.randi_range(0, BEACON_SERIES_POOL.size() - 1)]
+		scattered_beacons.append({
+			"label": str(te.get("label", "BCN")),
+			"series": ser,
+			"pos": chosen_bpos,
+		})
+
 	return {
 		"seed": effective_seed,
 		"shift_level": s,
 		"tasks": tasks_out,
 		"keycards": keycards_out,
+		"scattered_beacons": scattered_beacons,
+		"cargo_receivers": CARGO_RECEIVERS.duplicate(true),
+		"cryo_stations": CRYO_STATIONS.duplicate(true),
 		"roving_lockers": roving_lockers,
 		"decoy_positions": decoys,
 		"light_breakers": breakers,

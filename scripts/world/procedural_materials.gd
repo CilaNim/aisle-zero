@@ -82,6 +82,24 @@ static func set_entity_horror_stage(stage: float) -> void:
 			sm.set_shader_parameter("horror_stage", clamped)
 
 
+static func refresh_orm_textures() -> void:
+	for sm: ShaderMaterial in _world_pbr_mats:
+		if sm == null:
+			continue
+		var rn: String = sm.resource_name
+		var kind: String = "concrete"
+		if rn == "corrugated_metal" or rn == "rack_upright_steel" or rn == "rack_beam_orange_rust" or rn == "pipe_industrial" or rn == "hazard_trim" or rn == "locker_metal":
+			kind = "industrial_metal"
+		elif rn == "wood_pallet" or rn == "cardboard_worn":
+			kind = "wood_cardboard"
+		sm.set_shader_parameter("orm_tex", ORMTextureBaker.get_orm(kind))
+		sm.set_shader_parameter("normal_tex", ORMTextureBaker.get_normal(kind))
+	for bm: ShaderMaterial in _biomech_mats:
+		if bm != null:
+			bm.set_shader_parameter("orm_tex", ORMTextureBaker.get_orm("biomech_flesh"))
+			bm.set_shader_parameter("normal_tex", ORMTextureBaker.get_normal("biomech_flesh"))
+
+
 static func apply_shift_decay(decay: float, bio_residue: float = -1.0) -> void:
 	_current_decay = clampf(decay, 0.0, 1.0)
 	if bio_residue >= 0.0:

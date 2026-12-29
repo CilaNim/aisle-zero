@@ -79,6 +79,8 @@ var _stealth_label: Label = null
 var _keycard_label: Label = null
 var _last_stealth_state: int = -1
 var _last_keycard_count: int = -1
+var _temp_label: Label = null
+var _last_temp_int: int = -999
 var _signal_spike_active: bool = false
 var _pelengator_retry_timer: float = 0.0
 
@@ -164,8 +166,41 @@ func _build_stealth_indicators() -> void:
 	_keycard_label.modulate = Color("#4ae8ff")
 	_keycard_label.visible = false
 	tel_vbox.add_child(_keycard_label)
+
+	_temp_label = Label.new()
+	_temp_label.name = "TemperatureLabel"
+	_temp_label.add_theme_font_size_override("font_size", 14)
+	_temp_label.modulate = Color("#7fd6ff")
+	tel_vbox.add_child(_temp_label)
 	update_stealth_hud(1, 0.45, "concrete")
 	update_keycard_hud(0)
+	update_temperature_hud(36.6, 0.0)
+
+
+func update_temperature_hud(temp_c: float, warn_lvl: float) -> void:
+	if _temp_label == null:
+		return
+	var ti: int = int(round(temp_c * 10.0))
+	if ti == _last_temp_int:
+		return
+	_last_temp_int = ti
+	_temp_label.text = LocalizationManager.t("hud_temp_c", [temp_c])
+	if warn_lvl >= 0.7:
+		_temp_label.modulate = Color("#ff473d")
+	elif warn_lvl >= 0.35:
+		_temp_label.modulate = Color("#f5a623")
+	else:
+		_temp_label.modulate = Color("#7fd6ff")
+
+
+func show_cheat_alert() -> void:
+	if intro_alert_panel == null or intro_alert_label == null:
+		return
+	intro_alert_label.text = LocalizationManager.t("math_cheat_banner")
+	intro_alert_panel.add_theme_stylebox_override("panel", _make_hint_style(true))
+	intro_alert_label.modulate = Color("#ff3b2f")
+	intro_alert_panel.visible = true
+	_intro_alert_timer = 4.5
 
 
 func update_stealth_hud(state_id: int, _exposure: float, _floor_surface: String) -> void:
