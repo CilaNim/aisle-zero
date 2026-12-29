@@ -60,6 +60,10 @@ static func get_all_contracts() -> Array[Dictionary]:
 	return CONTRACTS
 
 
+static func get_all_tasks() -> Array[Dictionary]:
+	return CONTRACTS
+
+
 static func get_contract_count() -> int:
 	return CONTRACTS.size()
 

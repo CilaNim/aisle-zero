@@ -1,7 +1,7 @@
 class_name EngineIntroCutscene
 extends Node3D
 
-const DURATION_SEC: float = 14.0
+const DURATION_SEC: float = 27.6
 const SKIP_HOLD_DURATION: float = 0.60
 const ANIM_NAME: String = "opening_descent"
 const MAIN_MENU_PATH: String = "res://scenes/main_menu.tscn"
@@ -207,104 +207,104 @@ func _build_opening_animation() -> void:
 	anim.length = DURATION_SEC
 	anim.loop_mode = Animation.LOOP_NONE
 
-	# Track 0: FreightElevatorCab position (14.4 -> 11.8 -> 4.6 -> 0.0 locked at 5.8s)
+	# Track 0: FreightElevatorCab position (14.4 -> 11.8 -> 4.6 -> 0.0 locked at 8.0s)
 	var t_cab: int = anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(t_cab, NodePath("FreightElevatorCab:position"))
 	anim.value_track_set_update_mode(t_cab, Animation.UPDATE_CONTINUOUS)
 	anim.track_insert_key(t_cab, 0.0, Vector3(0.0, 14.4, 0.0))
-	anim.track_insert_key(t_cab, 1.4, Vector3(0.0, 11.8, 0.0))
-	anim.track_insert_key(t_cab, 4.2, Vector3(0.0, 4.6, 0.0))
-	anim.track_insert_key(t_cab, 5.8, Vector3(0.0, 0.0, 0.0), 0.45)
-	anim.track_insert_key(t_cab, 14.0, Vector3(0.0, 0.0, 0.0))
+	anim.track_insert_key(t_cab, 2.2, Vector3(0.0, 11.8, 0.0))
+	anim.track_insert_key(t_cab, 5.8, Vector3(0.0, 4.6, 0.0))
+	anim.track_insert_key(t_cab, 8.0, Vector3(0.0, 0.0, 0.0), 0.45)
+	anim.track_insert_key(t_cab, DURATION_SEC, Vector3(0.0, 0.0, 0.0))
 
-	# Track 1: CameraRig local position (eye level 1.68, stop bump at 5.8s)
+	# Track 1: CameraRig local position (eye level 1.68, stop bump at 8.0s)
 	var t_rig_p: int = anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(t_rig_p, NodePath("FreightElevatorCab/CameraRig:position"))
 	anim.value_track_set_update_mode(t_rig_p, Animation.UPDATE_CONTINUOUS)
 	anim.track_insert_key(t_rig_p, 0.0, Vector3(0.0, 1.68, 0.35))
-	anim.track_insert_key(t_rig_p, 5.75, Vector3(0.0, 1.68, 0.35))
-	anim.track_insert_key(t_rig_p, 5.86, Vector3(0.0, 1.62, 0.35))
-	anim.track_insert_key(t_rig_p, 6.18, Vector3(0.0, 1.68, 0.35))
-	anim.track_insert_key(t_rig_p, 14.0, Vector3(0.0, 1.68, 0.35))
+	anim.track_insert_key(t_rig_p, 7.95, Vector3(0.0, 1.68, 0.35))
+	anim.track_insert_key(t_rig_p, 8.08, Vector3(0.0, 1.62, 0.35))
+	anim.track_insert_key(t_rig_p, 8.40, Vector3(0.0, 1.68, 0.35))
+	anim.track_insert_key(t_rig_p, DURATION_SEC, Vector3(0.0, 1.68, 0.35))
 
 	# Track 2: CameraRig rotation degrees (yaw pan following UNIT-00 + stop dip)
 	var t_rig_r: int = anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(t_rig_r, NodePath("FreightElevatorCab/CameraRig:rotation_degrees"))
 	anim.value_track_set_update_mode(t_rig_r, Animation.UPDATE_CONTINUOUS)
 	anim.track_insert_key(t_rig_r, 0.0, Vector3(-2.5, 0.0, 0.0))
-	anim.track_insert_key(t_rig_r, 5.75, Vector3(-2.5, 0.0, 0.0))
-	anim.track_insert_key(t_rig_r, 5.86, Vector3(-4.7, 0.0, 0.0))
-	anim.track_insert_key(t_rig_r, 6.25, Vector3(-2.5, 0.0, 0.0))
-	anim.track_insert_key(t_rig_r, 6.40, Vector3(-2.0, 8.0, 0.0))
-	anim.track_insert_key(t_rig_r, 9.80, Vector3(-1.5, -3.0, 0.0))
-	anim.track_insert_key(t_rig_r, 11.75, Vector3(-1.2, -3.0, 0.0))
-	anim.track_insert_key(t_rig_r, 12.90, Vector3(-3.8, -1.5, 0.0))
-	anim.track_insert_key(t_rig_r, 14.0, Vector3(-3.5, 0.0, 0.0))
+	anim.track_insert_key(t_rig_r, 7.95, Vector3(-2.5, 0.0, 0.0))
+	anim.track_insert_key(t_rig_r, 8.08, Vector3(-4.7, 0.0, 0.0))
+	anim.track_insert_key(t_rig_r, 8.45, Vector3(-2.5, 0.0, 0.0))
+	anim.track_insert_key(t_rig_r, 9.00, Vector3(-2.0, 8.0, 0.0))
+	anim.track_insert_key(t_rig_r, 20.80, Vector3(-1.5, -3.0, 0.0))
+	anim.track_insert_key(t_rig_r, 25.10, Vector3(-1.2, -3.0, 0.0))
+	anim.track_insert_key(t_rig_r, 26.60, Vector3(-3.8, -1.5, 0.0))
+	anim.track_insert_key(t_rig_r, DURATION_SEC, Vector3(-3.5, 0.0, 0.0))
 
 	# Track 3: CutsceneCamera FOV (75 -> 69 on eye contact -> 75)
 	var t_fov: int = anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(t_fov, NodePath("FreightElevatorCab/CameraRig/CutsceneCamera:fov"))
 	anim.value_track_set_update_mode(t_fov, Animation.UPDATE_CONTINUOUS)
 	anim.track_insert_key(t_fov, 0.0, 75.0)
-	anim.track_insert_key(t_fov, 10.60, 75.0)
-	anim.track_insert_key(t_fov, 10.85, 69.0)
-	anim.track_insert_key(t_fov, 11.75, 69.0)
-	anim.track_insert_key(t_fov, 12.40, 75.0)
-	anim.track_insert_key(t_fov, 14.0, 75.0)
+	anim.track_insert_key(t_fov, 22.00, 75.0)
+	anim.track_insert_key(t_fov, 22.40, 69.0)
+	anim.track_insert_key(t_fov, 25.10, 69.0)
+	anim.track_insert_key(t_fov, 25.80, 75.0)
+	anim.track_insert_key(t_fov, DURATION_SEC, 75.0)
 
-	# Track 4: Unit00Anchor position (-4.6 -> -3.4 -> 0.25 -> 1.8, Z -6.4 -> -14.0)
+	# Track 4: Unit00Anchor position (-4.6 -> -3.4 -> 0.25 -> 1.8, Z -6.4 -> -16.5)
 	var t_up: int = anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(t_up, NodePath("Unit00Anchor:position"))
 	anim.value_track_set_update_mode(t_up, Animation.UPDATE_CONTINUOUS)
 	anim.track_insert_key(t_up, 0.0, Vector3(-4.6, 0.0, -6.4))
-	anim.track_insert_key(t_up, 6.0, Vector3(-4.6, 0.0, -6.4))
-	anim.track_insert_key(t_up, 6.4, Vector3(-3.4, 0.0, -6.4))
-	anim.track_insert_key(t_up, 9.8, Vector3(0.25, 0.0, -6.4))
-	anim.track_insert_key(t_up, 11.75, Vector3(0.25, 0.0, -6.4))
-	anim.track_insert_key(t_up, 12.90, Vector3(1.8, 0.0, -14.0))
-	anim.track_insert_key(t_up, 14.0, Vector3(2.2, 0.0, -16.5))
+	anim.track_insert_key(t_up, 8.2, Vector3(-4.6, 0.0, -6.4))
+	anim.track_insert_key(t_up, 9.6, Vector3(-3.4, 0.0, -6.4))
+	anim.track_insert_key(t_up, 20.8, Vector3(0.25, 0.0, -6.4))
+	anim.track_insert_key(t_up, 25.1, Vector3(0.25, 0.0, -6.4))
+	anim.track_insert_key(t_up, 26.6, Vector3(1.8, 0.0, -14.0))
+	anim.track_insert_key(t_up, DURATION_SEC, Vector3(2.2, 0.0, -16.5))
 
 	# Track 5: Unit00Anchor rotation_degrees (-90 = facing +X across window, 180 = facing +Z camera, 0 = away into -Z)
 	var t_ur: int = anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(t_ur, NodePath("Unit00Anchor:rotation_degrees"))
 	anim.value_track_set_update_mode(t_ur, Animation.UPDATE_CONTINUOUS)
 	anim.track_insert_key(t_ur, 0.0, Vector3(0.0, -90.0, 0.0))
-	anim.track_insert_key(t_ur, 9.8, Vector3(0.0, -90.0, 0.0))
-	anim.track_insert_key(t_ur, 10.15, Vector3(0.0, -180.0, 0.0))
-	anim.track_insert_key(t_ur, 11.75, Vector3(0.0, -180.0, 0.0))
-	anim.track_insert_key(t_ur, 12.15, Vector3(0.0, 0.0, 0.0))
-	anim.track_insert_key(t_ur, 14.0, Vector3(0.0, 0.0, 0.0))
+	anim.track_insert_key(t_ur, 20.9, Vector3(0.0, -90.0, 0.0))
+	anim.track_insert_key(t_ur, 21.6, Vector3(0.0, -180.0, 0.0))
+	anim.track_insert_key(t_ur, 25.1, Vector3(0.0, -180.0, 0.0))
+	anim.track_insert_key(t_ur, 25.6, Vector3(0.0, 0.0, 0.0))
+	anim.track_insert_key(t_ur, DURATION_SEC, Vector3(0.0, 0.0, 0.0))
 
-	# Track 6: CabFlashlight energy (off until phase 3 click at 6.1s)
+	# Track 6: CabFlashlight energy (off until flashlight click at 8.3s)
 	var t_fl: int = anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(t_fl, NodePath("FreightElevatorCab/CameraRig/CabFlashlight:light_energy"))
 	anim.value_track_set_update_mode(t_fl, Animation.UPDATE_CONTINUOUS)
 	anim.track_insert_key(t_fl, 0.0, 0.0)
-	anim.track_insert_key(t_fl, 6.08, 0.0)
-	anim.track_insert_key(t_fl, 6.14, 3.6)
-	anim.track_insert_key(t_fl, 9.85, 3.6)
-	anim.track_insert_key(t_fl, 10.05, 2.9)
-	anim.track_insert_key(t_fl, 10.25, 3.6)
-	anim.track_insert_key(t_fl, 14.0, 3.2)
+	anim.track_insert_key(t_fl, 8.28, 0.0)
+	anim.track_insert_key(t_fl, 8.36, 3.6)
+	anim.track_insert_key(t_fl, 21.30, 3.6)
+	anim.track_insert_key(t_fl, 21.55, 2.9)
+	anim.track_insert_key(t_fl, 21.80, 3.6)
+	anim.track_insert_key(t_fl, DURATION_SEC, 3.2)
 
-	# Track 7: FadeRect alpha (1->0 in 0..0.6s, 0->1 in 13.25..13.95s)
+	# Track 7: FadeRect alpha (1->0 in 0..0.6s, 0->1 in 26.85..27.55s)
 	var t_fade: int = anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(t_fade, NodePath("CutsceneCanvas/FadeRect:modulate"))
 	anim.value_track_set_update_mode(t_fade, Animation.UPDATE_CONTINUOUS)
 	anim.track_insert_key(t_fade, 0.0, Color(1.0, 1.0, 1.0, 1.0))
 	anim.track_insert_key(t_fade, 0.60, Color(1.0, 1.0, 1.0, 0.0))
-	anim.track_insert_key(t_fade, 13.25, Color(1.0, 1.0, 1.0, 0.0))
-	anim.track_insert_key(t_fade, 13.95, Color(1.0, 1.0, 1.0, 1.0))
-	anim.track_insert_key(t_fade, 14.0, Color(1.0, 1.0, 1.0, 1.0))
+	anim.track_insert_key(t_fade, 26.85, Color(1.0, 1.0, 1.0, 0.0))
+	anim.track_insert_key(t_fade, 27.55, Color(1.0, 1.0, 1.0, 1.0))
+	anim.track_insert_key(t_fade, DURATION_SEC, Color(1.0, 1.0, 1.0, 1.0))
 
-	# Track 8: TitleOverlay modulate alpha (0->1 in 12.30..13.50s)
+	# Track 8: TitleOverlay modulate alpha (0->1 in 25.60..26.90s)
 	var t_ttl: int = anim.add_track(Animation.TYPE_VALUE)
 	anim.track_set_path(t_ttl, NodePath("CutsceneCanvas/SafeAreaMargin/UIRoot/TitleOverlay:modulate"))
 	anim.value_track_set_update_mode(t_ttl, Animation.UPDATE_CONTINUOUS)
 	anim.track_insert_key(t_ttl, 0.0, Color(1.0, 1.0, 1.0, 0.0))
-	anim.track_insert_key(t_ttl, 12.30, Color(1.0, 1.0, 1.0, 0.0))
-	anim.track_insert_key(t_ttl, 13.50, Color(1.0, 1.0, 1.0, 1.0))
-	anim.track_insert_key(t_ttl, 14.0, Color(1.0, 1.0, 1.0, 1.0))
+	anim.track_insert_key(t_ttl, 25.60, Color(1.0, 1.0, 1.0, 0.0))
+	anim.track_insert_key(t_ttl, 26.90, Color(1.0, 1.0, 1.0, 1.0))
+	anim.track_insert_key(t_ttl, DURATION_SEC, Color(1.0, 1.0, 1.0, 1.0))
 
 	var lib: AnimationLibrary = AnimationLibrary.new()
 	lib.add_animation(ANIM_NAME, anim)
@@ -418,23 +418,23 @@ func _is_skip_held() -> bool:
 func _apply_director_state(t: float, play_audio: bool, delta: float = 0.016) -> void:
 	# 1. Floor display (06 -> 07 -> 08 -> 09)
 	var floor_txt: String = "06"
-	if t >= 5.8:
+	if t >= 8.0:
 		floor_txt = "09"
-	elif t >= 3.5:
+	elif t >= 5.2:
 		floor_txt = "08"
-	elif t >= 2.1:
+	elif t >= 2.6:
 		floor_txt = "07"
 	if floor_txt != _last_floor_str:
 		_last_floor_str = floor_txt
 		floor_display.text = floor_txt
 
-	# 2. Subtitles (aligned to ominous RU/EN warning voiceover cues)
+	# 2. Subtitles (aligned to exact studio RU/EN voiceover durations)
 	var sub_key: String = ""
-	if t >= 0.55 and t <= 4.30:
+	if t >= 0.40 and t <= 8.00:
 		sub_key = "cutscene_sub_1"
-	elif t >= 4.75 and t <= 9.35:
+	elif t >= 8.35 and t <= 21.35:
 		sub_key = "cutscene_sub_2"
-	elif t >= 9.65 and t <= 12.60:
+	elif t >= 21.45 and t <= 26.75:
 		sub_key = "cutscene_sub_3"
 	if sub_key != _last_sub_key:
 		_last_sub_key = sub_key
@@ -450,15 +450,15 @@ func _apply_director_state(t: float, play_audio: bool, delta: float = 0.016) -> 
 		_last_rec_on = rec_on
 		rec_dot.modulate.a = 1.0 if rec_on else 0.25
 
-	# 4. Cab amber light flicker (2.6s dip & 10.6s dip)
+	# 4. Cab amber light flicker (3.8s dip & 22.2s dip)
 	var amber_e: float = 1.15
-	if (t >= 2.55 and t <= 2.72) or (t >= 10.60 and t <= 10.95):
+	if (t >= 3.70 and t <= 3.92) or (t >= 22.10 and t <= 22.55):
 		amber_e = 0.35
 	cab_amber_light.light_energy = amber_e
 
-	# 5. Near aisle ballast blip at 8.2s
+	# 5. Near aisle ballast blip at 13.5s
 	var near_mult: float = 1.0
-	if t >= 8.16 and t <= 8.34:
+	if t >= 13.45 and t <= 13.68:
 		near_mult = 0.22
 	if _near_spot != null:
 		_near_spot.light_energy = 4.6 * near_mult
@@ -469,59 +469,59 @@ func _apply_director_state(t: float, play_audio: bool, delta: float = 0.016) -> 
 	if _near_cone_mat != null:
 		_near_cone_mat.set_shader_parameter("intensity_mult", near_mult)
 
-	# 6. CRT dread aberration (phase 6 eye contact spike 0.0 -> 0.36 -> 0.08 -> 0.0)
+	# 6. CRT dread aberration (eye contact spike 0.0 -> 0.36 -> 0.08 -> 0.0)
 	if _crt_mat != null:
 		var dread: float = 0.0
-		if t >= 10.60 and t < 10.85:
-			dread = lerpf(0.0, 0.36, (t - 10.60) / 0.25)
-		elif t >= 10.85 and t < 11.75:
-			dread = lerpf(0.36, 0.08, (t - 10.85) / 0.90)
-		elif t >= 11.75 and t < 12.40:
-			dread = lerpf(0.08, 0.0, (t - 11.75) / 0.65)
+		if t >= 22.00 and t < 22.40:
+			dread = lerpf(0.0, 0.36, (t - 22.00) / 0.40)
+		elif t >= 22.40 and t < 25.10:
+			dread = lerpf(0.36, 0.08, (t - 22.40) / 2.70)
+		elif t >= 25.10 and t < 25.80:
+			dread = lerpf(0.08, 0.0, (t - 25.10) / 0.70)
 		_crt_mat.set_shader_parameter("dread_aberration", dread)
 
 	# 7. Real UNIT-00 EntityVisuals animation sync
 	if _unit_visuals != null and _unit_visuals.has_method("update_animation_state"):
-		var walking: bool = (t >= 6.0 and t < 9.8) or (t >= 11.75 and t < 13.8)
-		var staring: bool = (t >= 9.8 and t < 11.75)
+		var walking: bool = (t >= 8.2 and t < 20.8) or (t >= 25.1 and t < 27.4)
+		var staring: bool = (t >= 20.8 and t < 25.1)
 		var state_name: String = "ALERT" if staring else "PATROL"
 		var spd: float = 2.4 if walking else 0.0
 		_unit_visuals.call("update_animation_state", delta, spd, state_name, 0.0)
-		if t >= 10.60 and t < 11.75:
+		if t >= 22.00 and t < 25.10:
 			ProceduralMaterials.set_entity_pulse_energy(2.6)
 			if not _eye_react_fired:
 				_eye_react_fired = true
 				if _unit_visuals.has_method("trigger_eye_contact_react"):
 					_unit_visuals.call("trigger_eye_contact_react", cutscene_camera.global_position)
-		elif t >= 11.75:
+		elif t >= 25.10:
 			ProceduralMaterials.set_entity_pulse_energy(0.22)
 
-	# 8. One-shot SFX cues, localized VO + auto-ducking (-7 dB), & 3D footsteps through OccludedSFX
+	# 8. One-shot SFX cues, localized studio VO + auto-ducking (-7 dB), & 3D footsteps through OccludedSFX
 	if play_audio:
 		var lang: String = "en" if LocalizationManager.current_locale == "en" else "ru"
-		if t >= 0.55:
+		if t >= 0.40:
 			_play_vo_once(64, "vo_intro_01_" + lang)
-		if t >= 4.75:
+		if t >= 8.35:
 			_play_vo_once(128, "vo_intro_02_" + lang)
-		if t >= 9.65:
+		if t >= 21.45:
 			_play_vo_once(256, "vo_intro_03_" + lang)
 		var duck_db: float = -7.0 if (vo_player != null and vo_player.playing) else 0.0
 		if rumble_player != null and rumble_player.playing:
-			var base_rumble: float = -6.0 if t < 4.60 else lerpf(-6.0, -40.0, clampf((t - 4.60) / 1.20, 0.0, 1.0))
+			var base_rumble: float = -6.0 if t < 6.80 else lerpf(-6.0, -40.0, clampf((t - 6.80) / 1.40, 0.0, 1.0))
 			rumble_player.volume_db = base_rumble + duck_db
-		if t >= 0.80:
+		if t >= 1.20:
 			_play_fx_once(1, "elevator_cable_creak", -6.0)
-		if t >= 3.10:
+		if t >= 4.40:
 			_play_fx_once(2, "elevator_cable_creak", -5.0)
-		if t >= 4.60:
+		if t >= 6.80:
 			_play_fx_once(4, "elevator_brake_hiss", -3.0)
-		if t >= 5.85:
+		if t >= 8.05:
 			_play_fx_once(8, "elevator_floor_chime", -5.0)
-		if t >= 6.10:
+		if t >= 8.30:
 			_play_fx_once(16, "flashlight_click", -2.0)
-		if t >= 10.60:
+		if t >= 22.00:
 			_play_fx_once(32, "eye_contact_sting", -4.0)
-		if (t >= 6.0 and t < 9.8) or (t >= 11.75 and t < 13.4):
+		if (t >= 8.2 and t < 20.8) or (t >= 25.1 and t < 27.2):
 			_step_accum += delta
 			if _step_accum >= 0.78:
 				_step_accum = 0.0

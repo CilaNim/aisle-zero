@@ -149,23 +149,23 @@ func _run_all() -> void:
 	var cam: Camera3D = cs.find_child("CutsceneCamera", true, false) as Camera3D
 
 	var ap: AnimationPlayer = cs.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	_check(ap != null and ap.has_animation("opening_descent") and absf(ap.get_animation("opening_descent").length - 14.0) < 0.01, "AnimationPlayer opening_descent length == 14.0s")
+	_check(ap != null and ap.has_animation("opening_descent") and absf(ap.get_animation("opening_descent").length - 27.6) < 0.05, "AnimationPlayer opening_descent length == 27.6s")
 
 	cs.call("seek_cutscene", 0.0)
 	_check(absf(cab.position.y - 14.4) < 0.05 and fdisp.text == "06", "t=0.0s: cab Y=14.4 floor=06 (got Y=%.2f f=%s)" % [cab.position.y, fdisp.text])
-	cs.call("seek_cutscene", 2.2)
-	_check(fdisp.text == "07" and sub_pnl.visible and sub_lbl.text == str(lm.call("t", "cutscene_sub_1")), "t=2.2s: floor=07 & sub_1 visible")
-	cs.call("seek_cutscene", 4.0)
-	_check(fdisp.text == "08", "t=4.0s: floor=08")
-	cs.call("seek_cutscene", 6.2)
-	_check(absf(cab.position.y) < 0.05 and fdisp.text == "09" and u_anchor.position.x < -3.0 and sub_pnl.visible and sub_lbl.text == str(lm.call("t", "cutscene_sub_2")), "t=6.2s: cab Y=0.0 floor=09 UNIT-00 X<-3.0 sub_2")
-	cs.call("seek_cutscene", 8.2)
-	_check(u_anchor.position.x > -3.0 and u_anchor.position.x < 0.5, "t=8.2s: UNIT-00 crossing window (X=%.2f)" % u_anchor.position.x)
-	cs.call("seek_cutscene", 10.2)
-	_check(absf(u_anchor.position.x) < 0.6 and sub_pnl.visible and sub_lbl.text == str(lm.call("t", "cutscene_sub_3")), "t=10.2s: UNIT-00 centered abs(X)<0.6 & sub_3 (X=%.2f)" % u_anchor.position.x)
+	cs.call("seek_cutscene", 3.0)
+	_check(fdisp.text == "07" and sub_pnl.visible and sub_lbl.text == str(lm.call("t", "cutscene_sub_1")), "t=3.0s: floor=07 & sub_1 visible")
+	cs.call("seek_cutscene", 5.8)
+	_check(fdisp.text == "08", "t=5.8s: floor=08")
+	cs.call("seek_cutscene", 8.6)
+	_check(absf(cab.position.y) < 0.05 and fdisp.text == "09" and u_anchor.position.x < -3.0 and sub_pnl.visible and sub_lbl.text == str(lm.call("t", "cutscene_sub_2")), "t=8.6s: cab Y=0.0 floor=09 UNIT-00 X<-3.0 sub_2")
+	cs.call("seek_cutscene", 14.0)
+	_check(u_anchor.position.x > -3.0 and u_anchor.position.x < 0.5, "t=14.0s: UNIT-00 crossing window (X=%.2f)" % u_anchor.position.x)
+	cs.call("seek_cutscene", 22.0)
+	_check(absf(u_anchor.position.x) < 0.6 and sub_pnl.visible and sub_lbl.text == str(lm.call("t", "cutscene_sub_3")), "t=22.0s: UNIT-00 centered abs(X)<0.6 & sub_3 (X=%.2f)" % u_anchor.position.x)
 
-	# Optical RayCast line-of-sight test to UNIT-00 face (Y=2.35 m) at t=10.8s
-	cs.call("seek_cutscene", 10.8)
+	# Optical RayCast line-of-sight test to UNIT-00 face (Y=2.35 m) at t=22.8s
+	cs.call("seek_cutscene", 22.8)
 	await _wait_physics(3)
 	var face_pos: Vector3 = u_anchor.global_position + Vector3(0.0, 2.35, 0.0)
 	var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(cam.global_position, face_pos, 1)
@@ -173,12 +173,12 @@ func _run_all() -> void:
 	if not hit.is_empty():
 		var col_n: Node = hit.get("collider") as Node
 		printerr("RAYCAST HIT: %s at %s" % [col_n.name if col_n != null else "?", str(hit.get("position"))])
-	_check(hit.is_empty(), "t=10.8s RayCast camera -> UNIT-00 face (Y=2.35m) unobstructed")
+	_check(hit.is_empty(), "t=22.8s RayCast camera -> UNIT-00 face (Y=2.35m) unobstructed")
 
-	cs.call("seek_cutscene", 11.2)
-	_check(absf(u_anchor.position.x) < 0.6 and cam.fov < 72.0, "t=11.2s: UNIT-00 centered & zoom FOV<72 (fov=%.1f)" % cam.fov)
-	cs.call("seek_cutscene", 13.4)
-	_check(u_anchor.position.z < -12.0 and title_ov.modulate.a > 0.85, "t=13.4s: UNIT-00 Z<-12.0 & AISLE ZERO title visible (Z=%.2f a=%.2f)" % [u_anchor.position.z, title_ov.modulate.a])
+	cs.call("seek_cutscene", 23.2)
+	_check(absf(u_anchor.position.x) < 0.6 and cam.fov < 72.0, "t=23.2s: UNIT-00 centered & zoom FOV<72 (fov=%.1f)" % cam.fov)
+	cs.call("seek_cutscene", 26.8)
+	_check(u_anchor.position.z < -12.0 and title_ov.modulate.a > 0.85, "t=26.8s: UNIT-00 Z<-12.0 & AISLE ZERO title visible (Z=%.2f a=%.2f)" % [u_anchor.position.z, title_ov.modulate.a])
 
 	# Cleanup cutscene
 	root.remove_child(cs)

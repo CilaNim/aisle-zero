@@ -101,34 +101,43 @@ func _generate_level(lvl: int) -> void:
 	var a: int = 0
 	var b: int = 0
 	var c: int = 0
+	var d: int = 0
+	var e: int = 0
 	match lvl:
 		1:
-			a = _rng.randi_range(12, 48)
-			b = _rng.randi_range(11, 45)
+			a = _rng.randi_range(12, 58)
+			b = _rng.randi_range(11, 49)
 			_expected_answer = a + b
 			expr_label.text = "%d + %d = ?" % [a, b]
 		2:
-			a = _rng.randi_range(40, 95)
-			b = _rng.randi_range(12, 39)
-			_expected_answer = a - b
-			expr_label.text = "%d - %d = ?" % [a, b]
+			a = _rng.randi_range(28, 72)
+			b = _rng.randi_range(14, 42)
+			c = _rng.randi_range(10, 29)
+			_expected_answer = a + b - c
+			expr_label.text = "%d + %d - %d = ?" % [a, b, c]
 		3:
-			a = _rng.randi_range(4, 12)
-			b = _rng.randi_range(5, 13)
-			_expected_answer = a * b
-			expr_label.text = "%d × %d = ?" % [a, b]
-		4:
-			a = _rng.randi_range(3, 9)
-			b = _rng.randi_range(4, 11)
-			c = _rng.randi_range(10, 35)
+			a = _rng.randi_range(6, 16)
+			b = _rng.randi_range(4, 9)
+			c = _rng.randi_range(11, 35)
 			_expected_answer = a * b + c
 			expr_label.text = "%d × %d + %d = ?" % [a, b, c]
+		4:
+			d = _rng.randi_range(2, 6)
+			var q: int = _rng.randi_range(6, 19)
+			b = _rng.randi_range(12, 34)
+			a = b + q * d
+			c = _rng.randi_range(12, 42)
+			_expected_answer = q + c
+			expr_label.text = "(%d - %d) / %d + %d = ?" % [a, b, d, c]
 		_:
-			a = _rng.randi_range(14, 30)
-			b = _rng.randi_range(3, 6)
-			c = _rng.randi_range(8, 25)
-			_expected_answer = a * b - c
-			expr_label.text = "(%d × %d) - %d = ?" % [a, b, c]
+			a = _rng.randi_range(12, 22)
+			b = _rng.randi_range(5, 9)
+			e = _rng.randi_range(3, 6)
+			var dq: int = _rng.randi_range(4, 15)
+			d = dq * e
+			c = _rng.randi_range(12, 36)
+			_expected_answer = a * b - dq + c
+			expr_label.text = "%d × %d - (%d / %d) + %d = ?" % [a, b, d, e, c]
 	if level_label != null:
 		level_label.text = LocalizationManager.t("math_level", [lvl, TOTAL_LEVELS])
 	_typed = ""
