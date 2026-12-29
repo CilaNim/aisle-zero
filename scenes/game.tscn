@@ -1,4 +1,4 @@
-[gd_scene load_steps=28 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/warehouse_builder.gd" id="1_wb"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -27,6 +27,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/touch_size_customizer_ui.tscn" id="25_tcu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/scan_math_minigame_ui.tscn" id="26_smui"]
 [ext_resource type="PackedScene" path="res://scenes/ui/beacon_wire_cut_ui.tscn" id="27_bwui"]
+[ext_resource type="Script" path="res://scripts/world/dispatch_voice_system.gd" id="28_dvs"]
 
 [sub_resource type="GDScript" id="GDScript_game_root"]
 script/source = "extends Node3D
@@ -57,6 +58,7 @@ const PLAYER_SCENE: PackedScene = preload(\"res://scenes/player.tscn\")
 @onready var prewarmer: ShaderPrewarmer = $ShaderPrewarmer
 @onready var shift_events: ShiftEventController = $ShiftEventController
 @onready var zone_light_culler: ZoneLightCuller = $ZoneLightCuller
+@onready var dispatch_vo: DispatchVoiceSystem = $DispatchVoiceSystem
 
 var player: PlayerController = null
 var acoustic_sensor: AcousticSensor = null
@@ -141,6 +143,14 @@ func _ready() -> void:
 		if hud != null:
 			shift_events.countdown_updated.connect(hud.update_countdown)
 			shift_events.shift_event_banner.connect(hud.show_shift_event_banner)
+
+	if dispatch_vo != null:
+		if hud != null and hud.has_method(\"show_dispatch_subtitle\"):
+			dispatch_vo.dispatch_subtitle_requested.connect(hud.show_dispatch_subtitle)
+			dispatch_vo.dispatch_subtitle_cleared.connect(hud.hide_dispatch_subtitle)
+		if end_screen != null and end_screen.has_method(\"show_dispatch_subtitle\"):
+			dispatch_vo.dispatch_subtitle_requested.connect(end_screen.show_dispatch_subtitle)
+			dispatch_vo.dispatch_subtitle_cleared.connect(end_screen.hide_dispatch_subtitle)
 
 	if intro_scare != null:
 		if hud != null:
@@ -437,3 +447,6 @@ script = ExtResource("23_mpg")
 
 [node name="ZoneLightCuller" type="Node" parent="."]
 script = ExtResource("24_zlc")
+
+[node name="DispatchVoiceSystem" type="Node" parent="."]
+script = ExtResource("28_dvs")

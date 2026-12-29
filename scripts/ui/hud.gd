@@ -83,6 +83,11 @@ var _temp_label: Label = null
 var _last_temp_int: int = -999
 var _signal_spike_active: bool = false
 var _pelengator_retry_timer: float = 0.0
+var _dispatch_panel: PanelContainer = null
+var _dispatch_header_label: Label = null
+var _dispatch_body_label: Label = null
+var _dispatch_sub_key: String = ""
+var _dispatch_sub_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -116,6 +121,7 @@ func _ready() -> void:
 		pelengator_arc.draw.connect(_on_pelengator_draw)
 	_build_mic_indicator()
 	_build_stealth_indicators()
+	_build_dispatch_subtitle_panel()
 	refresh_texts()
 	show_shift_briefing()
 	refresh_fps_visibility()
@@ -148,6 +154,72 @@ func refresh_texts() -> void:
 		show_shift_briefing()
 	if _mic_label != null and VoiceManager != null:
 		_update_mic_indicator(VoiceManager.current_mic_level, VoiceManager.is_transmitting)
+	if _dispatch_panel != null and _dispatch_panel.visible and _dispatch_sub_key != "":
+		_dispatch_header_label.text = LocalizationManager.t("dispatch_pa_header")
+		_dispatch_body_label.text = LocalizationManager.t(_dispatch_sub_key)
+
+
+func _build_dispatch_subtitle_panel() -> void:
+	var safe_margin: Control = get_node_or_null("SafeMargin") as Control
+	if safe_margin == null:
+		return
+	_dispatch_panel = PanelContainer.new()
+	_dispatch_panel.name = "DispatchSubtitlePanel"
+	_dispatch_panel.visible = false
+	_dispatch_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dispatch_panel.custom_minimum_size = Vector2(760, 0)
+	_dispatch_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_dispatch_panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	var sb: StyleBoxFlat = _make_hint_style(false)
+	sb.bg_color = Color(0.025, 0.036, 0.055, 0.90)
+	_dispatch_panel.add_theme_stylebox_override("panel", sb)
+
+	var m: MarginContainer = MarginContainer.new()
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_theme_constant_override("margin_left", 20)
+	m.add_theme_constant_override("margin_top", 10)
+	m.add_theme_constant_override("margin_right", 20)
+	m.add_theme_constant_override("margin_bottom", 10)
+	_dispatch_panel.add_child(m)
+
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_theme_constant_override("separation", 4)
+	m.add_child(vb)
+
+	_dispatch_header_label = Label.new()
+	_dispatch_header_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dispatch_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dispatch_header_label.add_theme_font_size_override("font_size", 14)
+	_dispatch_header_label.modulate = Color("#f5c256")
+	vb.add_child(_dispatch_header_label)
+
+	_dispatch_body_label = Label.new()
+	_dispatch_body_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dispatch_body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dispatch_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dispatch_body_label.add_theme_font_size_override("font_size", 17)
+	_dispatch_body_label.modulate = Color("#eceef2")
+	vb.add_child(_dispatch_body_label)
+
+	safe_margin.add_child(_dispatch_panel)
+
+
+func show_dispatch_subtitle(sub_key: String, duration_sec: float) -> void:
+	if _dispatch_panel == null or _dispatch_header_label == null or _dispatch_body_label == null:
+		return
+	_dispatch_sub_key = sub_key
+	_dispatch_sub_timer = maxf(0.8, duration_sec)
+	_dispatch_header_label.text = LocalizationManager.t("dispatch_pa_header")
+	_dispatch_body_label.text = LocalizationManager.t(sub_key)
+	_dispatch_panel.visible = true
+
+
+func hide_dispatch_subtitle() -> void:
+	_dispatch_sub_key = ""
+	_dispatch_sub_timer = 0.0
+	if _dispatch_panel != null:
+		_dispatch_panel.visible = false
 
 
 func _build_stealth_indicators() -> void:
@@ -312,6 +384,10 @@ func _process(delta: float) -> void:
 		_lore_toast_timer -= delta
 		if _lore_toast_timer <= 0.0 and lore_toast_panel != null:
 			lore_toast_panel.visible = false
+	if _dispatch_sub_timer > 0.0:
+		_dispatch_sub_timer -= delta
+		if _dispatch_sub_timer <= 0.0:
+			hide_dispatch_subtitle()
 	_proto_timer -= delta
 	if _proto_timer <= 0.0:
 		_proto_timer = 0.35

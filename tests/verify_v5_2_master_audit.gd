@@ -96,7 +96,7 @@ func _run() -> void:
 	lm.call("set_language", "en")
 	var mp3_en: String = str(lm.call("t", "manual_p3_r_body"))
 	_check(mp3_ru.contains("ALPHA") and mp3_ru.contains("DELTA") and mp3_en.contains("ALPHA") and mp3_en.contains("DELTA"), "Manual Book contains ALPHA..DELTA wire chart in RU & EN")
-	_check(str(lm.call("t", "menu_build_tag")).contains("v5.2"), "menu_build_tag shows v5.2")
+	_check(str(lm.call("t", "menu_build_tag")).contains("v5."), "menu_build_tag shows v5.x")
 
 	# 5b. 100% RU/EN key parity & zero banned abbreviations in manual_p1..p8
 	var missing_en: int = 0

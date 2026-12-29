@@ -111,13 +111,48 @@ const OCCLUDED_SFX_NAMES: Array[String] = [
 	"robot_kill_impact",
 ]
 
+const DISPATCH_VO_IDS: Array[String] = [
+	"vo_task_done_01",
+	"vo_task_done_02",
+	"vo_task_done_03",
+	"vo_task_done_04",
+	"vo_task_done_05",
+	"vo_task_done_06",
+	"vo_airlock_open_01",
+	"vo_airlock_open_02",
+	"vo_airlock_open_03",
+	"vo_taunt_01",
+	"vo_taunt_02",
+	"vo_taunt_03",
+	"vo_taunt_04",
+	"vo_taunt_05",
+	"vo_taunt_06",
+	"vo_taunt_07",
+	"vo_taunt_08",
+	"vo_shift_end_01",
+	"vo_shift_end_02",
+	"vo_shift_end_03",
+	"vo_shift_end_04",
+	"vo_shift_end_05",
+	"vo_shift_end_06",
+	"vo_shift_end_07",
+	"vo_shift_end_08",
+	"vo_shift_end_09",
+	"vo_shift_end_10_escape",
+	"vo_shift_end_10_true",
+]
+
 const POOL_SIZE_2D: int = 12
 const POOL_SIZE_3D: int = 16
 
 var _streams: Dictionary = {}
+var _dispatch_vo_cache: Dictionary = {}
+var _dispatch_cached_lang: String = ""
 var _pool_2d: Array[AudioStreamPlayer] = []
 var _pool_3d: Array[AudioStreamPlayer3D] = []
 var _ambient_player: AudioStreamPlayer
+var _ambient_base_db: float = -12.0
+var _ambient_duck_db: float = 0.0
 var _next_2d: int = 0
 var _next_3d: int = 0
 var _last_variant_idx: Dictionary = {}
@@ -130,7 +165,51 @@ func _ready() -> void:
 	_build_pools()
 	_load_all_streams()
 	_occlusion_query.collision_mask = 1
+	_dispatch_cached_lang = LocalizationManager.current_locale if LocalizationManager != null else "ru"
+	if LocalizationManager != null and not LocalizationManager.language_changed.is_connected(_on_localization_language_changed):
+		LocalizationManager.language_changed.connect(_on_localization_language_changed)
 	set_master_volume(0.85)
+
+
+func _on_localization_language_changed(new_locale: String) -> void:
+	_dispatch_vo_cache.clear()
+	_dispatch_cached_lang = new_locale.to_lower()
+
+
+func get_dispatch_vo_stream(base_id: String, lang: String = "") -> AudioStream:
+	var target_lang: String = lang.to_lower() if lang != "" else (LocalizationManager.current_locale.to_lower() if LocalizationManager != null else "ru")
+	if target_lang != "ru" and target_lang != "en":
+		target_lang = "ru"
+	if target_lang != _dispatch_cached_lang:
+		_dispatch_vo_cache.clear()
+		_dispatch_cached_lang = target_lang
+	if _dispatch_vo_cache.has(base_id):
+		return _dispatch_vo_cache[base_id] as AudioStream
+	var res_path: String = "res://assets/audio/dispatch/%s_%s.wav" % [base_id, target_lang]
+	var stream: AudioStream = _load_wav_stream(res_path, false)
+	if stream != null:
+		_dispatch_vo_cache[base_id] = stream
+		return stream
+	play_sfx_2d("flashlight_click", -14.0, 1.35)
+	return null
+
+
+func clear_dispatch_vo_cache() -> void:
+	_dispatch_vo_cache.clear()
+
+
+func get_dispatch_cache_size() -> int:
+	return _dispatch_vo_cache.size()
+
+
+func get_dispatch_cached_lang() -> String:
+	return _dispatch_cached_lang
+
+
+func set_ambient_duck_db(duck_db: float) -> void:
+	_ambient_duck_db = clampf(duck_db, -18.0, 0.0)
+	if _ambient_player != null:
+		_ambient_player.volume_db = _ambient_base_db + _ambient_duck_db
 
 
 func _ensure_bus(bus_name: String, send_to: String = "Master") -> int:
@@ -405,7 +484,7 @@ func start_ambient() -> void:
 	if _ambient_player.playing:
 		return
 	_ambient_player.stream = _streams["ambient_hum"] as AudioStream
-	_ambient_player.volume_db = -12.0
+	_ambient_player.volume_db = _ambient_base_db + _ambient_duck_db
 	_ambient_player.play()
 
 

@@ -22,6 +22,11 @@ signal gear_requested()
 
 var _last_victory: bool = false
 var _last_stats: Dictionary = {}
+var _dispatch_panel: PanelContainer = null
+var _dispatch_header_label: Label = null
+var _dispatch_body_label: Label = null
+var _dispatch_sub_key: String = ""
+var _dispatch_sub_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -29,6 +34,7 @@ func _ready() -> void:
 	visible = false
 	SafeAreaMargin.wrap_control(self, $Center)
 	_apply_styles()
+	_build_dispatch_subtitle_panel()
 	GameManager.apply_mobile_touch_sizing(self)
 	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
 	refresh_texts()
@@ -45,6 +51,90 @@ func _ready() -> void:
 		if visible and not _last_stats.is_empty():
 			_render_economy_summary()
 	)
+
+
+func _process(delta: float) -> void:
+	if _dispatch_sub_timer > 0.0:
+		_dispatch_sub_timer -= delta
+		if _dispatch_sub_timer <= 0.0:
+			hide_dispatch_subtitle()
+
+
+func _build_dispatch_subtitle_panel() -> void:
+	var safe_host: Control = $Center.get_parent() as Control if $Center != null else self
+	if safe_host == null:
+		safe_host = self
+	var overlay: Control = Control.new()
+	overlay.name = "DispatchSubtitleOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	safe_host.add_child(overlay)
+
+	_dispatch_panel = PanelContainer.new()
+	_dispatch_panel.name = "DispatchSubtitlePanel"
+	_dispatch_panel.visible = false
+	_dispatch_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dispatch_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_dispatch_panel.offset_left = 120.0
+	_dispatch_panel.offset_right = -120.0
+	_dispatch_panel.offset_top = -118.0
+	_dispatch_panel.offset_bottom = -20.0
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.025, 0.036, 0.055, 0.92)
+	sb.border_color = Color("#d99b26")
+	sb.border_width_left = 3
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.set_corner_radius_all(2)
+	_dispatch_panel.add_theme_stylebox_override("panel", sb)
+
+	var m: MarginContainer = MarginContainer.new()
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_theme_constant_override("margin_left", 20)
+	m.add_theme_constant_override("margin_top", 10)
+	m.add_theme_constant_override("margin_right", 20)
+	m.add_theme_constant_override("margin_bottom", 10)
+	_dispatch_panel.add_child(m)
+
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_theme_constant_override("separation", 4)
+	m.add_child(vb)
+
+	_dispatch_header_label = Label.new()
+	_dispatch_header_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dispatch_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dispatch_header_label.add_theme_font_size_override("font_size", 14)
+	_dispatch_header_label.modulate = Color("#f5c256")
+	vb.add_child(_dispatch_header_label)
+
+	_dispatch_body_label = Label.new()
+	_dispatch_body_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dispatch_body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dispatch_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dispatch_body_label.add_theme_font_size_override("font_size", 17)
+	_dispatch_body_label.modulate = Color("#eceef2")
+	vb.add_child(_dispatch_body_label)
+
+	overlay.add_child(_dispatch_panel)
+
+
+func show_dispatch_subtitle(sub_key: String, duration_sec: float) -> void:
+	if _dispatch_panel == null or _dispatch_header_label == null or _dispatch_body_label == null:
+		return
+	_dispatch_sub_key = sub_key
+	_dispatch_sub_timer = maxf(0.8, duration_sec)
+	_dispatch_header_label.text = LocalizationManager.t("dispatch_pa_header")
+	_dispatch_body_label.text = LocalizationManager.t(sub_key)
+	_dispatch_panel.visible = true
+
+
+func hide_dispatch_subtitle() -> void:
+	_dispatch_sub_key = ""
+	_dispatch_sub_timer = 0.0
+	if _dispatch_panel != null:
+		_dispatch_panel.visible = false
 
 
 func _make_btn_style(bg: Color, border: Color, pad: int = 12) -> StyleBoxFlat:
@@ -117,6 +207,9 @@ func refresh_texts() -> void:
 	_sync_difficulty_ui()
 	if not _last_stats.is_empty():
 		_render_report(_last_victory, _last_stats)
+	if _dispatch_panel != null and _dispatch_panel.visible and _dispatch_sub_key != "":
+		_dispatch_header_label.text = LocalizationManager.t("dispatch_pa_header")
+		_dispatch_body_label.text = LocalizationManager.t(_dispatch_sub_key)
 
 
 func _on_shift_ended(victory: bool, stats: Dictionary) -> void:
