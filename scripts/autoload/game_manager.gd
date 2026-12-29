@@ -120,11 +120,15 @@ signal achievement_unlocked(ach_id: String)
 signal app_focus_lost()
 signal mobile_ui_mode_changed(enabled: bool)
 signal back_button_pressed()
+signal touch_layout_changed()
 
 var current_state: GameState = GameState.MENU
 var mobile_preview_mode: bool = false
 var touch_sensitivity: float = 0.45
 var touch_controls_scale: float = 1.0
+var touch_joystick_scale: float = 1.0
+var touch_action_scale: float = 1.0
+var touch_buttons_opacity: float = 0.65
 var gyro_aim: bool = false
 var mobile_fps_limit: int = 60
 var dynamic_res_enabled: bool = true
@@ -212,14 +216,40 @@ func set_cursor_captured_safe(captured: bool) -> void:
 
 func set_mobile_settings(sens: float, ctrl_scale: float, gyro: bool, fps_cap: int) -> void:
 	touch_sensitivity = clampf(sens, 0.15, 1.40)
-	touch_controls_scale = clampf(ctrl_scale, 0.80, 1.30)
+	touch_controls_scale = clampf(ctrl_scale, 0.65, 1.55)
 	gyro_aim = gyro
 	mobile_fps_limit = 30 if fps_cap == 30 else 60
 	if is_mobile_platform():
 		settings["fps_limit"] = mobile_fps_limit
 		Engine.max_fps = mobile_fps_limit
 	save_settings()
+	touch_layout_changed.emit()
 	mobile_ui_mode_changed.emit(is_mobile_ui())
+
+
+func set_touch_layout(ctrl_scale: float, joy_scale: float, act_scale: float, opacity: float) -> void:
+	touch_controls_scale = clampf(ctrl_scale, 0.65, 1.55)
+	touch_joystick_scale = clampf(joy_scale, 0.70, 1.50)
+	touch_action_scale = clampf(act_scale, 0.75, 1.60)
+	touch_buttons_opacity = clampf(opacity, 0.30, 0.95)
+	save_settings()
+	touch_layout_changed.emit()
+
+
+func apply_touch_size_preset(preset_id: String) -> void:
+	match preset_id:
+		"compact":
+			set_touch_layout(0.80, 0.85, 0.85, 0.58)
+		"large":
+			set_touch_layout(1.25, 1.20, 1.30, 0.72)
+		"max":
+			set_touch_layout(1.45, 1.35, 1.50, 0.78)
+		_:
+			set_touch_layout(1.00, 1.00, 1.00, 0.65)
+
+
+func reset_touch_layout() -> void:
+	apply_touch_size_preset("standard")
 
 
 func _notification(what: int) -> void:
@@ -238,6 +268,7 @@ func _handle_android_back() -> void:
 	if get_tree() == null:
 		return
 	var close_checks: Array[Dictionary] = [
+		{"group": "touch_size_customizer_ui", "method": "close_customizer"},
 		{"group": "manual_book_ui", "method": "close_manual"},
 		{"group": "fuse_minigame_ui", "method": "close_minigame"},
 		{"group": "lore_reader_ui", "method": "close_reader"},
@@ -344,7 +375,10 @@ func load_settings() -> void:
 			if aid != "" and not (aid in unlocked_achievements):
 				unlocked_achievements.append(aid)
 	touch_sensitivity = clampf(float(cfg.get_value("mobile", "touch_sensitivity", 0.45)), 0.15, 1.40)
-	touch_controls_scale = clampf(float(cfg.get_value("mobile", "touch_controls_scale", 1.0)), 0.80, 1.30)
+	touch_controls_scale = clampf(float(cfg.get_value("mobile", "touch_controls_scale", 1.0)), 0.65, 1.55)
+	touch_joystick_scale = clampf(float(cfg.get_value("mobile", "touch_joystick_scale", 1.0)), 0.70, 1.50)
+	touch_action_scale = clampf(float(cfg.get_value("mobile", "touch_action_scale", 1.0)), 0.75, 1.60)
+	touch_buttons_opacity = clampf(float(cfg.get_value("mobile", "touch_buttons_opacity", 0.65)), 0.30, 0.95)
 	gyro_aim = bool(cfg.get_value("mobile", "gyro_aim", false))
 	var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
 	mobile_fps_limit = 30 if m_fps == 30 else 60
@@ -383,6 +417,9 @@ func save_settings() -> void:
 	cfg.set_value("achievements", "unlocked", unlocked_achievements)
 	cfg.set_value("mobile", "touch_sensitivity", touch_sensitivity)
 	cfg.set_value("mobile", "touch_controls_scale", touch_controls_scale)
+	cfg.set_value("mobile", "touch_joystick_scale", touch_joystick_scale)
+	cfg.set_value("mobile", "touch_action_scale", touch_action_scale)
+	cfg.set_value("mobile", "touch_buttons_opacity", touch_buttons_opacity)
 	cfg.set_value("mobile", "gyro_aim", gyro_aim)
 	cfg.set_value("mobile", "mobile_fps_limit", mobile_fps_limit)
 	cfg.set_value("mobile", "dynamic_res_enabled", dynamic_res_enabled)
@@ -636,6 +673,14 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 		else:
 			vp.positional_shadow_atlas_size = 1024 if q == 0 else 2048
 
+	# Mobile PCF5 shadow filter on MEDIUM (nearly 2x faster than PCF13 on Adreno/Mali/Apple)
+	if q == 0:
+		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+	elif mobile_profile and q == 1:
+		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	else:
+		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+
 	ProceduralMaterials.set_normal_maps_enabled(q != 0)
 	ProceduralMaterials.set_high_detail(q >= 1)
 
@@ -665,7 +710,7 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 	if get_tree() != null:
 		if get_tree().current_scene != null:
 			_set_reflection_probes_visible(get_tree().current_scene, q >= 1)
-		var max_particles: int = 8 if q == 0 else (16 if q == 1 else 24)
+		var max_particles: int = 8 if q == 0 else (12 if (mobile_profile and q == 1) else (16 if q == 1 else 24))
 		for n: Node in get_tree().get_nodes_in_group("decor_particles"):
 			if n is GPUParticles3D:
 				var gp: GPUParticles3D = n as GPUParticles3D

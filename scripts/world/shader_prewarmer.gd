@@ -123,6 +123,20 @@ func _mount_prewarm_rig() -> void:
 	LightProjectors.get_fluorescent_tube_gobo()
 	LightProjectors.get_industrial_cage_gobo()
 
+	# Warm v4.5 horror button UI shader under curtain so hover never hitches
+	var ui_sh: Shader = load("res://shaders/ui_horror_button.gdshader") as Shader
+	if ui_sh != null:
+		var warm_ui: ColorRect = ColorRect.new()
+		warm_ui.name = "WarmHorrorBtnShader"
+		warm_ui.size = Vector2(8.0, 8.0)
+		warm_ui.modulate = Color(1.0, 1.0, 1.0, 0.02)
+		warm_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var uim: ShaderMaterial = ShaderMaterial.new()
+		uim.shader = ui_sh
+		uim.set_shader_parameter("hover_amount", 1.0)
+		warm_ui.material = uim
+		add_child(warm_ui)
+
 	if ClassDB.class_exists("Trail3D"):
 		var tr_node: Node = ClassDB.instantiate("Trail3D")
 		if tr_node is Node3D:

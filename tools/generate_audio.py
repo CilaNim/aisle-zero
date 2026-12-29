@@ -836,6 +836,34 @@ def gen_vent_crawl_grate() -> list[float]:
     return out
 
 
+def gen_ui_horror_hover() -> list[float]:
+    dur = 0.08
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(450101)
+    out: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        click = math.exp(-t * 95.0) * rng.uniform(-1.0, 1.0) * 0.72
+        relay = math.exp(-t * 58.0) * (math.sin(2.0 * math.pi * 1240.0 * t) * 0.42 + math.sin(2.0 * math.pi * 2180.0 * t) * 0.22)
+        scrape = math.exp(-t * 28.0) * math.sin(2.0 * math.pi * 120.0 * t) * 0.55
+        out.append(math.tanh((click + relay + scrape) * 1.45))
+    return out
+
+
+def gen_ui_horror_press() -> list[float]:
+    dur = 0.22
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(450201)
+    out: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        clunk = math.exp(-t * 52.0) * rng.uniform(-1.0, 1.0) * 0.85
+        latch = math.exp(-max(0.0, t - 0.025) * 44.0) * math.sin(2.0 * math.pi * 310.0 * max(0.0, t - 0.025)) * 0.55 if t >= 0.025 else 0.0
+        sub = math.exp(-t * 14.0) * math.sin(2.0 * math.pi * 52.0 * t) * 0.90
+        out.append(math.tanh((clunk + latch + sub) * 1.5))
+    return out
+
+
 def main() -> None:
     assets: dict[str, list[float]] = {
         "ambient_hum.wav": gen_ambient_hum(),
@@ -883,6 +911,8 @@ def main() -> None:
         "sentinel_alarm.wav": gen_sentinel_alarm(),
         "drone_disable.wav": gen_drone_disable(),
         "vent_crawl_grate.wav": gen_vent_crawl_grate(),
+        "ui_horror_hover.wav": gen_ui_horror_hover(),
+        "ui_horror_press.wav": gen_ui_horror_press(),
     }
     for name, samples in assets.items():
         write_wav(name, samples)

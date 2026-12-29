@@ -237,8 +237,9 @@ func _physics_process(delta: float) -> void:
 		_shutter_slam_cooldown = maxf(0.0, _shutter_slam_cooldown - delta)
 
 	_vision_timer += delta
-	if _vision_timer >= VISION_INTERVAL:
-		_vision_timer -= VISION_INTERVAL
+	var v_int: float = 0.15 if GameManager.is_mobile_ui() else VISION_INTERVAL
+	if _vision_timer >= v_int:
+		_vision_timer -= v_int
 		_update_vision()
 
 	_update_anti_camping(delta)

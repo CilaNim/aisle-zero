@@ -53,6 +53,7 @@ var _mic_thr_lbl: Label = null
 var _mic_thr_slider: HSlider = null
 var _mic_status_lbl: Label = null
 var _mic_lvl_bar: ProgressBar = null
+var _touch_customizer_btn: Button = null
 
 
 func _ready() -> void:
@@ -123,6 +124,17 @@ func refresh_texts() -> void:
 	settings_btn.text = LocalizationManager.t("menu_settings")
 	restart_btn.text = LocalizationManager.t("btn_restart")
 	menu_btn.text = LocalizationManager.t("btn_main_menu")
+	if resume_btn is HorrorMenuButton:
+		(resume_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("btn_resume"), "ESC")
+	if settings_btn is HorrorMenuButton:
+		(settings_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_settings"), "")
+	if restart_btn is HorrorMenuButton:
+		(restart_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("btn_restart"), "")
+	if menu_btn is HorrorMenuButton:
+		(menu_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("btn_main_menu"), "")
+	if _touch_customizer_btn != null:
+		_touch_customizer_btn.text = LocalizationManager.t("set_touch_customizer_btn")
+		_touch_customizer_btn.visible = GameManager.is_mobile_ui()
 	back_btn.text = LocalizationManager.t("btn_back")
 	win_mode_label.text = LocalizationManager.t("set_window_mode")
 	res_label.text = LocalizationManager.t("set_resolution")
@@ -170,8 +182,16 @@ func _make_panel_style() -> StyleBoxFlat:
 func _apply_styles() -> void:
 	main_panel.add_theme_stylebox_override("panel", _make_panel_style())
 	settings_panel.add_theme_stylebox_override("panel", _make_panel_style())
-	for b: Button in [resume_btn, settings_btn, restart_btn, menu_btn, back_btn, apply_display_btn]:
-		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 64.0 if GameManager.is_mobile_ui() else 56.0)
+	if resume_btn is HorrorMenuButton:
+		(resume_btn as HorrorMenuButton).configure_horror("01", LocalizationManager.t("btn_resume"), "ESC", true, false, 1.1)
+	if settings_btn is HorrorMenuButton:
+		(settings_btn as HorrorMenuButton).configure_horror("02", LocalizationManager.t("menu_settings"), "", false, false, 2.2)
+	if restart_btn is HorrorMenuButton:
+		(restart_btn as HorrorMenuButton).configure_horror("03", LocalizationManager.t("btn_restart"), "", false, false, 3.3)
+	if menu_btn is HorrorMenuButton:
+		(menu_btn as HorrorMenuButton).configure_horror("04", LocalizationManager.t("btn_main_menu"), "", false, true, 4.4)
+	for b: Button in [back_btn, apply_display_btn]:
+		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 58.0 if GameManager.is_mobile_ui() else 48.0)
 		var n: StyleBoxFlat = StyleBoxFlat.new()
 		n.bg_color = Color(0.08, 0.10, 0.13, 0.95)
 		n.border_color = Color("#4a525e")
@@ -310,7 +330,11 @@ func _build_mobile_controls() -> void:
 		prev_cb.name = "MobilePreviewCheck"
 		prev_cb.text = LocalizationManager.t("set_mobile_preview")
 		prev_cb.button_pressed = GameManager.mobile_preview_mode
-		prev_cb.toggled.connect(func(on: bool) -> void: GameManager.set_mobile_preview_mode(on))
+		prev_cb.toggled.connect(func(on: bool) -> void:
+			GameManager.set_mobile_preview_mode(on)
+			if _touch_customizer_btn != null:
+				_touch_customizer_btn.visible = GameManager.is_mobile_ui()
+		)
 		game_tab.add_child(prev_cb)
 	else:
 		var gyro_cb: CheckButton = CheckButton.new()
@@ -320,6 +344,27 @@ func _build_mobile_controls() -> void:
 			GameManager.set_mobile_settings(GameManager.touch_sensitivity, GameManager.touch_controls_scale, on, GameManager.mobile_fps_limit)
 		)
 		game_tab.add_child(gyro_cb)
+
+	_touch_customizer_btn = Button.new()
+	_touch_customizer_btn.name = "TouchCustomizerBtn"
+	_touch_customizer_btn.custom_minimum_size = Vector2(0, 44)
+	_touch_customizer_btn.text = LocalizationManager.t("set_touch_customizer_btn")
+	_touch_customizer_btn.visible = GameManager.is_mobile_ui()
+	var tsb: StyleBoxFlat = StyleBoxFlat.new()
+	tsb.bg_color = Color(0.18, 0.12, 0.04, 0.96)
+	tsb.border_color = Color("#d99b26")
+	tsb.set_border_width_all(1)
+	tsb.border_width_left = 3
+	tsb.set_content_margin_all(8)
+	_touch_customizer_btn.add_theme_stylebox_override("normal", tsb)
+	_touch_customizer_btn.pressed.connect(func() -> void:
+		var tcu: Node = get_tree().get_first_node_in_group("touch_size_customizer_ui")
+		if tcu != null and tcu.has_method("open_customizer"):
+			settings_panel.visible = false
+			main_panel.visible = false
+			tcu.call("open_customizer")
+	)
+	game_tab.add_child(_touch_customizer_btn)
 
 
 func open_from_os_pause() -> void:

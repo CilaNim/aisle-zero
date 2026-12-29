@@ -155,6 +155,8 @@ func _create_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transfor
 	mmi.multimesh = mm
 	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	add_child(mmi)
+	if GameManager.is_mobile_ui() and node_name != "MultiMesh_RackMetal" and node_name != "MultiMesh_RackTrim" and node_name != "MultiMesh_CeilingBeams":
+		mmi.visibility_range_end = 26.0
 	return mmi
 
 

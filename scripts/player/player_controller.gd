@@ -238,6 +238,7 @@ func _ready() -> void:
 	battery = max_battery
 	camera.current = true
 	camera.fov = float(GameManager.settings.get("fov", 78.0))
+	camera.far = 36.0 if GameManager.is_mobile_ui() else 75.0
 	_fl_yaw = rotation.y
 	_fl_pitch = _pitch
 	_prev_yaw = rotation.y
@@ -294,16 +295,19 @@ func _on_upgrades_changed() -> void:
 
 
 func apply_graphics_quality(quality: int) -> void:
+	var mobile: bool = GameManager.is_mobile_ui()
+	if camera != null:
+		camera.far = (30.0 if quality == 0 else 36.0) if mobile else 75.0
 	if flashlight != null:
 		flashlight.shadow_contact_shadows_allow = (quality == 2)
 	if _dust_particles != null:
 		if quality <= 0:
 			_dust_particles.emitting = false
 		elif quality == 1:
-			_dust_particles.amount = 16
+			_dust_particles.amount = 12 if mobile else 16
 			_dust_particles.emitting = true
 		else:
-			_dust_particles.amount = 32
+			_dust_particles.amount = 20 if mobile else 32
 			_dust_particles.emitting = true
 
 
@@ -965,7 +969,7 @@ func _update_flashlight(delta: float) -> void:
 		else:
 			_bounce_timer -= delta
 			if _bounce_timer <= 0.0:
-				_bounce_timer = 0.05
+				_bounce_timer = 0.066 if GameManager.is_mobile_ui() else 0.05
 				var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 				if space != null:
 					var orig: Vector3 = flashlight_pivot.global_position

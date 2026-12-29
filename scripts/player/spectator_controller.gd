@@ -35,6 +35,7 @@ func _ready() -> void:
 	spectator_camera = Camera3D.new()
 	spectator_camera.name = "SpectatorCamera"
 	spectator_camera.fov = 76.0
+	spectator_camera.far = 36.0 if GameManager.is_mobile_ui() else 75.0
 	spectator_camera.current = false
 	add_child(spectator_camera)
 

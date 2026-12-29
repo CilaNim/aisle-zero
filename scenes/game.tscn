@@ -23,6 +23,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/achievement_toast.tscn" id="21_at"]
 [ext_resource type="PackedScene" path="res://scenes/ui/mobile_controls_ui.tscn" id="22_mc"]
 [ext_resource type="Script" path="res://scripts/world/mobile_perf_governor.gd" id="23_mpg"]
+[ext_resource type="Script" path="res://scripts/world/zone_light_culler.gd" id="24_zlc"]
+[ext_resource type="PackedScene" path="res://scenes/ui/touch_size_customizer_ui.tscn" id="25_tcu"]
 
 [sub_resource type="GDScript" id="GDScript_game_root"]
 script/source = "extends Node3D
@@ -50,6 +52,7 @@ const PLAYER_SCENE: PackedScene = preload(\"res://scenes/player.tscn\")
 @onready var mobile_controls: MobileControlsUI = $UILayer/MobileControlsUI
 @onready var prewarmer: ShaderPrewarmer = $ShaderPrewarmer
 @onready var shift_events: ShiftEventController = $ShiftEventController
+@onready var zone_light_culler: ZoneLightCuller = $ZoneLightCuller
 
 var player: PlayerController = null
 var acoustic_sensor: AcousticSensor = null
@@ -115,6 +118,9 @@ func _ready() -> void:
 
 	if lighting_controller != null:
 		lighting_controller.apply_shift_decay(ShiftDecayData.get_decay_config(GameManager.shift_level), $WorldEnvironment)
+
+	if zone_light_culler != null:
+		zone_light_culler.register_scene_lights(self)
 
 	if entity != null and warehouse != null:
 		entity.call_deferred(\"adjust_patrol_points_for_obstacles\", warehouse.get_active_obstacles())
@@ -399,8 +405,13 @@ layer = 2
 
 [node name="AchievementToast" parent="UILayer" instance=ExtResource("21_at")]
 
+[node name="TouchSizeCustomizerUI" parent="UILayer" instance=ExtResource("25_tcu")]
+
 [node name="ShaderPrewarmer" type="CanvasLayer" parent="."]
 script = ExtResource("13_pw")
 
 [node name="MobilePerfGovernor" type="Node" parent="."]
 script = ExtResource("23_mpg")
+
+[node name="ZoneLightCuller" type="Node" parent="."]
+script = ExtResource("24_zlc")

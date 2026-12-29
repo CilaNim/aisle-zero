@@ -102,10 +102,22 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _parallax_target: Vector2 = Vector2.ZERO
 var _parallax_cur: Vector2 = Vector2.ZERO
 
+@onready var touch_customizer_ui: TouchSizeCustomizerUI = $TouchCustomizerLayer/TouchSizeCustomizerUI
+var _sway_cables: Array[Node3D] = []
 var _apparition_rig: Node3D = null
-var _apparition_state: int = 0  # 0=hidden, 1=staring, 2=retreating
-var _apparition_timer: float = 18.0
-var _apparition_base_z: float = -16.0
+var _apparition_jaw: Node3D = null
+var _apparition_head: Node3D = null
+var _apparition_state: int = 0  # 0=lurking z=-11.0, 1=fault flash z=-7.5
+var _apparition_timer: float = 12.0
+var _apparition_fault_light: OmniLight3D = null
+var _subtitle_glitch_timer: float = 9.0
+var _subtitle_glitch_active: float = 0.0
+var _subtitle_base_pos: Vector2 = Vector2.ZERO
+var _term_header_lbl: Label = null
+var _term_status_lbl: Label = null
+var _build_tag_lbl: Label = null
+var _oscilloscope: MenuOscilloscope = null
+var _touch_customizer_btn: Button = null
 var _selected_shift: int = 1
 var _mic_mode_opt: OptionButton = null
 var _mic_mode_lbl: Label = null
@@ -117,13 +129,20 @@ var _mic_status_lbl: Label = null
 
 func _ready() -> void:
 	_rng.randomize()
-	_apparition_timer = _rng.randf_range(18.0, 26.0)
+	_apparition_timer = _rng.randf_range(10.0, 17.0)
+	_subtitle_glitch_timer = _rng.randf_range(7.0, 12.0)
 	_selected_shift = clampi(GameManager.max_unlocked_shift, 1, 11 if GameManager.campaign_completed else 10)
 	GameManager.set_state(GameManager.GameState.MENU)
 	AudioManager.start_ambient()
+	if camera != null:
+		camera.far = 36.0 if GameManager.is_mobile_ui() else 75.0
+	if quit_btn != null:
+		quit_btn.visible = OS.get_name() != "iOS"
 
 	_build_background_corridor()
 	_build_apparition_rig()
+	_build_screen_atmosphere()
+	_configure_horror_buttons()
 	_load_logo()
 	_populate_display_options()
 	_apply_styles()
@@ -146,13 +165,6 @@ func _ready() -> void:
 	_connect_button_sfx(diff_night_btn)
 	_connect_button_sfx(prev_shift_btn)
 	_connect_button_sfx(next_shift_btn)
-	_connect_button_sfx(start_btn)
-	_connect_button_sfx(settings_btn)
-	_connect_button_sfx(briefing_btn)
-	_connect_button_sfx(dossier_btn)
-	_connect_button_sfx(mutators_btn)
-	_connect_button_sfx(achievements_btn)
-	_connect_button_sfx(quit_btn)
 	_connect_button_sfx(apply_display_btn)
 	_connect_button_sfx(close_settings_btn)
 	_connect_button_sfx(close_briefing_btn)
@@ -164,7 +176,6 @@ func _ready() -> void:
 	diff_night_btn.pressed.connect(_on_diff_selected.bind(GameManager.DifficultyPreset.NIGHTMARE))
 	prev_shift_btn.pressed.connect(_on_shift_step.bind(-1))
 	next_shift_btn.pressed.connect(_on_shift_step.bind(1))
-	_connect_button_sfx(coop_btn)
 	start_btn.pressed.connect(_on_start_pressed)
 	coop_btn.pressed.connect(_on_coop_pressed)
 	settings_btn.pressed.connect(_on_settings_pressed)
@@ -249,10 +260,17 @@ func _process(delta: float) -> void:
 		camera.rotation.x = _parallax_cur.x + sin(_sway_time * 0.41) * 0.004
 		camera.rotation.y = _parallax_cur.y + sin(_sway_time * 0.22) * 0.012
 
-	# Swaying hanging lamp
+	# Swaying hanging lamp & foreground cables
 	if lamp_pivot != null:
 		lamp_pivot.rotation.z = sin(_sway_time * 0.72) * 0.045
 		lamp_pivot.rotation.x = cos(_sway_time * 0.51) * 0.02
+	for i: int in range(_sway_cables.size()):
+		var cb: Node3D = _sway_cables[i]
+		if cb != null:
+			cb.rotation.z = sin(_sway_time * (0.62 + float(i) * 0.14) + float(i) * 1.7) * 0.055
+			cb.rotation.x = cos(_sway_time * (0.48 + float(i) * 0.11) + float(i) * 0.9) * 0.025
+
+	_update_subtitle_glitch(delta)
 
 	# Faulty ballast flicker (0.0 on Shift 01 = steady clean corridor!)
 	if _menu_flicker_mult <= 0.01 and _apparition_state != 1:
@@ -293,36 +311,67 @@ func _update_apparition(delta: float) -> void:
 		return
 	_apparition_timer -= delta
 	if _apparition_state == 0:
+		# Continuously visible lurking silhouette in dim corridor at z = -11.0
+		_apparition_rig.position = Vector3(-0.35, sin(_sway_time * 1.45) * 0.015, -11.0)
+		_apparition_rig.rotation = Vector3(0.0, PI + sin(_sway_time * 0.45) * 0.06, 0.0)
+		if _apparition_head != null:
+			_apparition_head.rotation.z = sin(_sway_time * 1.2) * 0.03
+			_apparition_head.rotation.x = 0.08 + sin(_sway_time * 1.9) * 0.025
+		if _apparition_jaw != null:
+			_apparition_jaw.rotation.x = 0.08 + absf(sin(_sway_time * 0.9)) * 0.04
+		if _apparition_fault_light != null:
+			_apparition_fault_light.light_energy = 0.0
 		if _apparition_timer <= 0.0:
 			_apparition_state = 1
-			_apparition_timer = 2.2
-			_apparition_base_z = _rng.randf_range(-18.0, -14.0)
-			_apparition_rig.position = Vector3(-0.35, 0.0, _apparition_base_z)
-			_apparition_rig.rotation = Vector3(0.0, PI, 0.0)
-			_apparition_rig.visible = true
+			_apparition_timer = 0.16
+			_apparition_rig.position = Vector3(-0.22, 0.0, -7.5)
+			_apparition_rig.rotation = Vector3(0.04, PI + _rng.randf_range(-0.08, 0.08), _rng.randf_range(-0.05, 0.05))
+			if _apparition_jaw != null:
+				_apparition_jaw.rotation.x = deg_to_rad(28.0)
+			if _apparition_head != null:
+				_apparition_head.rotation.z = _rng.randf_range(-0.18, 0.18)
+			if _apparition_fault_light != null:
+				_apparition_fault_light.light_energy = 3.2
+				_apparition_fault_light.position = Vector3(-0.22, 2.25, -6.7)
 			if signal_label != null:
-				signal_label.text = "SIGNAL: 71%"
-				signal_label.add_theme_color_override("font_color", Color(0.92, 0.32, 0.22, 0.92))
-			flicker_light.light_energy = 0.4
-			_flicker_timer = 0.08
+				signal_label.text = "SIGNAL: 43%"
+				signal_label.add_theme_color_override("font_color", Color(0.95, 0.20, 0.16, 0.96))
+			if _oscilloscope != null:
+				_oscilloscope.set_fault_spike(1.0)
+			flicker_light.light_energy = 0.25
+			fill_light.light_energy = 0.12
+			_flicker_timer = 0.16
+			AudioManager.play_sfx_2d("glass_slam", -16.0, _rng.randf_range(0.75, 0.92))
 	elif _apparition_state == 1:
-		# Subtle twitch while staring down the corridor
-		var head: Node3D = _apparition_rig.find_child("HeadPivot", true, false) as Node3D
-		if head != null:
-			head.rotation.z = sin(_sway_time * 9.0) * 0.06
-		if _apparition_timer <= 0.0:
-			_apparition_state = 2
-			_apparition_timer = 1.15
-	elif _apparition_state == 2:
-		_apparition_rig.position.x -= delta * 2.1
-		_apparition_rig.rotation.y = lerpf(_apparition_rig.rotation.y, PI + 0.65, minf(delta * 4.0, 1.0))
 		if _apparition_timer <= 0.0:
 			_apparition_state = 0
-			_apparition_rig.visible = false
-			_apparition_timer = _rng.randf_range(18.0, 26.0)
+			_apparition_timer = _rng.randf_range(10.0, 17.0)
+			_apparition_rig.position = Vector3(-0.35, 0.0, -11.0)
+			if _apparition_jaw != null:
+				_apparition_jaw.rotation.x = 0.08
+			if _apparition_fault_light != null:
+				_apparition_fault_light.light_energy = 0.0
 			if signal_label != null:
 				signal_label.text = "SIGNAL: 94%"
 				signal_label.add_theme_color_override("font_color", Color(0.45, 0.82, 0.56, 0.82))
+
+
+func _update_subtitle_glitch(delta: float) -> void:
+	if subtitle_label == null:
+		return
+	if _subtitle_glitch_active > 0.0:
+		_subtitle_glitch_active -= delta
+		subtitle_label.position.x = _subtitle_base_pos.x + _rng.randf_range(-4.0, 4.0)
+		subtitle_label.modulate = Color(1.0, 0.30, 0.25, 0.95)
+		if _subtitle_glitch_active <= 0.0:
+			subtitle_label.position.x = _subtitle_base_pos.x
+			subtitle_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	else:
+		_subtitle_glitch_timer -= delta
+		if _subtitle_glitch_timer <= 0.0:
+			_subtitle_base_pos = subtitle_label.position
+			_subtitle_glitch_active = 0.09
+			_subtitle_glitch_timer = _rng.randf_range(7.0, 12.0)
 
 
 func _update_clock() -> void:
@@ -463,20 +512,210 @@ func _build_background_corridor() -> void:
 	sign_lbl.outline_size = 12
 	bg_world.add_child(sign_lbl)
 
-	# Soft ambient dust with distance_fade from VFXFactory (capped at 16 for menu 60 FPS)
+	# Soft ambient dust with distance_fade from VFXFactory (capped at 12 mobile / 16 desktop)
 	var dust: GPUParticles3D = VFXFactory.create_ambient_dust_particles()
-	dust.amount = 16
+	dust.amount = 12 if GameManager.is_mobile_ui() else 16
 	dust.position = Vector3(0.0, 1.9, -4.5)
 	bg_world.add_child(dust)
+
+	# Foreground rusted security grate & 3 swaying overhead cables (MenuSwayCables)
+	var grate_mat: Material = ProceduralMaterials.get_material("dark_steel_trim")
+	var grate_root: Node3D = Node3D.new()
+	grate_root.name = "ForegroundSecurityGrate"
+	grate_root.position = Vector3(0.0, 0.0, -2.8)
+	var st_grate: SurfaceTool = SurfaceTool.new()
+	st_grate.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for gx: float in [-4.0, -3.4, -2.8, 2.8, 3.4, 4.0]:
+		var bxf: Transform3D = Transform3D(Basis.IDENTITY, Vector3(gx, 2.8, 0.0))
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = Vector3(0.06, 5.8, 0.06)
+		st_grate.append_from(bm, 0, bxf)
+	for gy: float in [1.1, 2.5, 3.9, 5.1]:
+		var bm_l: BoxMesh = BoxMesh.new()
+		bm_l.size = Vector3(2.0, 0.05, 0.05)
+		st_grate.append_from(bm_l, 0, Transform3D(Basis.IDENTITY, Vector3(-3.4, gy, 0.0)))
+		st_grate.append_from(bm_l, 0, Transform3D(Basis.IDENTITY, Vector3(3.4, gy, 0.0)))
+	var grate_mi: MeshInstance3D = MeshInstance3D.new()
+	grate_mi.mesh = st_grate.commit()
+	grate_mi.material_override = grate_mat
+	grate_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	grate_root.add_child(grate_mi)
+	bg_world.add_child(grate_root)
+
+	var cables_root: Node3D = Node3D.new()
+	cables_root.name = "MenuSwayCables"
+	bg_world.add_child(cables_root)
+	_sway_cables.clear()
+	var cable_defs: Array[Dictionary] = [
+		{"pos": Vector3(-1.8, 5.75, -3.8), "len": 2.35},
+		{"pos": Vector3(0.95, 5.75, -4.9), "len": 1.95},
+		{"pos": Vector3(2.15, 5.75, -3.4), "len": 2.65},
+	]
+	for idx: int in range(cable_defs.size()):
+		var cd: Dictionary = cable_defs[idx]
+		var pivot: Node3D = Node3D.new()
+		pivot.name = "CablePivot_%d" % idx
+		pivot.position = cd["pos"] as Vector3
+		var c_len: float = float(cd["len"])
+		var cm: CylinderMesh = CylinderMesh.new()
+		cm.top_radius = 0.022
+		cm.bottom_radius = 0.018
+		cm.height = c_len
+		cm.radial_segments = 6
+		var cmi: MeshInstance3D = MeshInstance3D.new()
+		cmi.mesh = cm
+		cmi.position = Vector3(0.0, -c_len * 0.5, 0.0)
+		cmi.material_override = grate_mat
+		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(cmi)
+		cables_root.add_child(pivot)
+		_sway_cables.append(pivot)
 
 
 func _build_apparition_rig() -> void:
 	_apparition_rig = MeshFactory.create_unit_00_rig()
 	_apparition_rig.name = "ApparitionUnit00"
-	_apparition_rig.position = Vector3(-0.35, 0.0, -16.0)
+	_apparition_rig.position = Vector3(-0.35, 0.0, -11.0)
 	_apparition_rig.rotation = Vector3(0.0, PI, 0.0)
-	_apparition_rig.visible = false
+	_apparition_rig.visible = true
+	_apparition_head = _apparition_rig.find_child("HeadPivot", true, false) as Node3D
+	_apparition_jaw = _apparition_rig.find_child("JawPivot", true, false) as Node3D
 	bg_world.add_child(_apparition_rig)
+	_apparition_fault_light = OmniLight3D.new()
+	_apparition_fault_light.name = "Unit00FaultSpark"
+	_apparition_fault_light.light_color = Color(0.95, 0.14, 0.10)
+	_apparition_fault_light.light_energy = 0.0
+	_apparition_fault_light.omni_range = 8.5
+	_apparition_fault_light.shadow_enabled = false
+	bg_world.add_child(_apparition_fault_light)
+
+
+func _build_screen_atmosphere() -> void:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "ScreenAtmosphereLayer"
+	layer.layer = 2
+	add_child(layer)
+
+	var root: Control = Control.new()
+	root.name = "AtmosphereRoot"
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+
+	# Edge dark vignette
+	var vig_tex: GradientTexture2D = GradientTexture2D.new()
+	vig_tex.width = 256
+	vig_tex.height = 144
+	vig_tex.fill = GradientTexture2D.FILL_RADIAL
+	vig_tex.fill_from = Vector2(0.5, 0.5)
+	vig_tex.fill_to = Vector2(1.0, 1.0)
+	var vig_grad: Gradient = Gradient.new()
+	vig_grad.set_color(0, Color(0.0, 0.0, 0.0, 0.0))
+	vig_grad.add_point(0.55, Color(0.01, 0.015, 0.025, 0.18))
+	vig_grad.set_color(vig_grad.get_point_count() - 1, Color(0.008, 0.01, 0.018, 0.72))
+	vig_tex.gradient = vig_grad
+	var vig_rect: TextureRect = TextureRect.new()
+	vig_rect.texture = vig_tex
+	vig_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vig_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	vig_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(vig_rect)
+
+	# Procedural corner glass cracks
+	var crack_sets: Array = [
+		[Vector2(0, 16), Vector2(46, 38), Vector2(88, 22), Vector2(138, 62)],
+		[Vector2(46, 38), Vector2(64, 92), Vector2(102, 128)],
+		[Vector2(1920, 48), Vector2(1852, 74), Vector2(1816, 46), Vector2(1772, 110)],
+		[Vector2(1852, 74), Vector2(1838, 134)],
+		[Vector2(1920, 1020), Vector2(1840, 990), Vector2(1796, 1044)],
+		[Vector2(0, 980), Vector2(68, 962), Vector2(114, 1026)],
+	]
+	for pts_arr: Array in crack_sets:
+		var line: Line2D = Line2D.new()
+		line.width = 1.4
+		line.default_color = Color(0.76, 0.84, 0.92, 0.22)
+		line.antialiased = true
+		var p_vec: PackedVector2Array = PackedVector2Array()
+		for pt: Vector2 in pts_arr:
+			p_vec.append(pt)
+		line.points = p_vec
+		root.add_child(line)
+
+	# Top telemetry bar
+	var top_bar: HBoxContainer = HBoxContainer.new()
+	top_bar.name = "TopTelemetryBar"
+	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar.offset_left = 44.0
+	top_bar.offset_top = 18.0
+	top_bar.offset_right = -420.0
+	top_bar.offset_bottom = 42.0
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_theme_constant_override("separation", 18)
+	root.add_child(top_bar)
+
+	_term_header_lbl = Label.new()
+	_term_header_lbl.add_theme_font_size_override("font_size", 13)
+	_term_header_lbl.add_theme_color_override("font_color", Color(0.85, 0.61, 0.15, 0.84))
+	_term_header_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(_term_header_lbl)
+
+	_term_status_lbl = Label.new()
+	_term_status_lbl.add_theme_font_size_override("font_size", 12)
+	_term_status_lbl.add_theme_color_override("font_color", Color(0.88, 0.28, 0.22, 0.82))
+	_term_status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(_term_status_lbl)
+
+	# Bottom-right 15 Hz oscilloscope + BUILD v4.5 tag
+	var bot_box: HBoxContainer = HBoxContainer.new()
+	bot_box.name = "BottomOscBox"
+	bot_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	bot_box.offset_left = -410.0
+	bot_box.offset_top = -104.0
+	bot_box.offset_right = -44.0
+	bot_box.offset_bottom = -70.0
+	bot_box.alignment = BoxContainer.ALIGNMENT_END
+	bot_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bot_box.add_theme_constant_override("separation", 12)
+	root.add_child(bot_box)
+
+	_oscilloscope = MenuOscilloscope.new()
+	_oscilloscope.name = "MenuOscilloscope"
+	bot_box.add_child(_oscilloscope)
+
+	_build_tag_lbl = Label.new()
+	_build_tag_lbl.add_theme_font_size_override("font_size", 12)
+	_build_tag_lbl.add_theme_color_override("font_color", Color(0.65, 0.72, 0.82, 0.78))
+	_build_tag_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_build_tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bot_box.add_child(_build_tag_lbl)
+
+
+func _configure_horror_buttons() -> void:
+	var h_start: HorrorMenuButton = start_btn as HorrorMenuButton
+	if h_start != null:
+		h_start.configure_horror("01", LocalizationManager.t("menu_start"), LocalizationManager.t("menu_meta_start"), true, false, 1.0)
+	var h_coop: HorrorMenuButton = coop_btn as HorrorMenuButton
+	if h_coop != null:
+		h_coop.configure_horror("02", LocalizationManager.t("menu_coop"), LocalizationManager.t("menu_meta_coop"), false, false, 2.1)
+	var h_dos: HorrorMenuButton = dossier_btn as HorrorMenuButton
+	if h_dos != null:
+		h_dos.configure_horror("03", LocalizationManager.t("menu_dossier", [GameManager.get_collected_lore_count()]), LocalizationManager.t("menu_meta_dossier"), false, false, 3.2)
+	var h_mut: HorrorMenuButton = mutators_btn as HorrorMenuButton
+	if h_mut != null:
+		h_mut.configure_horror("04", LocalizationManager.t("menu_mutators_btn", [0, 0]), LocalizationManager.t("menu_meta_mutators"), false, false, 4.3)
+	var h_ach: HorrorMenuButton = achievements_btn as HorrorMenuButton
+	if h_ach != null:
+		h_ach.configure_horror("05", LocalizationManager.t("menu_achievements_btn", [0, 12]), LocalizationManager.t("menu_meta_ach"), false, false, 5.4)
+	var h_brief: HorrorMenuButton = briefing_btn as HorrorMenuButton
+	if h_brief != null:
+		h_brief.configure_horror("06", LocalizationManager.t("menu_briefing"), LocalizationManager.t("menu_meta_briefing"), false, false, 6.5)
+	var h_set: HorrorMenuButton = settings_btn as HorrorMenuButton
+	if h_set != null:
+		h_set.configure_horror("07", LocalizationManager.t("menu_settings"), LocalizationManager.t("menu_meta_settings"), false, false, 7.6)
+	var h_quit: HorrorMenuButton = quit_btn as HorrorMenuButton
+	if h_quit != null:
+		h_quit.configure_horror("08", LocalizationManager.t("menu_quit"), LocalizationManager.t("menu_meta_quit"), false, true, 8.7)
 
 
 func _populate_display_options() -> void:
@@ -519,12 +758,33 @@ func refresh_texts() -> void:
 	diff_night_btn.text = LocalizationManager.t("diff_nightmare")
 	_sync_shift_selector_ui()
 	if coop_btn != null:
-		coop_btn.text = LocalizationManager.t("menu_coop")
+		if coop_btn is HorrorMenuButton:
+			(coop_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_coop"), LocalizationManager.t("menu_meta_coop"))
+		else:
+			coop_btn.text = LocalizationManager.t("menu_coop")
 	_refresh_mutator_ach_buttons()
 	_refresh_mic_texts()
-	settings_btn.text = LocalizationManager.t("menu_settings")
-	briefing_btn.text = LocalizationManager.t("menu_briefing")
-	quit_btn.text = LocalizationManager.t("menu_quit")
+	if _term_header_lbl != null:
+		_term_header_lbl.text = LocalizationManager.t("menu_term_header")
+	if _term_status_lbl != null:
+		_term_status_lbl.text = LocalizationManager.t("menu_term_status")
+	if _build_tag_lbl != null:
+		_build_tag_lbl.text = LocalizationManager.t("menu_build_tag")
+	if _touch_customizer_btn != null:
+		_touch_customizer_btn.text = LocalizationManager.t("set_touch_customizer_btn")
+		_touch_customizer_btn.visible = GameManager.is_mobile_ui()
+	if settings_btn is HorrorMenuButton:
+		(settings_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_settings"), LocalizationManager.t("menu_meta_settings"))
+	else:
+		settings_btn.text = LocalizationManager.t("menu_settings")
+	if briefing_btn is HorrorMenuButton:
+		(briefing_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_briefing"), LocalizationManager.t("menu_meta_briefing"))
+	else:
+		briefing_btn.text = LocalizationManager.t("menu_briefing")
+	if quit_btn is HorrorMenuButton:
+		(quit_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_quit"), LocalizationManager.t("menu_meta_quit"))
+	else:
+		quit_btn.text = LocalizationManager.t("menu_quit")
 	settings_title.text = LocalizationManager.t("menu_settings")
 	tabs.set_tab_title(0, LocalizationManager.t("tab_display"))
 	tabs.set_tab_title(1, LocalizationManager.t("tab_game_audio"))
@@ -617,15 +877,9 @@ func _apply_styles() -> void:
 	briefing_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#323d4d")))
 	dossier_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#323d4d")))
 
-	# Accent primary CTA button
-	start_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.20, 0.14, 0.05, 0.96), Color("#d99b26"), 12, 4))
-	start_btn.add_theme_stylebox_override("hover", _make_button_style(Color(0.30, 0.21, 0.07, 1.0), Color("#f5c256"), 12, 5))
-	start_btn.add_theme_stylebox_override("pressed", _make_button_style(Color(0.38, 0.25, 0.06, 1.0), Color("#ffd275"), 12, 5))
-	start_btn.add_theme_color_override("font_color", Color("#f5c256"))
-	start_btn.add_theme_color_override("font_hover_color", Color("#ffe09a"))
-
-	for btn: Button in [prev_shift_btn, next_shift_btn, coop_btn, settings_btn, briefing_btn, dossier_btn, mutators_btn, achievements_btn, quit_btn, apply_display_btn, close_settings_btn, close_briefing_btn, close_dossier_btn]:
-		btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 64.0 if GameManager.is_mobile_ui() else 50.0)
+	# Main left-column buttons use HorrorMenuButton shader; style industrial utility buttons
+	for btn: Button in [prev_shift_btn, next_shift_btn, apply_display_btn, close_settings_btn, close_briefing_btn, close_dossier_btn]:
+		btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 54.0 if GameManager.is_mobile_ui() else 44.0)
 		btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.065, 0.082, 0.11, 0.92), Color("#333f50"), 10, 2))
 		btn.add_theme_stylebox_override("hover", _make_button_style(Color(0.14, 0.115, 0.07, 0.96), Color("#d99b26"), 10, 4))
 		btn.add_theme_stylebox_override("pressed", _make_button_style(Color(0.22, 0.16, 0.06, 1.0), Color("#d99b26"), 10, 4))
@@ -727,19 +981,26 @@ func _sync_shift_selector_ui() -> void:
 		LocalizationManager.t(str(cfg.get("name_key", "shift_name_1"))),
 	]
 	var decay_cfg: Dictionary = ShiftDecayData.get_decay_config(_selected_shift)
-	ProceduralMaterials.apply_shift_decay(float(decay_cfg.get("decay_level", 0.0)), float(decay_cfg.get("bio_residue", 0.0)))
+	ProceduralMaterials.apply_shift_decay(maxf(float(decay_cfg.get("decay_level", 0.0)), 0.45), float(decay_cfg.get("bio_residue", 0.0)))
 	_menu_flicker_mult = float(decay_cfg.get("flicker_mult", 0.0))
 	var status_txt: String = LocalizationManager.t(str(decay_cfg.get("status_key", "decay_status_clean")))
 	if unlocked:
 		shift_mod_label.text = "%s\n%s" % [LocalizationManager.t(str(cfg.get("mod_key", "shift_mod_1"))), status_txt]
 		shift_mod_label.modulate = Color(0.75, 0.84, 0.92, 0.95)
 		start_btn.disabled = false
-		start_btn.text = LocalizationManager.t("menu_start_shift", [maxi(11, GameManager.best_shift_completed + 1) if _selected_shift >= 11 else _selected_shift])
+		var st_txt: String = LocalizationManager.t("menu_start_shift", [maxi(11, GameManager.best_shift_completed + 1) if _selected_shift >= 11 else _selected_shift])
+		if start_btn is HorrorMenuButton:
+			(start_btn as HorrorMenuButton).set_horror_texts(st_txt, LocalizationManager.t("menu_meta_start"))
+		else:
+			start_btn.text = st_txt
 	else:
 		shift_mod_label.text = LocalizationManager.t("menu_shift_locked", [_selected_shift - 1])
 		shift_mod_label.modulate = Color(0.92, 0.42, 0.36, 0.95)
 		start_btn.disabled = true
-		start_btn.text = LocalizationManager.t("menu_start")
+		if start_btn is HorrorMenuButton:
+			(start_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_start"), "LOCKED")
+		else:
+			start_btn.text = LocalizationManager.t("menu_start")
 	prev_shift_btn.disabled = _selected_shift <= 1
 	next_shift_btn.disabled = _selected_shift >= max_view
 
@@ -850,10 +1111,18 @@ func _on_close_modals() -> void:
 func _refresh_mutator_ach_buttons() -> void:
 	if mutators_btn != null:
 		var pct: int = GameManager.get_mutator_bonus_pct()
-		mutators_btn.text = LocalizationManager.t("menu_mutators_btn", [GameManager.active_mutators.size(), pct])
-		mutators_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.08, 0.10, 0.13, 0.95), Color("#d9655b") if pct > 0 else Color("#4a525e"), 8, 2 if pct > 0 else 1))
+		var m_txt: String = LocalizationManager.t("menu_mutators_btn", [GameManager.active_mutators.size(), pct])
+		if mutators_btn is HorrorMenuButton:
+			(mutators_btn as HorrorMenuButton).set_horror_texts(m_txt, "+%d%%" % pct if pct > 0 else LocalizationManager.t("menu_meta_mutators"))
+		else:
+			mutators_btn.text = m_txt
+			mutators_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.08, 0.10, 0.13, 0.95), Color("#d9655b") if pct > 0 else Color("#4a525e"), 8, 2 if pct > 0 else 1))
 	if achievements_btn != null:
-		achievements_btn.text = LocalizationManager.t("menu_achievements_btn", [GameManager.unlocked_achievements.size(), MutatorAchievementData.get_all_achievements().size()])
+		var a_txt: String = LocalizationManager.t("menu_achievements_btn", [GameManager.unlocked_achievements.size(), MutatorAchievementData.get_all_achievements().size()])
+		if achievements_btn is HorrorMenuButton:
+			(achievements_btn as HorrorMenuButton).set_horror_texts(a_txt, LocalizationManager.t("menu_meta_ach"))
+		else:
+			achievements_btn.text = a_txt
 
 
 func _build_mic_controls() -> void:
@@ -956,7 +1225,11 @@ func _build_mobile_controls() -> void:
 		prev_cb.name = "MobilePreviewCheck"
 		prev_cb.text = LocalizationManager.t("set_mobile_preview")
 		prev_cb.button_pressed = GameManager.mobile_preview_mode
-		prev_cb.toggled.connect(func(on: bool) -> void: GameManager.set_mobile_preview_mode(on))
+		prev_cb.toggled.connect(func(on: bool) -> void:
+			GameManager.set_mobile_preview_mode(on)
+			if _touch_customizer_btn != null:
+				_touch_customizer_btn.visible = GameManager.is_mobile_ui()
+		)
 		game_vbox.add_child(prev_cb)
 	else:
 		var sens_row: HBoxContainer = HBoxContainer.new()
@@ -985,8 +1258,8 @@ func _build_mobile_controls() -> void:
 		sc_row.add_child(sclbl)
 		var sc_sl: HSlider = HSlider.new()
 		sc_sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sc_sl.min_value = 0.80
-		sc_sl.max_value = 1.30
+		sc_sl.min_value = 0.65
+		sc_sl.max_value = 1.55
 		sc_sl.step = 0.05
 		sc_sl.value = GameManager.touch_controls_scale
 		sc_sl.value_changed.connect(func(v: float) -> void:
@@ -1003,10 +1276,28 @@ func _build_mobile_controls() -> void:
 		)
 		game_vbox.add_child(gyro_cb)
 
+	_touch_customizer_btn = Button.new()
+	_touch_customizer_btn.name = "TouchCustomizerBtn"
+	_touch_customizer_btn.custom_minimum_size = Vector2(0, 44)
+	_touch_customizer_btn.text = LocalizationManager.t("set_touch_customizer_btn")
+	_touch_customizer_btn.visible = GameManager.is_mobile_ui()
+	_touch_customizer_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.18, 0.12, 0.04, 0.96), Color("#d99b26"), 8, 3))
+	_touch_customizer_btn.add_theme_stylebox_override("hover", _make_button_style(Color(0.28, 0.18, 0.06, 1.0), Color("#f5c256"), 8, 3))
+	_touch_customizer_btn.pressed.connect(func() -> void:
+		if touch_customizer_ui != null:
+			settings_panel.visible = false
+			touch_customizer_ui.open_customizer()
+	)
+	game_vbox.add_child(_touch_customizer_btn)
+
 
 func _rebuild_dossier() -> void:
 	var count: int = GameManager.get_collected_lore_count()
-	dossier_btn.text = LocalizationManager.t("menu_dossier", [count])
+	var d_txt: String = LocalizationManager.t("menu_dossier", [count])
+	if dossier_btn is HorrorMenuButton:
+		(dossier_btn as HorrorMenuButton).set_horror_texts(d_txt, LocalizationManager.t("menu_meta_dossier"))
+	else:
+		dossier_btn.text = d_txt
 	dossier_title.text = LocalizationManager.t("dossier_title", [count])
 	dossier_overview.text = LoreDatabase.get_project_overview()
 	for c: Node in dossier_list.get_children():

@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/coop_lobby_ui.gd" id="1_clui"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area_margin.gd" id="2_sam"]
+[ext_resource type="Script" path="res://scripts/ui/horror_menu_button.gd" id="3_hmb"]
 
 [node name="CoopLobbyUI" type="PanelContainer"]
 visible = false
@@ -104,9 +105,11 @@ text = "LAN / 127.0.0.1 / playit.gg / Radmin VPN"
 autowrap_mode = 2
 
 [node name="OpenLobbyBtn" type="Button" parent="Margin/VBox/ConnectTabs/HostTab"]
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "ОТКРЫТЬ ЛОББИ"
+script = ExtResource("3_hmb")
 
 [node name="JoinTab" type="VBoxContainer" parent="Margin/VBox/ConnectTabs"]
 visible = false
@@ -141,9 +144,11 @@ size_flags_horizontal = 3
 text = "7777"
 
 [node name="JoinLobbyBtn" type="Button" parent="Margin/VBox/ConnectTabs/JoinTab"]
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "ПОДКЛЮЧИТЬСЯ"
+script = ExtResource("3_hmb")
 
 [node name="StatusLabel" type="Label" parent="Margin/VBox"]
 layout_mode = 2
@@ -165,16 +170,22 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="ReadyBtn" type="Button" parent="Margin/VBox/ActiveLobbyBox/ActionRow"]
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "ГОТОВ"
+script = ExtResource("3_hmb")
 
 [node name="StartCoopBtn" type="Button" parent="Margin/VBox/ActiveLobbyBox/ActionRow"]
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "НАЧАТЬ СМЕНУ"
+script = ExtResource("3_hmb")
 
 [node name="LeaveBtn" type="Button" parent="Margin/VBox/ActiveLobbyBox/ActionRow"]
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "ВЫЙТИ ИЗ ЛОББИ"
+script = ExtResource("3_hmb")

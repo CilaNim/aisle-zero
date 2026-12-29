@@ -141,10 +141,14 @@ static func _bake_pair(kind: String) -> Dictionary:
 			height_img.set_pixel(x, y, Color(height_v, height_v, height_v, 1.0))
 
 	orm_img.generate_mipmaps()
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		orm_img.compress(Image.COMPRESS_ETC2)
 	var orm_tex: ImageTexture = ImageTexture.create_from_image(orm_img)
 
 	height_img.bump_map_to_normal_map(bump_strength)
 	height_img.generate_mipmaps()
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		height_img.compress(Image.COMPRESS_ETC2)
 	var nrm_tex: ImageTexture = ImageTexture.create_from_image(height_img)
 
 	return {

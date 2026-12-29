@@ -64,6 +64,16 @@ var _pelengator_entity: Node3D = null
 var _pelengator_angle: float = 0.0
 var _pelengator_alpha: float = 0.0
 var _proto_timer: float = 0.0
+var _last_proto_str: String = ""
+var _last_fps_str: String = ""
+var _last_battery_pct: int = -1
+var _last_stamina_pct: int = -1
+var _last_noise_db: int = -999
+var _last_sensor_key: String = ""
+var _last_timer_sec: int = -1
+var _last_overload_sec: int = -1
+var _last_uv_state: int = -1
+var _last_carrying: int = -1
 var _mic_label: Label = null
 
 
@@ -103,6 +113,16 @@ func _ready() -> void:
 
 
 func refresh_texts() -> void:
+	_last_fps_str = ""
+	_last_battery_pct = -1
+	_last_stamina_pct = -1
+	_last_noise_db = -999
+	_last_sensor_key = ""
+	_last_timer_sec = -1
+	_last_overload_sec = -1
+	_last_uv_state = -1
+	_last_proto_str = ""
+	_last_carrying = -1
 	assist_badge.text = LocalizationManager.t("hud_assist_badge")
 	assist_badge.visible = GameManager.shift_level <= 1
 	carry_hint.text = LocalizationManager.t("hud_carry_hint")
@@ -207,7 +227,11 @@ func _process(delta: float) -> void:
 			_fps_timer = 0.25
 			_max_ms_display = _max_ms_window
 			_max_ms_window = cur_ms
-			fps_label.text = LocalizationManager.t("hud_fps_fmt", [Engine.get_frames_per_second(), _smooth_ms, _max_ms_display])
+			var fps_int: int = Engine.get_frames_per_second()
+			var next_fps_str: String = LocalizationManager.t("hud_fps_fmt", [fps_int, _smooth_ms, _max_ms_display])
+			if next_fps_str != _last_fps_str:
+				_last_fps_str = next_fps_str
+				fps_label.text = next_fps_str
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -336,8 +360,14 @@ func update_tactical_hud(is_uv: bool, flash_cd: float, breath_air: float, inspec
 func _refresh_flash_mode_label() -> void:
 	if flash_mode_label == null:
 		return
+	var uv_int: int = 1 if _tactical_is_uv else 0
+	var cd_int: int = 0 if _tactical_flash_cd <= 0.05 else int(ceil(_tactical_flash_cd))
+	if uv_int == _last_uv_state and cd_int == _last_overload_sec:
+		return
+	_last_uv_state = uv_int
+	_last_overload_sec = cd_int
 	var mode_txt: String = LocalizationManager.t("hud_flash_uv" if _tactical_is_uv else "hud_flash_white")
-	var over_txt: String = LocalizationManager.t("hud_flash_ready") if _tactical_flash_cd <= 0.05 else LocalizationManager.t("hud_flash_cd", [int(ceil(_tactical_flash_cd))])
+	var over_txt: String = LocalizationManager.t("hud_flash_ready") if cd_int == 0 else LocalizationManager.t("hud_flash_cd", [cd_int])
 	flash_mode_label.text = LocalizationManager.t("hud_flash_mode_line", [mode_txt, over_txt])
 	flash_mode_label.modulate = Color("#c89bff") if _tactical_is_uv else Color("#c2d1e5")
 
@@ -355,6 +385,10 @@ func _refresh_protocol_label() -> void:
 		"noise_alerts": int(GameManager.stats.get("noise_alerts", 0)),
 	}
 	var active_ok: bool = UpgradeProtocolData.evaluate_protocol(pid, stats_snap)
+	var proto_key: String = "%s|%d" % [pid, 1 if active_ok else 0]
+	if proto_key == _last_proto_str:
+		return
+	_last_proto_str = proto_key
 	var st_txt: String = LocalizationManager.t("hud_proto_active" if active_ok else "hud_proto_failed")
 	protocol_label.text = LocalizationManager.t("hud_proto_line", [pname, st_txt])
 	protocol_label.modulate = Color("#6be0ff") if active_ok else Color("#d9655b")
@@ -509,9 +543,11 @@ func update_countdown(remaining: float, active: bool) -> void:
 	countdown_panel.visible = active
 	if active:
 		var total_s: int = int(ceil(_countdown_remaining))
-		var mins: int = total_s / 60
-		var secs: int = total_s % 60
-		countdown_label.text = LocalizationManager.t("hud_countdown", [mins, secs])
+		if total_s != _last_timer_sec:
+			_last_timer_sec = total_s
+			var mins: int = total_s / 60
+			var secs: int = total_s % 60
+			countdown_label.text = LocalizationManager.t("hud_countdown", [mins, secs])
 
 
 func _make_hint_style(is_warning: bool) -> StyleBoxFlat:
@@ -556,28 +592,42 @@ func set_hold_progress(progress: float) -> void:
 
 func update_player_stats(stamina: float, battery: float, carrying: bool) -> void:
 	_last_battery = battery
-	stamina_bar.value = clampf(stamina, 0.0, 100.0)
-	battery_label.text = LocalizationManager.t("hud_battery", [int(round(battery))])
-	battery_label.modulate = Color("#d92626") if battery < 15.0 else Color("#d99b26")
-	carry_hint.visible = carrying
+	var st_pct: int = int(round(clampf(stamina, 0.0, 100.0)))
+	if st_pct != _last_stamina_pct:
+		_last_stamina_pct = st_pct
+		stamina_bar.value = float(st_pct)
+	var bat_pct: int = int(round(battery))
+	if bat_pct != _last_battery_pct:
+		_last_battery_pct = bat_pct
+		battery_label.text = LocalizationManager.t("hud_battery", [bat_pct])
+		battery_label.modulate = Color("#d92626") if bat_pct < 15 else Color("#d99b26")
+	var carry_i: int = 1 if carrying else 0
+	if carry_i != _last_carrying:
+		_last_carrying = carry_i
+		carry_hint.visible = carrying
 
 
 func update_acoustic_sensor(current_db: float, status_text: String, _danger_pulse: float) -> void:
 	_last_db = current_db
 	_last_status = status_text
-	noise_label.text = LocalizationManager.t("hud_noise", [int(round(current_db))])
-	var loc_status: String = LocalizationManager.t("sensor_" + status_text.to_lower())
-	sensor_label.text = LocalizationManager.t("hud_sensor", [loc_status])
-	match status_text:
-		"CLEAR":
-			sensor_label.modulate = Color("#7da188")
-		"SIGNAL":
-			sensor_label.modulate = Color("#d99b26")
-		"NEAR":
-			sensor_label.modulate = Color("#e06822")
-		"CRITICAL":
-			sensor_label.modulate = Color("#d92626")
-		"GLITCH":
-			sensor_label.modulate = Color("#ff6e40")
-		_:
-			sensor_label.modulate = Color("#cfd4db")
+	var db_int: int = int(round(current_db))
+	if db_int != _last_noise_db:
+		_last_noise_db = db_int
+		noise_label.text = LocalizationManager.t("hud_noise", [db_int])
+	if status_text != _last_sensor_key:
+		_last_sensor_key = status_text
+		var loc_status: String = LocalizationManager.t("sensor_" + status_text.to_lower())
+		sensor_label.text = LocalizationManager.t("hud_sensor", [loc_status])
+		match status_text:
+			"CLEAR":
+				sensor_label.modulate = Color("#7da188")
+			"SIGNAL":
+				sensor_label.modulate = Color("#d99b26")
+			"NEAR":
+				sensor_label.modulate = Color("#e06822")
+			"CRITICAL":
+				sensor_label.modulate = Color("#d92626")
+			"GLITCH":
+				sensor_label.modulate = Color("#ff6e40")
+			_:
+				sensor_label.modulate = Color("#cfd4db")

@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_mm"]
 [ext_resource type="Shader" path="res://shaders/aisle_zero_crt.gdshader" id="2_crt"]
@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/achievements_ui.tscn" id="5_aui"]
 [ext_resource type="PackedScene" path="res://scenes/ui/mutators_panel.tscn" id="6_mp"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area_margin.gd" id="7_sam"]
+[ext_resource type="Script" path="res://scripts/ui/horror_menu_button.gd" id="8_hmb"]
+[ext_resource type="PackedScene" path="res://scenes/ui/touch_size_customizer_ui.tscn" id="9_tcu"]
 
 [sub_resource type="Environment" id="Environment_menu"]
 background_mode = 1
@@ -466,52 +468,60 @@ horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="StartButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "НАЧАТЬ СМЕНУ"
+script = ExtResource("8_hmb")
 
 [node name="CoopButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "КООПЕРАТИВ (2–4)"
+script = ExtResource("8_hmb")
 
 [node name="SettingsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "НАСТРОЙКИ"
+script = ExtResource("8_hmb")
 
 [node name="BriefingButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "ИНСТРУКТАЖ"
+script = ExtResource("8_hmb")
 
 [node name="DossierButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "ДОСЬЕ (0/10)"
+script = ExtResource("8_hmb")
 
 [node name="MutatorsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "МУТАТОРЫ"
+script = ExtResource("8_hmb")
 
 [node name="AchievementsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "ДОСТИЖЕНИЯ (0/12)"
+script = ExtResource("8_hmb")
 
 [node name="QuitButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "ВЫХОД"
+script = ExtResource("8_hmb")
 
 [node name="RightArea" type="CenterContainer" parent="UI/Root/SafeMargin/Layout"]
 layout_mode = 2
@@ -955,3 +965,8 @@ layout_mode = 2
 
 [node name="AchievementToast" parent="UI/Root" instance=ExtResource("4_at")]
 layout_mode = 1
+
+[node name="TouchCustomizerLayer" type="CanvasLayer" parent="."]
+layer = 6
+
+[node name="TouchSizeCustomizerUI" parent="TouchCustomizerLayer" instance=ExtResource("9_tcu")]

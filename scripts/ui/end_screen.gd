@@ -65,10 +65,12 @@ func _apply_styles() -> void:
 	sb.set_corner_radius_all(2)
 	panel.add_theme_stylebox_override("panel", sb)
 
-	for b: Button in [primary_btn, gear_btn, menu_btn]:
-		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 56.0)
-		b.add_theme_stylebox_override("normal", _make_btn_style(Color(0.08, 0.10, 0.13, 0.95), Color("#4a525e")))
-		b.add_theme_stylebox_override("hover", _make_btn_style(Color(0.18, 0.13, 0.06, 0.96), Color("#d99b26")))
+	if primary_btn is HorrorMenuButton:
+		(primary_btn as HorrorMenuButton).configure_horror("01", "", "", true, false, 1.3)
+	if gear_btn is HorrorMenuButton:
+		(gear_btn as HorrorMenuButton).configure_horror("02", LocalizationManager.t("end_gear_btn"), "CR", false, false, 2.4)
+	if menu_btn is HorrorMenuButton:
+		(menu_btn as HorrorMenuButton).configure_horror("03", LocalizationManager.t("btn_main_menu"), "", false, true, 3.5)
 
 
 func _sync_difficulty_ui() -> void:
@@ -103,8 +105,14 @@ func refresh_texts() -> void:
 	if diff_caption != null:
 		diff_caption.text = LocalizationManager.t("end_diff_caption")
 	if gear_btn != null:
-		gear_btn.text = LocalizationManager.t("end_gear_btn")
-	menu_btn.text = LocalizationManager.t("btn_main_menu")
+		if gear_btn is HorrorMenuButton:
+			(gear_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("end_gear_btn"), "CR")
+		else:
+			gear_btn.text = LocalizationManager.t("end_gear_btn")
+	if menu_btn is HorrorMenuButton:
+		(menu_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("btn_main_menu"), "")
+	else:
+		menu_btn.text = LocalizationManager.t("btn_main_menu")
 	_sync_difficulty_ui()
 	if not _last_stats.is_empty():
 		_render_report(_last_victory, _last_stats)
@@ -149,13 +157,18 @@ func _render_report(victory: bool, stats: Dictionary) -> void:
 
 	if NetworkManager.is_online() and not NetworkManager.is_authority():
 		primary_btn.disabled = true
-		primary_btn.text = LocalizationManager.t("end_wait_host")
+		var w_txt: String = LocalizationManager.t("end_wait_host")
+		if primary_btn is HorrorMenuButton:
+			(primary_btn as HorrorMenuButton).set_horror_texts(w_txt, "WAIT")
+		else:
+			primary_btn.text = w_txt
 	else:
 		primary_btn.disabled = false
-		if victory:
-			primary_btn.text = LocalizationManager.t("end_next_shift", [level + 1])
+		var p_txt: String = LocalizationManager.t("end_next_shift", [level + 1]) if victory else LocalizationManager.t("end_retry")
+		if primary_btn is HorrorMenuButton:
+			(primary_btn as HorrorMenuButton).set_horror_texts(p_txt, "OK" if victory else "RETRY")
 		else:
-			primary_btn.text = LocalizationManager.t("end_retry")
+			primary_btn.text = p_txt
 
 	var elapsed: float = float(stats.get("elapsed_time", 0.0))
 	var mins: int = int(elapsed) / 60

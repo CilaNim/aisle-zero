@@ -18,121 +18,113 @@ uniform float decay_level : hint_range(0.0, 1.0) = 0.0;
 uniform float bio_residue_strength : hint_range(0.0, 1.0) = 0.0;
 uniform bool high_detail = true;
 
-varying vec3 v_world_pos;
-varying vec3 v_world_nrm;
+varying vec2 v_world_uv;
+varying float v_is_floor;
+varying float v_contact_ao;
+varying float v_dirt_factor;
+varying float v_bio_junction;
+varying float v_clean_rough;
 
 void vertex() {
-	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 an = abs(world_nrm);
+
+	// Branchless triplanar UV selection in vertex stage (saves per-pixel ALU on mobile TBDR)
+	float use_y = step(an.x, an.y) * step(an.z, an.y);
+	float use_x = (1.0 - use_y) * step(an.z, an.x);
+	float use_z = (1.0 - use_y) * (1.0 - use_x);
+	v_world_uv = world_pos.xz * use_y + world_pos.zy * use_x + world_pos.xy * use_z;
+	v_is_floor = step(0.7, world_nrm.y);
+	float is_wall = 1.0 - step(0.7, an.y);
+
+	// Contact AO at baseboard (< 0.42 m) and ceiling junction (> 6.05 m)
+	float bot_t = clamp(world_pos.y / 0.42, 0.0, 1.0);
+	float top_t = clamp((6.50 - world_pos.y) / 0.45, 0.0, 1.0);
+	float bot_ao = mix(1.0, mix(0.62, 1.0, bot_t * bot_t), is_wall * step(world_pos.y, 0.42));
+	float top_ao = mix(1.0, mix(0.68, 1.0, top_t * top_t), is_wall * step(6.05, world_pos.y));
+	v_contact_ao = bot_ao * top_ao;
+
+	// Progressive baseboard dampness factor (0.0 m on Shift 01 -> >= 1.35 m on Shift 10)
+	float d = clamp(decay_level, 0.0, 1.0);
+	float eff_dirt_h = max(0.001, mix(0.0, max(floor_dirt_height, 1.35), d));
+	float h = clamp(world_pos.y / eff_dirt_h, 0.0, 1.0);
+	v_dirt_factor = (1.0 - h) * (1.0 - h) * is_wall * step(0.01, eff_dirt_h * d);
+
+	v_bio_junction = clamp(1.0 - (world_pos.y / 1.15), 0.0, 1.0) * step(world_pos.y, 1.15);
+	v_clean_rough = mix(clamp(base_roughness * 0.86, 0.25, 0.85), 0.56, v_is_floor);
 }
 
 void fragment() {
-	vec3 an = abs(v_world_nrm);
-	vec2 w_uv;
-	if (an.y >= an.x && an.y >= an.z) {
-		w_uv = v_world_pos.xz;
-	} else if (an.x >= an.z) {
-		w_uv = v_world_pos.zy;
-	} else {
-		w_uv = v_world_pos.xy;
-	}
-
 	float d = clamp(decay_level, 0.0, 1.0);
-	vec4 orm1 = texture(orm_tex, w_uv * wear_scale);
+	vec4 orm1 = texture(orm_tex, v_world_uv * wear_scale);
 	float n1 = orm1.a;
-	float baked_ao = mix(0.76, 1.0, orm1.r);
+	float contact_ao = v_contact_ao * mix(0.76, 1.0, orm1.r);
 
-	// Clean bright epoxy/concrete on Shift 01 (d == 0.0) -> dark weathered surface by Shift 10 (d == 1.0)
+	// Clean dry concrete on Shift 01 -> weathered dark surface by Shift 10
 	float eff_grime = grime_strength * d;
-	vec3 clean_col = base_color.rgb * 1.24;
-	vec3 aged_col = base_color.rgb * mix(1.0, 0.62, d);
-	vec3 col = mix(clean_col, aged_col, d);
+	vec3 col = mix(base_color.rgb * 1.24, base_color.rgb * mix(1.0, 0.62, d), d);
 	col *= mix(1.0 - eff_grime * 0.36, 1.0 + eff_grime * 0.14, n1);
 
-	float clean_rough = (an.y > 0.7) ? 0.56 : clamp(base_roughness * 0.86, 0.25, 0.85);
-	float rough = mix(clean_rough, clamp(base_roughness * mix(0.84, 1.12, orm1.g) + d * 0.08, 0.05, 0.96), d);
+	float rough = mix(v_clean_rough, clamp(base_roughness * mix(0.84, 1.12, orm1.g) + d * 0.08, 0.05, 0.96), d);
 	float metal = base_metallic;
-	float contact_ao = baked_ao;
 
-	// Free corner contact AO at floor baseboard (< 0.42 m) and ceiling junction (> 6.05 m)
-	if (an.y < 0.7) {
-		if (v_world_pos.y < 0.42) {
-			float bot_t = clamp(v_world_pos.y / 0.42, 0.0, 1.0);
-			contact_ao *= mix(0.62, 1.0, bot_t * bot_t);
-		}
-		if (v_world_pos.y > 6.05) {
-			float top_t = clamp((6.50 - v_world_pos.y) / 0.45, 0.0, 1.0);
-			contact_ao *= mix(0.68, 1.0, top_t * top_t);
-		}
-	}
+	// Branchless concrete slab seams
+	float has_seam = step(0.001, seam_grid_scale);
+	vec2 g = fract(v_world_uv * max(seam_grid_scale, 0.001));
+	vec2 edge = min(g, 1.0 - g);
+	float seam_d = min(edge.x, edge.y);
+	float seam = (1.0 - smoothstep(0.004, 0.020, seam_d)) * has_seam;
+	float bevel = (1.0 - smoothstep(0.020, 0.055, seam_d)) * 0.09 * has_seam;
+	col *= (1.0 - seam * mix(0.22, 0.52, d) + bevel);
+	contact_ao *= (1.0 - seam * 0.18);
+	rough = clamp(rough + seam * mix(0.05, 0.16, d), 0.05, 1.0);
 
-	// Crisp concrete slab / panel seams (clean at d==0.0, darker and grittier as d rises)
-	if (seam_grid_scale > 0.001) {
-		vec2 g = fract(w_uv * seam_grid_scale);
-		vec2 edge = min(g, 1.0 - g);
-		float seam = 1.0 - smoothstep(0.004, 0.020, min(edge.x, edge.y));
-		float bevel = (1.0 - smoothstep(0.020, 0.055, min(edge.x, edge.y))) * 0.09;
-		col *= (1.0 - seam * mix(0.22, 0.52, d) + bevel);
-		contact_ao *= (1.0 - seam * 0.18);
-		rough = clamp(rough + seam * mix(0.05, 0.16, d), 0.05, 1.0);
-	}
+	// Branchless baseboard dampness
+	col *= mix(1.0, 0.42, v_dirt_factor * eff_grime * 1.2);
+	rough = mix(rough, max(0.26, rough * 0.58), v_dirt_factor * eff_grime);
 
-	// Progressive baseboard dampness & grime AO gradient (0.0 m on S01 -> 1.35 m on S10)
-	float eff_dirt_h = mix(0.0, max(floor_dirt_height, 1.35), d);
-	if (eff_dirt_h > 0.01 && v_world_pos.y < eff_dirt_h && an.y < 0.7) {
-		float h = clamp(v_world_pos.y / eff_dirt_h, 0.0, 1.0);
-		float damp = (1.0 - h) * (1.0 - h);
-		col *= mix(1.0, 0.42, damp * eff_grime * 1.2);
-		rough = mix(rough, max(0.26, rough * 0.58), damp * eff_grime);
-	}
-
+	// High-detail pass (strictly 1 extra normal sample; branchless inside fragment)
 	if (high_detail) {
-		float n2 = texture(orm_tex, w_uv * (wear_scale * 2.75) + vec2(0.37, 0.61)).a;
-		vec3 nrm_sample = texture(normal_tex, w_uv * (wear_scale * 1.65)).rgb;
+		float n2 = orm1.g;
+		vec3 nrm_sample = texture(normal_tex, v_world_uv * (wear_scale * 1.65)).rgb;
 		float cur_depth = normal_depth * mix(0.24, 1.18, d);
 
-		// Progressive rust / scuff / wear patches (zero on Shift 01)
-		float eff_wear = wear_strength * d;
-		float wear_mask = smoothstep(0.55 - d * 0.08, 0.87 - d * 0.06, n1 * 0.62 + n2 * 0.38) * eff_wear;
+		// Rust / scuff wear patches
+		float wear_mask = smoothstep(0.55 - d * 0.08, 0.87 - d * 0.06, n1 * 0.62 + n2 * 0.38) * (wear_strength * d);
 		col = mix(col, wear_tint.rgb, wear_mask);
 		rough = clamp(rough + (n2 - 0.5) * 0.22 * d + wear_mask * 0.16, 0.05, 1.0);
 
-		// Second-octave cracks and deep corrosion lines when decay_level > 0.35
-		if (d > 0.35) {
-			float c_t = smoothstep(0.35, 1.0, d);
-			float ridge = 1.0 - abs(n2 * 2.0 - 1.0);
-			float crack = smoothstep(0.85 - c_t * 0.08, 0.96, ridge) * c_t;
-			col *= (1.0 - crack * 0.60);
-			rough = clamp(rough + crack * 0.18, 0.05, 1.0);
-			cur_depth += crack * 0.48;
-		}
+		// Deep corrosion cracks (fade smoothly past d = 0.35)
+		float c_t = smoothstep(0.35, 1.0, d);
+		float ridge = 1.0 - abs(n2 * 2.0 - 1.0);
+		float crack = smoothstep(0.85 - c_t * 0.08, 0.96, ridge) * c_t;
+		col *= (1.0 - crack * 0.60);
+		rough = clamp(rough + crack * 0.18, 0.05, 1.0);
+		cur_depth += crack * 0.48;
 
-		// Wet puddles & oil slicks on upward floor surfaces (zero on Shift 01 -> crisp specular reflections later)
-		float eff_puddle = puddle_strength * d;
-		if (eff_puddle > 0.01 && v_world_nrm.y > 0.7) {
-			float p_field = n1 * 0.60 + n2 * 0.40;
-			float puddle_mask = smoothstep(0.54 - eff_puddle * 0.20, 0.72 - eff_puddle * 0.12, p_field);
-			col *= mix(1.0, 0.68, puddle_mask * eff_puddle);
-			rough = mix(rough, 0.10, clamp(puddle_mask * eff_puddle * 1.2, 0.0, 1.0));
-			metal = mix(metal, max(metal, 0.18), puddle_mask * eff_puddle * 0.55);
-			cur_depth *= (1.0 - puddle_mask * 0.90);
-		}
+		// Reflective wet puddles on floor (zero on Shift 01)
+		float eff_puddle = puddle_strength * d * v_is_floor;
+		float p_mask = smoothstep(0.54 - eff_puddle * 0.20, 0.72 - eff_puddle * 0.12, n1 * 0.60 + n2 * 0.40) * step(0.01, eff_puddle);
+		col *= mix(1.0, 0.68, p_mask * eff_puddle);
+		rough = mix(rough, 0.10, clamp(p_mask * eff_puddle * 1.2, 0.0, 1.0));
+		metal = mix(metal, max(metal, 0.18), p_mask * eff_puddle * 0.55);
+		cur_depth *= (1.0 - p_mask * 0.90);
 
-		// Dark glossy organic bio-vein residue near floor/wall junctions on late shifts
-		if (d > 0.65 && bio_residue_strength > 0.01 && v_world_pos.y < 1.15) {
-			float junction = clamp(1.0 - (v_world_pos.y / 1.15), 0.0, 1.0);
-			float vein = smoothstep(0.70, 0.90, (1.0 - abs(n1 * 2.0 - 1.0)) * 0.65 + n2 * 0.35);
-			float bio_m = vein * junction * bio_residue_strength * smoothstep(0.65, 1.0, d);
-			col = mix(col, vec3(0.08, 0.018, 0.02), bio_m * 0.85);
-			rough = mix(rough, 0.14, bio_m);
-		}
+		// Organic bio-vein residue near junctions on late shifts
+		float bio_t = smoothstep(0.65, 1.0, d) * bio_residue_strength * v_bio_junction;
+		float vein = smoothstep(0.70, 0.90, (1.0 - abs(n1 * 2.0 - 1.0)) * 0.65 + n2 * 0.35);
+		float bio_m = vein * bio_t;
+		col = mix(col, vec3(0.08, 0.018, 0.02), bio_m * 0.85);
+		rough = mix(rough, 0.14, bio_m);
 
 		NORMAL_MAP = nrm_sample;
 		NORMAL_MAP_DEPTH = cur_depth;
 	}
 
-	// Subtle cool blue-steel shading cast under AgX for warm/cold horror contrast
-	col = mix(col * vec3(0.95, 0.98, 1.04), col, smoothstep(0.06, 0.38, dot(col, vec3(0.299, 0.587, 0.114))));
+	// Cool blue-steel shadow cast under AgX
+	float luma = dot(col, vec3(0.299, 0.587, 0.114));
+	col = mix(col * vec3(0.95, 0.98, 1.04), col, smoothstep(0.06, 0.38, luma));
 
 	ALBEDO = col * contact_ao;
 	ROUGHNESS = rough;

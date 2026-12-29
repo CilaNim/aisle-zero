@@ -79,10 +79,19 @@ func _apply_styles() -> void:
 
 	var bn: StyleBoxFlat = _make_btn_style(Color(0.07, 0.10, 0.14, 0.95), Color("#3f5569"), 10)
 	var bh: StyleBoxFlat = _make_btn_style(Color(0.11, 0.18, 0.24, 0.98), Color("#24b8d6"), 10)
-	for b: Button in [close_btn, host_open_btn, join_btn, ready_btn, start_coop_btn, leave_btn]:
-		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 56.0)
-		b.add_theme_stylebox_override("normal", bn)
-		b.add_theme_stylebox_override("hover", bh)
+	close_btn.custom_minimum_size.y = maxf(close_btn.custom_minimum_size.y, 44.0)
+	close_btn.add_theme_stylebox_override("normal", bn)
+	close_btn.add_theme_stylebox_override("hover", bh)
+	if host_open_btn is HorrorMenuButton:
+		(host_open_btn as HorrorMenuButton).configure_horror("01", LocalizationManager.t("coop_open_btn"), "HOST", true, false, 1.5)
+	if join_btn is HorrorMenuButton:
+		(join_btn as HorrorMenuButton).configure_horror("02", LocalizationManager.t("coop_join_btn"), "JOIN", true, false, 2.5)
+	if ready_btn is HorrorMenuButton:
+		(ready_btn as HorrorMenuButton).configure_horror("RD", LocalizationManager.t("coop_ready_on"), "", false, false, 3.5)
+	if start_coop_btn is HorrorMenuButton:
+		(start_coop_btn as HorrorMenuButton).configure_horror("GO", LocalizationManager.t("coop_start_btn"), "HOST", true, false, 4.5)
+	if leave_btn is HorrorMenuButton:
+		(leave_btn as HorrorMenuButton).configure_horror("EX", LocalizationManager.t("coop_leave_btn"), "", false, true, 5.5)
 
 
 func open_lobby() -> void:
@@ -102,13 +111,33 @@ func refresh_texts() -> void:
 	host_diff_label.text = LocalizationManager.t("coop_diff_label")
 	host_port_label.text = LocalizationManager.t("coop_port_label")
 	host_hint_label.text = LocalizationManager.t("coop_host_hint")
-	host_open_btn.text = LocalizationManager.t("coop_open_btn")
+	var op_txt: String = LocalizationManager.t("coop_open_btn")
+	if host_open_btn is HorrorMenuButton:
+		(host_open_btn as HorrorMenuButton).set_horror_texts(op_txt, "HOST")
+	else:
+		host_open_btn.text = op_txt
 	join_ip_label.text = LocalizationManager.t("coop_ip_label")
 	join_port_label.text = LocalizationManager.t("coop_port_label")
-	join_btn.text = LocalizationManager.t("coop_join_btn")
-	ready_btn.text = LocalizationManager.t("coop_ready_off" if _local_ready else "coop_ready_on")
-	start_coop_btn.text = LocalizationManager.t("coop_start_btn")
-	leave_btn.text = LocalizationManager.t("coop_leave_btn")
+	var jn_txt: String = LocalizationManager.t("coop_join_btn")
+	if join_btn is HorrorMenuButton:
+		(join_btn as HorrorMenuButton).set_horror_texts(jn_txt, "JOIN")
+	else:
+		join_btn.text = jn_txt
+	var rd_txt: String = LocalizationManager.t("coop_ready_off" if _local_ready else "coop_ready_on")
+	if ready_btn is HorrorMenuButton:
+		(ready_btn as HorrorMenuButton).set_horror_texts(rd_txt, "OK" if _local_ready else "")
+	else:
+		ready_btn.text = rd_txt
+	var sc_txt: String = LocalizationManager.t("coop_start_btn")
+	if start_coop_btn is HorrorMenuButton:
+		(start_coop_btn as HorrorMenuButton).set_horror_texts(sc_txt, "HOST")
+	else:
+		start_coop_btn.text = sc_txt
+	var lv_txt: String = LocalizationManager.t("coop_leave_btn")
+	if leave_btn is HorrorMenuButton:
+		(leave_btn as HorrorMenuButton).set_horror_texts(lv_txt, "")
+	else:
+		leave_btn.text = lv_txt
 
 	var prev_s: int = host_shift_opt.selected
 	host_shift_opt.clear()
@@ -171,7 +200,11 @@ func _on_host_config_changed(_idx: int) -> void:
 func _on_ready_toggled() -> void:
 	_local_ready = not _local_ready
 	NetworkManager.set_local_ready(_local_ready)
-	ready_btn.text = LocalizationManager.t("coop_ready_off" if _local_ready else "coop_ready_on")
+	var rd_txt: String = LocalizationManager.t("coop_ready_off" if _local_ready else "coop_ready_on")
+	if ready_btn is HorrorMenuButton:
+		(ready_btn as HorrorMenuButton).set_horror_texts(rd_txt, "OK" if _local_ready else "")
+	else:
+		ready_btn.text = rd_txt
 
 
 func _on_start_coop_pressed() -> void:

@@ -46,6 +46,8 @@ const SOUND_NAMES: Array[String] = [
 	"sentinel_alarm",
 	"drone_disable",
 	"vent_crawl_grate",
+	"ui_horror_hover",
+	"ui_horror_press",
 ]
 
 const OCCLUDED_SFX_NAMES: Array[String] = [

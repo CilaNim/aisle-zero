@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="1_pm"]
+[ext_resource type="Script" path="res://scripts/ui/horror_menu_button.gd" id="2_hmb"]
 
 [node name="PauseMenu" type="Control"]
 process_mode = 3
@@ -60,24 +61,32 @@ text = "СМЕНА 01 // СТАНДАРТ"
 horizontal_alignment = 1
 
 [node name="ResumeButton" type="Button" parent="Center/PausePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "ПРОДОЛЖИТЬ"
+script = ExtResource("2_hmb")
 
 [node name="SettingsButton" type="Button" parent="Center/PausePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "НАСТРОЙКИ"
+script = ExtResource("2_hmb")
 
 [node name="RestartButton" type="Button" parent="Center/PausePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "ЗАНОВО"
+script = ExtResource("2_hmb")
 
 [node name="MenuButton" type="Button" parent="Center/PausePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "В ГЛАВНОЕ МЕНЮ"
+script = ExtResource("2_hmb")
 
 [node name="SettingsPanel" type="PanelContainer" parent="Center"]
 visible = false
