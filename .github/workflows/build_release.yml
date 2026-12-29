@@ -82,7 +82,7 @@ jobs:
         run: |
           mkdir -p build/android "$HOME/.android"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/release.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$HOME/.android/release.keystore"
             KS_PATH="$HOME/.android/release.keystore"
             KS_USER="${ANDROID_KEY_ALIAS}"
             KS_PASS="${ANDROID_KEYSTORE_PASSWORD}"
