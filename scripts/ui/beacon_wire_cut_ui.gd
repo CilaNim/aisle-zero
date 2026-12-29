@@ -135,7 +135,7 @@ func cut_wire(color_id: String) -> bool:
 	var req: Array = WIRE_TABLE.get(_series, ["blue", "red"]) as Array
 	if _cut_step < req.size() and str(req[_cut_step]) == color_id:
 		if _sfx_handle != -1:
-			AudioManager.stop_managed_sfx(_sfx_handle, 0.04)
+			AudioManager.stop_managed_sfx(_sfx_handle, 0.0)
 		_sfx_handle = AudioManager.play_managed_sfx("wire_snip_cut", Vector3.ZERO, true, false, -2.0)
 		_feedback_timer = get_cut_feedback_duration()
 		if _cut_buttons.has(color_id):
@@ -157,7 +157,7 @@ func cut_wire(color_id: String) -> bool:
 		status_label.modulate = Color("#5fd987")
 		return true
 	if _sfx_handle != -1:
-		AudioManager.stop_managed_sfx(_sfx_handle, 0.04)
+		AudioManager.stop_managed_sfx(_sfx_handle, 0.0)
 	_sfx_handle = AudioManager.play_managed_sfx("wire_short_zap", Vector3.ZERO, true, false, 0.0)
 	_feedback_timer = get_zap_feedback_duration()
 	status_label.text = LocalizationManager.t("wire_cut_wrong")

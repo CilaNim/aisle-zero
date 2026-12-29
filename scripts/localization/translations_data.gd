@@ -676,7 +676,7 @@ const RU: Dictionary = {
 	"set_touch_customizer_btn": "РАЗМЕР КНОПОК",
 	"menu_term_header": "VECTRA TERMINAL #09 // AISLE ZERO",
 	"menu_term_status": "СВЯЗЬ НЕСТАБИЛЬНА • НЕ СМОТРИТЕ В КАМЕРУ",
-	"menu_build_tag": "BUILD v5.5.1 // VECTRA OS",
+	"menu_build_tag": "BUILD v5.6.0 // VECTRA OS",
 	"menu_meta_start": "START",
 	"menu_meta_coop": "ENET",
 	"menu_meta_dossier": "LOG",
@@ -802,6 +802,13 @@ const RU: Dictionary = {
 	"relay_err_rate_limit": "Сервер перегружен, попробуйте чуть позже.",
 	"relay_err_host_disc": "Хост отключился. Комната закрыта.",
 	"relay_err_timeout": "Таймаут подключения к Relay-серверу.",
+	# v5.6 Camera Touch Block Zone (RU)
+	"set_cam_block_zone": "ЗОНА БЛОКИРОВКИ КАМЕРЫ",
+	"cam_zone_left_half": "ЛЕВАЯ ЧАСТЬ (50%)",
+	"cam_zone_left_wide": "ЛЕВАЯ ШИРОКАЯ (60%)",
+	"cam_zone_right_half": "ПРАВАЯ ЧАСТЬ (50%)",
+	"cam_zone_controls_only": "ТОЛЬКО КНОПКИ",
+	"tcustom_cam_locked": "КАМЕРА ОТКЛЮЧЕНА",
 	"gfx_max_fps_turbo": "МАКС. FPS (ТУРБО)",
 }
 
@@ -1480,7 +1487,7 @@ const EN: Dictionary = {
 	"set_touch_customizer_btn": "BUTTON SIZE",
 	"menu_term_header": "VECTRA TERMINAL #09 // AISLE ZERO",
 	"menu_term_status": "LINK UNSTABLE • DO NOT STARE INTO CAMERA",
-	"menu_build_tag": "BUILD v5.5.1 // VECTRA OS",
+	"menu_build_tag": "BUILD v5.6.0 // VECTRA OS",
 	"menu_meta_start": "START",
 	"menu_meta_coop": "ENET",
 	"menu_meta_dossier": "LOG",
@@ -1606,5 +1613,12 @@ const EN: Dictionary = {
 	"relay_err_rate_limit": "Relay server busy, try again shortly.",
 	"relay_err_host_disc": "Host disconnected. Room closed.",
 	"relay_err_timeout": "Connection to Relay server timed out.",
+	# v5.6 Camera Touch Block Zone (EN)
+	"set_cam_block_zone": "CAMERA BLOCK ZONE",
+	"cam_zone_left_half": "LEFT HALF (50%)",
+	"cam_zone_left_wide": "LEFT WIDE (60%)",
+	"cam_zone_right_half": "RIGHT HALF (50%)",
+	"cam_zone_controls_only": "CONTROLS ONLY",
+	"tcustom_cam_locked": "CAMERA LOCKED",
 	"gfx_max_fps_turbo": "MAX FPS (TURBO)",
 }

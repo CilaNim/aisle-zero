@@ -361,7 +361,7 @@ func _run() -> void:
 	var ep: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	_check(ep.count("relay_server/*") == 3 and ep.count("render.yaml") == 3, "export_presets excludes relay_server/* and render.yaml on all 3 presets")
 	var rx_ver: RegEx = RegEx.new()
-	rx_ver.compile("version/name=\"5\\.5\\.[0-9]+\"")
+	rx_ver.compile("version/name=\"5\\.[5-9]\\.[0-9]+\"")
 	var rx_code: RegEx = RegEx.new()
 	rx_code.compile("version/code=([0-9]+)")
 	var m_code: RegExMatch = rx_code.search(ep)

@@ -34,6 +34,9 @@ const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/ui/mobile_contr
 var _own_preview: MobileControlsUI = null
 var _external_preview: MobileControlsUI = null
 var _syncing: bool = false
+var _zone_row: HBoxContainer = null
+var _zone_lbl: Label = null
+var _zone_opt: OptionButton = null
 
 
 func _ready() -> void:
@@ -61,6 +64,7 @@ func _ready() -> void:
 		sl.focus_mode = Control.FOCUS_NONE
 		sl.scrollable = true
 	GameManager.apply_mobile_touch_sizing(self)
+	_build_zone_selector()
 
 	preset_compact_btn.pressed.connect(func() -> void: _on_preset("compact"))
 	preset_std_btn.pressed.connect(func() -> void: _on_preset("standard"))
@@ -131,6 +135,44 @@ func refresh_texts() -> void:
 	op_lbl.text = LocalizationManager.t("tcustom_opacity")
 	reset_btn.text = LocalizationManager.t("tcustom_reset")
 	done_btn.text = LocalizationManager.t("tcustom_done")
+	if _zone_lbl != null:
+		_zone_lbl.text = LocalizationManager.t("set_cam_block_zone")
+	if _zone_opt != null:
+		var prev_z: int = GameManager.touch_camera_block_zone
+		_zone_opt.clear()
+		_zone_opt.add_item(LocalizationManager.t("cam_zone_left_half"), 0)
+		_zone_opt.add_item(LocalizationManager.t("cam_zone_left_wide"), 1)
+		_zone_opt.add_item(LocalizationManager.t("cam_zone_right_half"), 2)
+		_zone_opt.add_item(LocalizationManager.t("cam_zone_controls_only"), 3)
+		_zone_opt.select(clampi(prev_z, 0, 3))
+
+
+func _build_zone_selector() -> void:
+	var vb: VBoxContainer = card.get_node_or_null("Margin/VBox") as VBoxContainer
+	if vb == null or _zone_opt != null:
+		return
+	_zone_row = HBoxContainer.new()
+	_zone_row.name = "CamBlockZoneRow"
+	_zone_row.add_theme_constant_override("separation", 10)
+	_zone_lbl = Label.new()
+	_zone_lbl.custom_minimum_size = Vector2(210, 0)
+	_zone_lbl.text = LocalizationManager.t("set_cam_block_zone")
+	_zone_row.add_child(_zone_lbl)
+	_zone_opt = OptionButton.new()
+	_zone_opt.name = "CamBlockZoneOpt"
+	_zone_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_zone_opt.custom_minimum_size.y = 48.0
+	_zone_opt.focus_mode = Control.FOCUS_NONE
+	_zone_opt.item_selected.connect(func(idx: int) -> void:
+		if _syncing:
+			return
+		GameManager.set_touch_camera_block_zone(idx)
+	)
+	_zone_row.add_child(_zone_opt)
+	var act_row: Node = vb.get_node_or_null("ActionRow")
+	vb.add_child(_zone_row)
+	if act_row != null:
+		vb.move_child(_zone_row, act_row.get_index())
 
 
 func _sync_from_game_manager() -> void:
@@ -139,6 +181,8 @@ func _sync_from_game_manager() -> void:
 	joy_slider.value = GameManager.touch_joystick_scale
 	act_slider.value = GameManager.touch_action_scale
 	op_slider.value = GameManager.touch_buttons_opacity
+	if _zone_opt != null:
+		_zone_opt.select(clampi(GameManager.touch_camera_block_zone, 0, 3))
 	_update_value_labels()
 	_syncing = false
 

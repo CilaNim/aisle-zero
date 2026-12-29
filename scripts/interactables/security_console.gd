@@ -98,7 +98,7 @@ func _build_radar_viewport() -> void:
 	radar_viewport.size = Vector2i(256, 192)
 	radar_viewport.disable_3d = true
 	radar_viewport.transparent_bg = false
-	radar_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	radar_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(radar_viewport)
 
 	_radar_drawer = _RadarDraw2D.new()
@@ -169,6 +169,8 @@ func _process(delta: float) -> void:
 		var p_pos: Vector3 = _cached_player.global_position if (_cached_player != null and is_instance_valid(_cached_player)) else Vector3(42.0, 0.0, 42.0)
 		if not is_player_in_security_post(p_pos):
 			last_radar_updated = false
+			if radar_viewport != null and radar_viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+				radar_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 			return
 		last_radar_updated = true
 		if _radar_drawer != null:

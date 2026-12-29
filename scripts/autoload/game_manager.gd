@@ -3,11 +3,12 @@ extends Node
 enum GameState { MENU, PLAYING, PAUSED, MINIGAME, JUMPSCARE, VICTORY, GAME_OVER }
 enum DifficultyPreset { EASY, STANDARD, HARD, NIGHTMARE }
 enum GraphicsQuality { LOW, MEDIUM, HIGH }
+enum CameraBlockZone { LEFT_HALF = 0, LEFT_WIDE = 1, RIGHT_HALF = 2, CONTROLS_ONLY = 3 }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const DEFAULT_RELAY_URL: String = "wss://aisle-zero-relay.onrender.com/ws"
-const APP_VERSION: String = "5.5.1"
-const APP_VERSION_CODE: int = 5501
+const APP_VERSION: String = "5.6.0"
+const APP_VERSION_CODE: int = 5600
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -140,6 +141,8 @@ var touch_controls_scale: float = 1.10
 var touch_joystick_scale: float = 1.15
 var touch_action_scale: float = 1.15
 var touch_buttons_opacity: float = 0.68
+var touch_camera_block_zone: int = 0
+var show_fps_counter: bool = true
 var gyro_aim: bool = false
 var mobile_fps_limit: int = 60
 var dynamic_res_enabled: bool = true
@@ -180,7 +183,7 @@ var settings: Dictionary = {
 	"ui_scale": 1.0,
 	"graphics_quality": 1,
 	"fps_limit": 60,
-	"show_fps": false,
+	"show_fps": true,
 	"gfx_lighting_quality": 1,
 	"gfx_shadows_mode": 2,
 	"gfx_shadow_resolution": 1024,
@@ -264,6 +267,20 @@ func set_mobile_settings(sens: float, ctrl_scale: float, gyro: bool, fps_cap: in
 func set_detailed_perf_overlay(enabled: bool) -> void:
 	detailed_perf_overlay = enabled
 	save_settings()
+
+
+func set_show_fps(enabled: bool) -> void:
+	show_fps_counter = enabled
+	settings["show_fps"] = enabled
+	save_settings()
+	if get_tree() != null:
+		get_tree().call_group("hud_ui", "refresh_fps_visibility")
+
+
+func set_touch_camera_block_zone(zone: int) -> void:
+	touch_camera_block_zone = clampi(zone, 0, 3)
+	save_settings()
+	touch_layout_changed.emit()
 
 
 func set_touch_layout(ctrl_scale: float, joy_scale: float, act_scale: float, opacity: float) -> void:
@@ -459,7 +476,8 @@ func load_settings() -> void:
 		settings["graphics_quality"] = clampi(int(cfg.get_value("display", "graphics_quality", 1)), 0, 2)
 		var saved_fps: int = int(cfg.get_value("display", "fps_limit", 60))
 		settings["fps_limit"] = saved_fps if (saved_fps == 60 or saved_fps == 120 or saved_fps == 0) else 60
-		settings["show_fps"] = bool(cfg.get_value("display", "show_fps", false))
+		settings["show_fps"] = bool(cfg.get_value("display", "show_fps", true))
+		show_fps_counter = bool(settings["show_fps"])
 		detailed_perf_overlay = bool(cfg.get_value("display", "detailed_perf_overlay", false))
 		var saved_diff: int = int(cfg.get_value("settings", "difficulty_preset", int(DifficultyPreset.STANDARD)))
 		current_difficulty = clampi(saved_diff, int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
@@ -476,6 +494,7 @@ func load_settings() -> void:
 		touch_joystick_scale = clampf(float(cfg.get_value("mobile", "touch_joystick_scale", 1.15)), 0.85, 1.80)
 		touch_action_scale = clampf(float(cfg.get_value("mobile", "touch_action_scale", 1.15)), 0.85, 1.80)
 		touch_buttons_opacity = clampf(float(cfg.get_value("mobile", "touch_buttons_opacity", 0.68)), 0.30, 0.95)
+		touch_camera_block_zone = clampi(int(cfg.get_value("mobile", "touch_camera_block_zone", 0)), 0, 3)
 		gyro_aim = bool(cfg.get_value("mobile", "gyro_aim", false))
 		var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
 		mobile_fps_limit = 30 if m_fps <= 30 else (120 if m_fps >= 120 else 60)
@@ -527,7 +546,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "ui_scale", float(settings.get("ui_scale", 1.0)))
 	cfg.set_value("display", "graphics_quality", int(settings.get("graphics_quality", 1)))
 	cfg.set_value("display", "fps_limit", int(settings.get("fps_limit", 60)))
-	cfg.set_value("display", "show_fps", bool(settings.get("show_fps", false)))
+	cfg.set_value("display", "show_fps", bool(settings.get("show_fps", true)))
 	cfg.set_value("display", "detailed_perf_overlay", detailed_perf_overlay)
 	cfg.set_value("progress", "first_shift_completed", first_shift_completed)
 	cfg.set_value("progress", "best_shift_completed", best_shift_completed)
@@ -550,6 +569,7 @@ func save_settings() -> void:
 	cfg.set_value("mobile", "touch_joystick_scale", touch_joystick_scale)
 	cfg.set_value("mobile", "touch_action_scale", touch_action_scale)
 	cfg.set_value("mobile", "touch_buttons_opacity", touch_buttons_opacity)
+	cfg.set_value("mobile", "touch_camera_block_zone", touch_camera_block_zone)
 	cfg.set_value("mobile", "gyro_aim", gyro_aim)
 	cfg.set_value("mobile", "mobile_fps_limit", mobile_fps_limit)
 	cfg.set_value("mobile", "dynamic_res_enabled", dynamic_res_enabled)
@@ -890,6 +910,11 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 	var is_forward_plus: bool = (renderer == "forward_plus")
 	var vp: Viewport = get_viewport()
 	if vp != null:
+		if mobile_profile:
+			var vsz: Vector2 = vp.get_visible_rect().size
+			var px_area: float = vsz.x * vsz.y
+			if px_area > 1500000.0:
+				r_scale = minf(r_scale, clampf(sqrt(1440000.0 / px_area), 0.55, 1.0))
 		vp.scaling_3d_scale = r_scale
 		if is_forward_plus and r_scale < 0.99:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
@@ -925,6 +950,13 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 		env.ssr_enabled = false
 		env.volumetric_fog_enabled = false
 		env.glow_enabled = glow_on
+		if glow_on:
+			env.glow_intensity = 0.35
+			env.glow_bloom = 0.10
+			env.set_glow_level(0, 1.0)
+			env.set_glow_level(1, 0.65)
+			for gl_i: int in range(2, 7):
+				env.set_glow_level(gl_i, 0.0)
 
 	if lighting_ctrl != null and lighting_ctrl.has_method("apply_graphics_quality"):
 		lighting_ctrl.call("apply_graphics_quality", l_qual)
@@ -941,6 +973,9 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 		if probe_root != null:
 			_set_reflection_probes_visible(probe_root, refl_on)
 			_apply_crt_mode(probe_root, crt_mode)
+			var wb_lod: Node = probe_root.get_node_or_null("WarehouseBuilder")
+			if wb_lod != null and wb_lod.has_method("apply_lod_distances"):
+				wb_lod.call("apply_lod_distances", l_qual == 0)
 			if not shafts_on:
 				for sn: Node in probe_root.find_children("*LightCone*", "GeometryInstance3D", true, false):
 					(sn as GeometryInstance3D).visible = false
@@ -1034,9 +1069,15 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 
 
 func apply_display_settings() -> void:
-	var r_scale: float = clampf(float(settings.get("render_scale", 0.85)), 0.75, 1.0)
+	var mobile_profile: bool = is_mobile_ui()
+	var r_scale: float = clampf(float(settings.get("gfx_render_scale", settings.get("render_scale", 0.75 if mobile_profile else 0.90))), 0.50, 1.0)
 	var u_scale: float = clampf(float(settings.get("ui_scale", 1.0)), 0.85, 1.20)
 	if get_viewport() != null:
+		if mobile_profile:
+			var vsz: Vector2 = get_viewport().get_visible_rect().size
+			var px_area: float = vsz.x * vsz.y
+			if px_area > 1500000.0:
+				r_scale = minf(r_scale, clampf(sqrt(1440000.0 / px_area), 0.55, 1.0))
 		get_viewport().scaling_3d_scale = r_scale
 	if get_tree() != null and get_tree().root != null:
 		get_tree().root.content_scale_factor = u_scale

@@ -209,8 +209,8 @@ func connect_pair(left_idx: int, right_idx: int) -> bool:
 		_left_btns[left_idx].disabled = true
 		_right_btns[right_idx].disabled = true
 		if _sfx_handle != -1:
-			AudioManager.stop_managed_sfx(_sfx_handle, 0.04)
-		_sfx_handle = AudioManager.play_managed_sfx("wire_snip_cut", Vector3.ZERO, true, false, -3.5)
+			AudioManager.stop_managed_sfx(_sfx_handle, 0.0)
+		_sfx_handle = AudioManager.play_managed_sfx("wire_snip_cut", Vector3.ZERO, true, false, -2.0)
 		_feedback_timer = get_cut_feedback_duration()
 		if _active_fuse_box != null:
 			_active_fuse_box.on_switch_flipped()
@@ -229,7 +229,7 @@ func connect_pair(left_idx: int, right_idx: int) -> bool:
 				solved_box.on_minigame_solved()
 		return true
 	if _sfx_handle != -1:
-		AudioManager.stop_managed_sfx(_sfx_handle, 0.04)
+		AudioManager.stop_managed_sfx(_sfx_handle, 0.0)
 	_sfx_handle = AudioManager.play_managed_sfx("wire_short_zap", Vector3.ZERO, true, false, 0.0)
 	_feedback_timer = get_zap_feedback_duration()
 	if _active_fuse_box != null:

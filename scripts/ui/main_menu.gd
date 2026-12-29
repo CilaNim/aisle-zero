@@ -1308,7 +1308,7 @@ func _sync_settings_ui() -> void:
 	gfx_quality_opt.selected = clampi(int(GameManager.settings.get("graphics_quality", 1)), 0, 2)
 	var fps_cap: int = int(GameManager.settings.get("fps_limit", 60))
 	fps_limit_opt.selected = 0 if fps_cap == 60 else (1 if fps_cap == 120 else 2)
-	show_fps_check.button_pressed = bool(GameManager.settings.get("show_fps", false))
+	show_fps_check.button_pressed = bool(GameManager.settings.get("show_fps", true))
 	var r_scale: float = float(GameManager.settings.get("render_scale", 0.85))
 	if r_scale <= 0.78:
 		render_scale_opt.selected = 0
@@ -1691,6 +1691,25 @@ func _build_mobile_controls() -> void:
 		)
 		game_vbox.add_child(gyro_cb)
 
+	var z_row: HBoxContainer = HBoxContainer.new()
+	z_row.name = "CamBlockZoneRow"
+	z_row.add_theme_constant_override("separation", 12)
+	var z_lbl: Label = Label.new()
+	z_lbl.custom_minimum_size = Vector2(210, 0)
+	z_lbl.text = LocalizationManager.t("set_cam_block_zone")
+	z_row.add_child(z_lbl)
+	var z_opt: OptionButton = OptionButton.new()
+	z_opt.name = "CamBlockZoneOpt"
+	z_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	z_opt.add_item(LocalizationManager.t("cam_zone_left_half"), 0)
+	z_opt.add_item(LocalizationManager.t("cam_zone_left_wide"), 1)
+	z_opt.add_item(LocalizationManager.t("cam_zone_right_half"), 2)
+	z_opt.add_item(LocalizationManager.t("cam_zone_controls_only"), 3)
+	z_opt.select(clampi(GameManager.touch_camera_block_zone, 0, 3))
+	z_opt.item_selected.connect(func(idx: int) -> void: GameManager.set_touch_camera_block_zone(idx))
+	z_row.add_child(z_opt)
+	game_vbox.add_child(z_row)
+
 	_touch_customizer_btn = Button.new()
 	_touch_customizer_btn.name = "TouchCustomizerBtn"
 	_touch_customizer_btn.custom_minimum_size = Vector2(0, 54)
@@ -1844,7 +1863,7 @@ func _on_apply_display_pressed() -> void:
 	GameManager.settings["window_mode"] = win_mode_opt.selected
 	var r_idx: int = clampi(res_opt.selected, 0, GameManager.RESOLUTIONS.size() - 1)
 	GameManager.settings["resolution"] = GameManager.RESOLUTIONS[r_idx]
-	GameManager.settings["show_fps"] = show_fps_check.button_pressed
+	GameManager.set_show_fps(show_fps_check.button_pressed)
 	GameManager.settings["ui_scale"] = ui_scale_slider.value
 	GameManager.save_settings()
 	GameManager.apply_display_settings()

@@ -43,6 +43,8 @@ var _task_labels: Dictionary = {}
 var _intro_alert_timer: float = 0.0
 var _lore_toast_timer: float = 0.0
 var _fps_timer: float = 0.0
+var _fps_accum_frames: int = 0
+var _fps_accum_sec: float = 0.0
 var _smooth_ms: float = 16.7
 var _max_ms_window: float = 16.7
 var _max_ms_display: float = 16.7
@@ -91,7 +93,10 @@ var _dispatch_sub_timer: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("hud_ui")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if fps_label != null:
+		fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_styles()
 	_rebuild_tasks()
 	TaskManager.task_updated.connect(_on_task_updated)
@@ -366,7 +371,8 @@ func _on_lore_collected(_log_id: String, total: int) -> void:
 
 func refresh_fps_visibility() -> void:
 	if fps_label != null:
-		fps_label.visible = bool(GameManager.settings.get("show_fps", false))
+		fps_label.visible = bool(GameManager.settings.get("show_fps", true))
+		fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _process(delta: float) -> void:
@@ -397,14 +403,22 @@ func _process(delta: float) -> void:
 		var cur_ms: float = maxf(0.1, delta * 1000.0)
 		_smooth_ms = lerpf(_smooth_ms, cur_ms, 0.12)
 		_max_ms_window = maxf(_max_ms_window, cur_ms)
+		_fps_accum_frames += 1
+		_fps_accum_sec += delta
 		_fps_timer -= delta
 		if _fps_timer <= 0.0:
-			_fps_timer = 0.50  # 2 Hz dirty-cached mini-profiler
+			_fps_timer = 0.25  # 4 Hz zero-alloc FPS counter
 			_max_ms_display = _max_ms_window
 			_max_ms_window = cur_ms
-			var fps_int: int = Engine.get_frames_per_second()
-			var build_tag: String = "DBG" if OS.is_debug_build() else "REL"
-			var next_fps_str: String = LocalizationManager.t("hud_perf_line1", [fps_int, _smooth_ms, build_tag])
+			var avg_fps: float = float(_fps_accum_frames) / maxf(0.001, _fps_accum_sec)
+			var fps_int: int = int(round(avg_fps))
+			if fps_int <= 0:
+				fps_int = Engine.get_frames_per_second()
+			var avg_ms: float = (_fps_accum_sec * 1000.0) / maxf(1.0, float(_fps_accum_frames))
+			_fps_accum_frames = 0
+			_fps_accum_sec = 0.0
+			fps_label.modulate = Color("#5fd987") if fps_int >= 50 else (Color("#f5c256") if fps_int >= 30 else Color("#ff5252"))
+			var next_fps_str: String = "FPS: %d  (%.1f ms)" % [fps_int, avg_ms]
 			if GameManager.detailed_perf_overlay or GameManager.is_mobile_ui():
 				var dc: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 				var tris_k: float = float(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000.0

@@ -185,6 +185,6 @@ func _play_accept_fx() -> void:
 	_flash_timer = dep_dur
 	_deposit_lock_timer = dep_dur
 	if _deposit_sfx_handle != -1:
-		AudioManager.stop_managed_sfx(_deposit_sfx_handle, 0.04)
-	_deposit_sfx_handle = AudioManager.play_managed_sfx("receiver_chute_deposit", global_position + Vector3(0.0, 1.0, 0.0), false, false, 1.0, 24.0)
+		AudioManager.stop_managed_sfx(_deposit_sfx_handle, 0.0)
+	_deposit_sfx_handle = AudioManager.play_managed_sfx("receiver_chute_deposit", global_position + Vector3(0.0, 1.0, 0.0), false, false, 1.0, 36.0)
 	NoiseBus.emit_noise(global_position, 14.0, 62.0, "cargo_receiver")

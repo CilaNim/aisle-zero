@@ -53,6 +53,7 @@ var _joystick_origin: Vector2 = Vector2.ZERO
 var _joystick_pos: Vector2 = Vector2.ZERO
 var _look_touch_idx: int = -1
 var _button_touch_indices: Dictionary = {}
+var _blocked_zone_touch_indices: Dictionary = {}
 
 var _flash_holding: bool = false
 var _flash_hold_timer: float = 0.0
@@ -571,8 +572,40 @@ func get_joystick_preview_rect() -> Rect2:
 	return Rect2(c - Vector2(r, r), Vector2(r * 2.0, r * 2.0))
 
 
+func is_point_in_blocked_camera_zone(pos: Vector2) -> bool:
+	var vp_size: Vector2 = get_viewport_rect().size
+	if vp_size.x < 10.0:
+		vp_size = Vector2(1920.0, 1080.0)
+	var zone: int = GameManager.touch_camera_block_zone if GameManager != null else 0
+	match zone:
+		0: # LEFT_HALF
+			return pos.x < vp_size.x * 0.50
+		1: # LEFT_WIDE (60%)
+			return pos.x < vp_size.x * 0.60
+		2: # RIGHT_HALF
+			return pos.x >= vp_size.x * 0.50
+		_: # CONTROLS_ONLY
+			return false
+
+
+func get_blocked_camera_zone_rect() -> Rect2:
+	var vp_size: Vector2 = get_viewport_rect().size
+	if vp_size.x < 10.0:
+		vp_size = Vector2(1920.0, 1080.0)
+	var zone: int = GameManager.touch_camera_block_zone if GameManager != null else 0
+	match zone:
+		0:
+			return Rect2(0.0, 0.0, vp_size.x * 0.50, vp_size.y)
+		1:
+			return Rect2(0.0, 0.0, vp_size.x * 0.60, vp_size.y)
+		2:
+			return Rect2(vp_size.x * 0.50, 0.0, vp_size.x * 0.50, vp_size.y)
+		_:
+			return Rect2()
+
+
 func is_touch_owned_by_controls(idx: int) -> bool:
-	return idx == _joystick_touch_idx or _button_touch_indices.has(idx)
+	return idx == _joystick_touch_idx or _button_touch_indices.has(idx) or _blocked_zone_touch_indices.has(idx)
 
 
 func _notification(what: int) -> void:
@@ -584,18 +617,14 @@ func _input(event: InputEvent) -> void:
 	if _preview_showcase or not visible or not GameManager.is_mobile_ui():
 		return
 	var vp: Viewport = get_viewport()
-	var vp_size: Vector2 = get_viewport_rect().size
-	var split_x: float = vp_size.x * 0.44
 	var joy_hit_rect: Rect2 = get_joystick_preview_rect().grow(JOYSTICK_HIT_PAD)
 
 	if event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event as InputEventScreenTouch
 		if st.pressed:
-			var hit_btn: Button = _get_button_at_point(st.position)
-			if hit_btn != null:
-				_button_touch_indices[st.index] = hit_btn
-				return
-			if not _spectator_active and _joystick_touch_idx == -1 and (joy_hit_rect.has_point(st.position) or st.position.x < split_x):
+			# 1. Floating joystick hit area (or bottom-left half when free & in left zone)
+			var in_joy_area: bool = joy_hit_rect.has_point(st.position)
+			if not _spectator_active and _joystick_touch_idx == -1 and in_joy_area:
 				_joystick_touch_idx = st.index
 				_joystick_origin = st.position
 				_joystick_pos = st.position
@@ -605,7 +634,19 @@ func _input(event: InputEvent) -> void:
 				if vp != null:
 					vp.set_input_as_handled()
 				return
-			if not is_touch_owned_by_controls(st.index) and _look_touch_idx == -1:
+			# 2. On-screen buttons
+			var hit_btn: Button = _get_button_at_point(st.position)
+			if hit_btn != null:
+				_button_touch_indices[st.index] = hit_btn
+				return
+			# 3. Entire blocked camera zone (blacklisted by finger ID — can NEVER spin camera even if dragged out)
+			if is_point_in_blocked_camera_zone(st.position):
+				_blocked_zone_touch_indices[st.index] = true
+				if vp != null:
+					vp.set_input_as_handled()
+				return
+			# 4. Single dedicated look finger
+			if _look_touch_idx == -1:
 				_look_touch_idx = st.index
 		else:
 			if st.index == _joystick_touch_idx:
@@ -617,6 +658,10 @@ func _input(event: InputEvent) -> void:
 					vp.set_input_as_handled()
 			elif _button_touch_indices.has(st.index):
 				_button_touch_indices.erase(st.index)
+			elif _blocked_zone_touch_indices.has(st.index):
+				_blocked_zone_touch_indices.erase(st.index)
+				if vp != null:
+					vp.set_input_as_handled()
 			elif st.index == _look_touch_idx:
 				_look_touch_idx = -1
 
@@ -629,7 +674,7 @@ func _input(event: InputEvent) -> void:
 				joystick_canvas.queue_redraw()
 			if vp != null:
 				vp.set_input_as_handled()
-		elif _button_touch_indices.has(sd.index):
+		elif _button_touch_indices.has(sd.index) or _blocked_zone_touch_indices.has(sd.index):
 			if vp != null:
 				vp.set_input_as_handled()
 		elif sd.index == _look_touch_idx:
@@ -689,13 +734,22 @@ func _on_draw_joystick() -> void:
 	var radius: float = get_joystick_radius()
 	var knob_r: float = clampf(JOYSTICK_KNOB_RADIUS * (radius / JOYSTICK_BASE_RADIUS), 32.0, radius * 0.48)
 	var op: float = clampf(GameManager.touch_buttons_opacity, 0.30, 0.95)
+	if _preview_showcase:
+		var bz: Rect2 = get_blocked_camera_zone_rect()
+		if bz.size.x > 4.0 and bz.size.y > 4.0:
+			joystick_canvas.draw_rect(bz, Color(0.85, 0.22, 0.28, 0.14), true)
+			joystick_canvas.draw_rect(bz, Color(0.95, 0.36, 0.42, 0.55), false, 3.0)
+			var fnt: Font = ThemeDB.fallback_font
+			if fnt != null:
+				var z_lbl: String = LocalizationManager.t("tcustom_cam_locked")
+				var pos_t: Vector2 = Vector2(bz.position.x + 24.0, bz.position.y + bz.size.y * 0.45)
+				joystick_canvas.draw_string(fnt, pos_t, z_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.65, 0.68, 0.92))
 	if _joystick_touch_idx == -1:
-		if not _preview_showcase:
-			return
 		var preview_center: Vector2 = get_joystick_preview_center()
-		var p_col: Color = Color(0.84, 0.90, 0.96, op * 0.95)
-		joystick_canvas.draw_arc(preview_center, radius, 0.0, TAU, 44, p_col, 4.0)
-		joystick_canvas.draw_circle(preview_center, radius, Color(0.05, 0.07, 0.10, op * 0.42))
+		var p_alpha: float = op * (0.95 if _preview_showcase else 0.40)
+		var p_col: Color = Color(0.84, 0.90, 0.96, p_alpha)
+		joystick_canvas.draw_arc(preview_center, radius, 0.0, TAU, 44, p_col, 4.0 if _preview_showcase else 2.5)
+		joystick_canvas.draw_circle(preview_center, radius, Color(0.05, 0.07, 0.10, p_alpha * 0.42))
 		joystick_canvas.draw_circle(preview_center, knob_r, p_col)
 		return
 	var ring_col: Color = Color("#f5c256") if is_touch_sprinting else Color(0.88, 0.92, 0.98, minf(1.0, op + 0.18))
@@ -783,6 +837,7 @@ func reset_all_touches() -> void:
 	_joystick_touch_idx = -1
 	_look_touch_idx = -1
 	_button_touch_indices.clear()
+	_blocked_zone_touch_indices.clear()
 	_flash_holding = false
 	_flash_hold_timer = 0.0
 	_flash_uv_fired = false

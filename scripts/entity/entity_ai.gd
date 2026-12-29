@@ -111,6 +111,10 @@ var net_look_yaw: float = 0.0
 var net_aggression: float = 0.0
 var net_speed: float = 0.0
 var _post_capture_pause_timer: float = 0.0
+var _nav_recalc_cooldown: float = 0.0
+var _last_nav_target: Vector3 = Vector3(9999.0, 0.0, 9999.0)
+var _cached_shutters: Array[Node] = []
+var _group_cache_timer: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -370,7 +374,7 @@ func _physics_process(delta: float) -> void:
 		var step_vol: float = -7.5 if current_state == State.STALK else 0.5
 		if AudioManager.is_sfx_continuous("robot_move_step"):
 			if _move_sfx_handle == -1 or not AudioManager.is_managed_sfx_playing(_move_sfx_handle):
-				_move_sfx_handle = AudioManager.play_managed_sfx("robot_move_step", global_position, false, true, step_vol, 26.0)
+				_move_sfx_handle = AudioManager.play_managed_sfx("robot_move_step", global_position, false, true, step_vol, 36.0)
 			else:
 				AudioManager.update_managed_sfx_pos(_move_sfx_handle, global_position)
 				AudioManager.set_managed_sfx_volume(_move_sfx_handle, step_vol)
@@ -1088,8 +1092,8 @@ func _apply_mistake_punishment(p3: Node3D, _reason: String) -> void:
 	_target_player = p3
 	_last_known_player_pos = p3.global_position
 	if _lunge_sfx_handle != -1:
-		AudioManager.stop_managed_sfx(_lunge_sfx_handle, 0.04)
-	_lunge_sfx_handle = AudioManager.play_managed_sfx("robot_attack_lunge", p3.global_position + Vector3(0.0, 1.6, 0.0), false, false, 2.0, 34.0)
+		AudioManager.stop_managed_sfx(_lunge_sfx_handle, 0.0)
+	_lunge_sfx_handle = AudioManager.play_managed_sfx("robot_attack_lunge", p3.global_position + Vector3(0.0, 1.6, 0.0), false, false, 2.0, 38.0)
 	if diff_i >= 2:
 		# HARD / NIGHTMARE: Lethal interception lunge behind player
 		current_state = State.LETHAL_PUNISH
@@ -1197,14 +1201,27 @@ func _trigger_jumpscare(player: Node3D) -> void:
 
 
 func _set_nav_target(pos: Vector3) -> void:
-	nav_agent.target_position = Vector3(pos.x, 0.0, pos.z)
+	var flat_pos: Vector3 = Vector3(pos.x, 0.0, pos.z)
+	if _nav_recalc_cooldown > 0.0 and flat_pos.distance_squared_to(_last_nav_target) < 2.25:
+		return
+	_last_nav_target = flat_pos
+	_nav_recalc_cooldown = 0.25
+	nav_agent.target_position = flat_pos
 
 
 func _move_along_nav(speed: float) -> void:
+	var dt: float = get_physics_process_delta_time()
+	if _nav_recalc_cooldown > 0.0:
+		_nav_recalc_cooldown = maxf(0.0, _nav_recalc_cooldown - dt)
+	_group_cache_timer -= dt
+	if _group_cache_timer <= 0.0:
+		_group_cache_timer = 1.5
+		if get_tree() != null:
+			_cached_shutters = get_tree().get_nodes_in_group("fire_shutter")
 	# React to closed FireShutter doors by slamming and rerouting around AISLE 00
 	if _shutter_slam_cooldown <= 0.0:
-		for sh_n: Node in get_tree().get_nodes_in_group("fire_shutter"):
-			if sh_n is Node3D and sh_n.has_method("is_closed") and bool(sh_n.call("is_closed")):
+		for sh_n: Node in _cached_shutters:
+			if is_instance_valid(sh_n) and sh_n is Node3D and sh_n.has_method("is_closed") and bool(sh_n.call("is_closed")):
 				var sh3: Node3D = sh_n as Node3D
 				var w: float = float(sh3.get("door_width"))
 				if absf(global_position.z - sh3.global_position.z) < 1.35 and absf(global_position.x - sh3.global_position.x) < w * 0.55:
@@ -1213,6 +1230,7 @@ func _move_along_nav(speed: float) -> void:
 					var mods: Dictionary = GameManager.get_effective_modifiers()
 					memory.add_aggression(15.0, float(mods["aggression_gain_mult"]))
 					var bypass: Vector3 = Vector3(23.25, 0.0, 22.0) if global_position.z < sh3.global_position.z else Vector3(23.25, 0.0, 32.0)
+					_nav_recalc_cooldown = 0.0
 					_set_nav_target(bypass)
 					break
 

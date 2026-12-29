@@ -985,10 +985,10 @@ func _update_continuous_footsteps(sprinting: bool) -> void:
 		_stop_continuous_footsteps()
 		return
 	var surf_db: float = 1.5 if surf == "metal_grate" else (-3.0 if surf == "rubber_mat" else 0.0)
-	var target_db: float = (-14.0 if is_crouching else (-1.5 if sprinting else -7.5)) + surf_db
+	var target_db: float = (-9.5 if is_crouching else (0.0 if sprinting else -4.5)) + surf_db
 	if _footstep_sfx_slot != slot or _footstep_sfx_handle == -1 or not AudioManager.is_managed_sfx_playing(_footstep_sfx_handle):
 		if _footstep_sfx_handle != -1:
-			AudioManager.stop_managed_sfx(_footstep_sfx_handle, 0.04)
+			AudioManager.stop_managed_sfx(_footstep_sfx_handle, 0.0)
 		_footstep_sfx_slot = slot
 		_footstep_sfx_handle = AudioManager.play_managed_sfx(slot, Vector3.ZERO, true, true, target_db)
 	else:
@@ -1000,7 +1000,7 @@ func _tick_pant_audio() -> void:
 		return
 	var should_pant: bool = (stamina < 35.0 or player_temp_c >= 39.8) and GameManager.current_state == GameManager.GameState.PLAYING and _current_locker == null
 	if should_pant:
-		var target_db: float = -7.5 if player_temp_c >= 41.2 else -13.0
+		var target_db: float = -1.5 if player_temp_c >= 41.2 else -5.0
 		if _pant_sfx_handle == -1 or not AudioManager.is_managed_sfx_playing(_pant_sfx_handle):
 			_pant_sfx_handle = AudioManager.play_managed_sfx("player_sprint_pant", Vector3.ZERO, true, true, target_db)
 		else:
@@ -1047,8 +1047,8 @@ func _toggle_flashlight() -> void:
 func toggle_uv_mode() -> void:
 	is_uv_mode = not is_uv_mode
 	if _uv_sfx_handle != -1:
-		AudioManager.stop_managed_sfx(_uv_sfx_handle, 0.04)
-	_uv_sfx_handle = AudioManager.play_managed_sfx("flashlight_uv_toggle", Vector3.ZERO, true, false, -2.5)
+		AudioManager.stop_managed_sfx(_uv_sfx_handle, 0.0)
+	_uv_sfx_handle = AudioManager.play_managed_sfx("flashlight_uv_toggle", Vector3.ZERO, true, false, -2.0)
 
 
 func try_flashlight_overload() -> bool:
@@ -1063,7 +1063,7 @@ func try_flashlight_overload() -> bool:
 	_overload_strobe_timer = _strobe_duration
 	flashlight_on = true
 	if _strobe_sfx_handle != -1:
-		AudioManager.stop_managed_sfx(_strobe_sfx_handle, 0.04)
+		AudioManager.stop_managed_sfx(_strobe_sfx_handle, 0.0)
 	_strobe_sfx_handle = AudioManager.play_managed_sfx("flashlight_strobe_burst", Vector3.ZERO, true, false, 0.5)
 	add_camera_trauma(0.35)
 	NoiseBus.emit_noise(global_position, 16.0, 75.0, "flash_overload")

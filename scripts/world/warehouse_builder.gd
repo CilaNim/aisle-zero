@@ -1392,13 +1392,28 @@ func _build_crawlways() -> void:
 	mmi_cw.visibility_range_end = 36.0
 
 
+func apply_lod_distances(low_mode: bool) -> void:
+	var decor_end: float = 14.0 if low_mode else 24.0
+	for ch: Node in get_children():
+		if ch is MultiMeshInstance3D:
+			var mmi: MultiMeshInstance3D = ch as MultiMeshInstance3D
+			var n: String = str(mmi.name)
+			if n == "MultiMesh_RackMetal" or n == "MultiMesh_RackTrim" or n == "MultiMesh_CeilingBeams":
+				continue
+			mmi.visibility_range_end = decor_end
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _build_occluders() -> void:
-	# 5 solid wall segment occluders (bottom raised above Y = 1.35 on crawlway walls)
+	# 8 solid wall segment occluders (bottom raised above Y = 1.35 on crawlway walls)
 	_add_box_occluder("Occ_SecWall_South", Vector3(5.0, 3.90, 10.0), Vector3(10.0, 5.10, 0.24))
 	_add_box_occluder("Occ_SecWall_N", Vector3(10.0, 3.25, 1.0), Vector3(0.24, 6.4, 1.9))
 	_add_box_occluder("Occ_BreakerWallN_W", Vector3(4.0, 3.90, 34.0), Vector3(7.8, 5.10, 0.24))
 	_add_box_occluder("Occ_BreakerWallN_E", Vector3(12.5, 3.25, 34.0), Vector3(2.8, 6.4, 0.24))
 	_add_box_occluder("Occ_BreakerWallE_S", Vector3(14.0, 3.25, 44.0), Vector3(0.24, 6.4, 7.8))
+	_add_box_occluder("Occ_ColdDivider_W", Vector3(21.0, 3.25, 34.0), Vector3(8.0, 6.4, 0.24))
+	_add_box_occluder("Occ_ColdDivider_E", Vector3(41.0, 3.25, 34.0), Vector3(10.0, 6.4, 0.24))
+	_add_box_occluder("Occ_PackingWall_W", Vector3(36.0, 3.25, 16.0), Vector3(0.24, 6.4, 12.0))
 
 	# 10 rack core occluders (bottom at Y = 1.35 so low shelf sightlines stay clean)
 	var row_zs: Array[float] = [6.0, 12.0, 18.0, 24.0, 30.0]

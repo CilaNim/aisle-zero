@@ -165,16 +165,17 @@ func _configure_shadow(light: Light3D, enabled: bool) -> void:
 
 
 func apply_graphics_quality(quality: int) -> void:
-	# 0 = LOW, 1 = MEDIUM (stock), 2 = HIGH
+	# 0 = LOW, 1 = MEDIUM (stock), 2 = HIGH/ULTRA (max 2 shadow SpotLight3D total, 0 Omni shadows)
 	if _packing_spot != null:
 		_packing_spot.shadow_enabled = (quality == 2)
-		_packing_spot.shadow_contact_shadows_allow = (quality == 2)
+		_packing_spot.shadow_contact_shadows_allow = false
 		if quality == 2:
 			_packing_spot.shadow_bias = SHADOW_BIAS
 			_packing_spot.shadow_normal_bias = SHADOW_NORMAL_BIAS
 			_packing_spot.shadow_blur = SHADOW_BLUR
 	if _high_area_light != null:
-		_high_area_light.visible = (quality == 2)
+		_high_area_light.visible = (quality == 2 and not GameManager.is_mobile_ui())
+		_high_area_light.shadow_enabled = false
 	for cone: MeshInstance3D in _volumetric_cones:
 		if cone != null:
 			cone.visible = (quality >= 2) or (quality == 1 and not GameManager.is_mobile_ui())

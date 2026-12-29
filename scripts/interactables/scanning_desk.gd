@@ -230,8 +230,8 @@ func _apply_start_scan_local() -> void:
 	_scan_progress = 0.0
 	_is_scanning_now = true
 	if _scan_sfx_handle != -1:
-		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.04)
-	_scan_sfx_handle = AudioManager.play_managed_sfx("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), false, false, -1.0, 22.0)
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.0)
+	_scan_sfx_handle = AudioManager.play_managed_sfx("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), false, false, -1.0, 36.0)
 
 
 func start_laser_scan() -> void:
@@ -324,9 +324,8 @@ func _apply_complete_scan_local() -> void:
 	var mods: Dictionary = GameManager.get_effective_modifiers()
 	var n_rad: float = 18.0 * float(mods.get("task_noise_mult", 1.0))
 	if _scan_sfx_handle != -1:
-		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.08)
-		_scan_sfx_handle = -1
-	_scan_sfx_handle = AudioManager.play_managed_sfx("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), false, false, -1.5, 22.0)
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.0)
+	_scan_sfx_handle = AudioManager.play_managed_sfx("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), false, false, -1.0, 36.0)
 	AudioManager.play_sfx_3d("scanner_conveyor_roll", global_position + Vector3(0.0, 1.1, 0.0), 18.0, -3.0, 1.0)
 	AudioManager.play_sfx_3d("math_accept_chime", global_position + Vector3(0.0, 1.5, 0.0), 22.0, 0.0, 1.0)
 	NoiseBus.emit_noise(global_position, n_rad, 80.0, "scanner")

@@ -611,7 +611,10 @@ mod tests {
 
         // Host disconnect -> client receives host_disconnected
         drop(tx1);
-        let disc = recv_json(&mut rx2).await;
+        drop(rx1);
+        let disc = tokio::time::timeout(Duration::from_secs(2), recv_json(&mut rx2))
+            .await
+            .expect("host_disconnected must arrive after dropping host socket");
         assert_eq!(disc["type"], "host_disconnected");
     }
 
