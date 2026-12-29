@@ -230,14 +230,14 @@ func _poll() -> void:
 	if _ws == null:
 		return
 	var now_ms: int = Time.get_ticks_msec()
-	var dt: float = clampf(float(now_ms - _last_poll_msec) / 1000.0, 0.0, 0.25)
+	var raw_dt: float = maxf(0.0, float(now_ms - _last_poll_msec) / 1000.0)
 	_last_poll_msec = now_ms
 
 	_ws.poll()
 	var rs: WebSocketPeer.State = _ws.get_ready_state()
 
 	if rs == WebSocketPeer.STATE_CONNECTING:
-		_connect_elapsed += dt
+		_connect_elapsed += raw_dt
 		if not _waking_emitted and _connect_elapsed >= COLD_START_HINT_SEC:
 			_waking_emitted = true
 			_set_status("WAKING_SERVER")
@@ -252,7 +252,7 @@ func _poll() -> void:
 			_handshake_sent = true
 			_send_json(_pending_handshake)
 		if _status == MultiplayerPeer.CONNECTION_CONNECTING:
-			_connect_elapsed += dt
+			_connect_elapsed += raw_dt
 			if not _waking_emitted and _connect_elapsed >= COLD_START_HINT_SEC:
 				_waking_emitted = true
 				_set_status("WAKING_SERVER")
@@ -261,7 +261,7 @@ func _poll() -> void:
 				relay_error.emit("CONNECT_TIMEOUT")
 				_close()
 				return
-		_ping_accum += dt
+		_ping_accum += raw_dt
 		if _ping_accum >= KEEPALIVE_INTERVAL:
 			_ping_accum = 0.0
 			_send_json({"type": "ping"})
@@ -324,6 +324,8 @@ func _get_max_packet_size() -> int:
 
 
 func _get_packet_peer() -> int:
+	if not _incoming_packets.is_empty():
+		return int((_incoming_packets[0] as Dictionary).get("peer", _last_packet_peer))
 	return _last_packet_peer
 
 
@@ -382,8 +384,14 @@ func _get_connection_status() -> MultiplayerPeer.ConnectionStatus:
 func _close() -> void:
 	if _ws != null:
 		var rs: WebSocketPeer.State = _ws.get_ready_state()
-		if rs == WebSocketPeer.STATE_OPEN or rs == WebSocketPeer.STATE_CONNECTING:
+		if rs == WebSocketPeer.STATE_OPEN:
+			_ws.send_text('{"type":"leave"}')
+			_ws.poll()
 			_ws.close(1000, "closed")
+			_ws.poll()
+		elif rs == WebSocketPeer.STATE_CONNECTING:
+			_ws.close(1000, "closed")
+			_ws.poll()
 		_ws = null
 	_status = MultiplayerPeer.CONNECTION_DISCONNECTED
 	_incoming_packets.clear()

@@ -89,8 +89,18 @@ func _ready() -> void:
 	NetworkManager.room_code_ready.connect(_on_room_code_ready)
 	NetworkManager.relay_status_changed.connect(_on_relay_status_changed)
 	NetworkManager.connection_succeeded.connect(func() -> void: _set_status(LocalizationManager.t("coop_status_connected"), Color("#5fd987")))
-	NetworkManager.connection_failed.connect(func(key: String) -> void: _set_status(LocalizationManager.t(key), Color("#ff6e66")))
-	NetworkManager.server_disconnected.connect(func() -> void: _set_status(LocalizationManager.t("net_err_disconnected"), Color("#ff6e66")))
+	NetworkManager.connection_failed.connect(func(key: String) -> void:
+		_local_ready = false
+		_sync_ready_button_text()
+		_set_status(LocalizationManager.t(key), Color("#ff6e66"))
+		_refresh_view()
+	)
+	NetworkManager.server_disconnected.connect(func() -> void:
+		_local_ready = false
+		_sync_ready_button_text()
+		_set_status(LocalizationManager.t("net_err_disconnected"), Color("#ff6e66"))
+		_refresh_view()
+	)
 	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
 	refresh_texts()
 
@@ -301,14 +311,20 @@ func _on_host_config_changed(_idx: int) -> void:
 		NetworkManager.set_lobby_config(s_lvl, diff)
 
 
-func _on_ready_toggled() -> void:
-	_local_ready = not _local_ready
-	NetworkManager.set_local_ready(_local_ready)
+func _sync_ready_button_text() -> void:
+	if ready_btn == null:
+		return
 	var rd_txt: String = LocalizationManager.t("coop_ready_off" if _local_ready else "coop_ready_on")
 	if ready_btn is HorrorMenuButton:
 		(ready_btn as HorrorMenuButton).set_horror_texts(rd_txt, "OK" if _local_ready else "")
 	else:
 		ready_btn.text = rd_txt
+
+
+func _on_ready_toggled() -> void:
+	_local_ready = not _local_ready
+	NetworkManager.set_local_ready(_local_ready)
+	_sync_ready_button_text()
 
 
 func _on_start_coop_pressed() -> void:
@@ -347,6 +363,8 @@ func _refresh_view() -> void:
 	connect_tabs.visible = not online
 	active_box.visible = online
 	if not online:
+		_local_ready = false
+		_sync_ready_button_text()
 		code_banner.visible = false
 		return
 

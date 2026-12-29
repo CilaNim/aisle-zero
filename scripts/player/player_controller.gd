@@ -562,7 +562,7 @@ func _process(delta: float) -> void:
 
 
 func _update_remote_avatar(delta: float) -> void:
-	var lt: float = minf(1.0, delta * 14.0)
+	var lt: float = 1.0 - exp(-14.0 * delta)
 	global_position = global_position.lerp(net_position, lt)
 	rotation.y = lerp_angle(rotation.y, net_yaw, lt)
 	if _avatar_root != null:

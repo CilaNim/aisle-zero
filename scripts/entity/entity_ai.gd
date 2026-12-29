@@ -254,7 +254,7 @@ func _physics_process(delta: float) -> void:
 	_sim_time += delta
 
 	if NetworkManager.is_online() and not NetworkManager.is_authority():
-		var lt: float = minf(1.0, delta * 14.0)
+		var lt: float = 1.0 - exp(-14.0 * delta)
 		global_position = global_position.lerp(net_position, lt)
 		rotation.y = lerp_angle(rotation.y, net_rot_y, lt)
 		current_state = clampi(net_state_int, 0, State.LETHAL_PUNISH) as State

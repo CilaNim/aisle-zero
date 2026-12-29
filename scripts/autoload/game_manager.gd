@@ -6,8 +6,8 @@ enum GraphicsQuality { LOW, MEDIUM, HIGH }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const DEFAULT_RELAY_URL: String = "wss://aisle-zero-relay.onrender.com/ws"
-const APP_VERSION: String = "5.5.0"
-const APP_VERSION_CODE: int = 5500
+const APP_VERSION: String = "5.5.1"
+const APP_VERSION_CODE: int = 5501
 
 const RESOLUTIONS: Array[String] = [
 	"auto",

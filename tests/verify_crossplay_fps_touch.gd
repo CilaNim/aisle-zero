@@ -42,8 +42,23 @@ func _run_relay_block() -> void:
 		print("INFO: started Node relay harness pid=%d" % server_pid)
 
 	_check(server_pid > 0, "Local relay server started (pid=%d)" % server_pid)
-	# Give server ~250ms to bind port
-	OS.delay_msec(250)
+	# Actively wait for local TCP port readiness (avoids CI startup race)
+	var ready_ok: bool = false
+	var t_ready: int = Time.get_ticks_msec()
+	while (Time.get_ticks_msec() - t_ready) < 5000:
+		var probe: StreamPeerTCP = StreamPeerTCP.new()
+		if probe.connect_to_host("127.0.0.1", port) == OK:
+			for _p: int in range(10):
+				probe.poll()
+				if probe.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+					ready_ok = true
+					break
+				OS.delay_msec(10)
+		probe.disconnect_from_host()
+		if ready_ok:
+			break
+		OS.delay_msec(50)
+	_check(ready_ok, "Local relay TCP port %d ready" % port)
 
 	# Scenario A: PC Host creates room -> Android Client joins -> binary packets target=2/1/0
 	var host_a: RelayMultiplayerPeer = RelayMultiplayerPeer.new()
@@ -345,7 +360,13 @@ func _run() -> void:
 
 	var ep: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	_check(ep.count("relay_server/*") == 3 and ep.count("render.yaml") == 3, "export_presets excludes relay_server/* and render.yaml on all 3 presets")
-	_check(ep.contains("version/code=5500") and ep.contains("version/name=\"5.5.0\""), "export_presets bumped to v5.5.0 (5500)")
+	var rx_ver: RegEx = RegEx.new()
+	rx_ver.compile("version/name=\"5\\.5\\.[0-9]+\"")
+	var rx_code: RegEx = RegEx.new()
+	rx_code.compile("version/code=([0-9]+)")
+	var m_code: RegExMatch = rx_code.search(ep)
+	var code_val: int = int(m_code.get_string(1)) if m_code != null else 0
+	_check(rx_ver.search(ep) != null and code_val >= 5500, "export_presets bumped to v5.5.x (>=5500, got %d)" % code_val)
 
 	var gi: String = FileAccess.get_file_as_string("res://.gitignore")
 	_check(gi.contains("relay_server/target/"), ".gitignore excludes relay_server/target/")

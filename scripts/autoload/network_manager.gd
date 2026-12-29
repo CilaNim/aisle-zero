@@ -38,6 +38,7 @@ var is_coop: bool = false
 
 var _online: bool = false
 var _in_game: bool = false
+var _local_registered: bool = false
 var _peer: MultiplayerPeer = null
 var _relay_peer: RelayMultiplayerPeer = null
 
@@ -114,6 +115,7 @@ func host_relay_lobby(nickname: String = "", relay_url: String = "") -> Error:
 	_online = true
 	is_coop = true
 	_in_game = false
+	_local_registered = false
 	room_code = ""
 	lobby_mutators = GameManager.active_mutators.duplicate()
 	players.clear()
@@ -153,6 +155,7 @@ func join_relay_lobby(code: String, nickname: String = "", relay_url: String = "
 	_online = true
 	is_coop = true
 	_in_game = false
+	_local_registered = false
 	lobby_mutators.clear()
 	players.clear()
 	print("NETWORK: joining relay room %s via %s as %s (%s)" % [clean_code, url, local_nickname, get_local_platform_tag()])
@@ -166,12 +169,19 @@ func _on_relay_room_created(code: String, _pid: int) -> void:
 	lobby_updated.emit(players.duplicate(true))
 
 
+func _send_local_registration_once() -> void:
+	if _local_registered or not is_online() or multiplayer.is_server():
+		return
+	_local_registered = true
+	_rpc_register_player.rpc_id(1, local_nickname, get_local_platform_tag())
+	connection_succeeded.emit()
+
+
 func _on_relay_room_joined(code: String, my_pid: int, _peers: Array) -> void:
 	room_code = code
 	room_code_ready.emit(code)
 	print("NETWORK: joined relay room %s as peer %d" % [code, my_pid])
-	_rpc_register_player.rpc_id(1, local_nickname, get_local_platform_tag())
-	connection_succeeded.emit()
+	call_deferred("_send_local_registration_once")
 
 
 func _on_relay_peer_info(pid: int, platform: String, pname: String) -> void:
@@ -223,6 +233,7 @@ func host_game(port: int = DEFAULT_PORT, nickname: String = "") -> Error:
 	_online = true
 	is_coop = true
 	_in_game = false
+	_local_registered = false
 	lobby_mutators = GameManager.active_mutators.duplicate()
 	players.clear()
 	players[1] = {
@@ -256,6 +267,7 @@ func join_game(address: String, port: int = DEFAULT_PORT, nickname: String = "")
 	_online = true
 	is_coop = true
 	_in_game = false
+	_local_registered = false
 	lobby_mutators.clear()
 	players.clear()
 	print("NETWORK: joining %s:%d as %s" % [clean_addr, port, local_nickname])
@@ -267,6 +279,7 @@ func disconnect_session() -> void:
 	_online = false
 	is_coop = false
 	_in_game = false
+	_local_registered = false
 	transport_mode = "none"
 	room_code = ""
 	players.clear()
@@ -275,7 +288,7 @@ func disconnect_session() -> void:
 		_peer = null
 	_relay_peer = null
 	if multiplayer != null:
-		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		multiplayer.multiplayer_peer = null
 	if was_online:
 		print("NETWORK: session disconnected")
 	lobby_updated.emit({})
@@ -427,8 +440,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	print("NETWORK: connected_to_server as peer %d" % multiplayer.get_unique_id())
-	_rpc_register_player.rpc_id(1, local_nickname, get_local_platform_tag())
-	connection_succeeded.emit()
+	call_deferred("_send_local_registration_once")
 
 
 func _on_connection_failed() -> void:

@@ -80,8 +80,12 @@ func _ready() -> void:
 		players_root.child_entered_tree.connect(_on_player_node_entered)
 
 	if NetworkManager.is_online():
-		NetworkManager.peer_dropped_in_game.connect(_on_peer_dropped)
-		NetworkManager.player_status_changed.connect(_on_player_status_changed)
+		if not NetworkManager.peer_dropped_in_game.is_connected(_on_peer_dropped):
+			NetworkManager.peer_dropped_in_game.connect(_on_peer_dropped)
+		if not NetworkManager.player_status_changed.is_connected(_on_player_status_changed):
+			NetworkManager.player_status_changed.connect(_on_player_status_changed)
+		if not NetworkManager.server_disconnected.is_connected(_on_server_disconnected):
+			NetworkManager.server_disconnected.connect(_on_server_disconnected)
 
 	if spectator_controller != null and spectator_ui != null:
 		spectator_controller.spectator_state_updated.connect(spectator_ui.update_state)
@@ -272,6 +276,34 @@ func _on_player_status_changed(peer_id: int, alive: bool) -> void:
 			if hud != null:
 				hud.visible = false
 			spectator_controller.activate(player, warehouse)
+
+
+func _exit_tree() -> void:
+	if NetworkManager != null:
+		if NetworkManager.peer_dropped_in_game.is_connected(_on_peer_dropped):
+			NetworkManager.peer_dropped_in_game.disconnect(_on_peer_dropped)
+		if NetworkManager.player_status_changed.is_connected(_on_player_status_changed):
+			NetworkManager.player_status_changed.disconnect(_on_player_status_changed)
+		if NetworkManager.server_disconnected.is_connected(_on_server_disconnected):
+			NetworkManager.server_disconnected.disconnect(_on_server_disconnected)
+
+
+func _on_server_disconnected() -> void:
+	if spectator_controller != null and spectator_controller.is_active():
+		spectator_controller.deactivate()
+	if fuse_ui != null:
+		fuse_ui.visible = false
+	if scan_math_ui != null:
+		scan_math_ui.visible = false
+	if beacon_wire_ui != null:
+		beacon_wire_ui.visible = false
+	if AudioManager != null:
+		AudioManager.stop_ambient()
+	if GameManager != null:
+		GameManager.set_state(GameManager.GameState.MENU)
+		GameManager.set_cursor_captured_safe(false)
+	if get_tree() != null:
+		get_tree().change_scene_to_file(\"res://scenes/main_menu.tscn\")
 
 
 func _on_peer_dropped(peer_id: int) -> void:

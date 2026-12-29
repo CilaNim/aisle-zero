@@ -36,6 +36,46 @@ func get_effective_scan_duration() -> float:
 	return maxf(5.0, AudioManager.get_sfx_duration("scanner_laser_sweep", 5.0))
 
 
+func get_is_scanning() -> bool:
+	return _is_scanning_now
+
+
+func get_scan_progress() -> float:
+	return _scan_progress
+
+
+func _find_crate_by_path(crate_path: String) -> CargoCrate:
+	if crate_path == "" or get_tree() == null:
+		return null
+	var node: Node = get_tree().root.get_node_or_null(crate_path)
+	return node as CargoCrate
+
+
+func _find_player_by_peer(pid: int) -> Node:
+	if get_tree() == null:
+		return null
+	for p: Node in get_tree().get_nodes_in_group("player"):
+		if int(p.get("peer_id")) == pid:
+			return p
+	return null
+
+
+func _apply_place_crate_local(crate: CargoCrate, placer_pid: int) -> void:
+	if crate == null or crate.task_id == "":
+		return
+	var placer: Node = _find_player_by_peer(placer_pid)
+	if placer != null and placer.has_method("release_carried_crate_for_desk"):
+		placer.call("release_carried_crate_for_desk")
+	if crate.get_parent() != self:
+		if crate.get_parent() != null:
+			crate.get_parent().remove_child(crate)
+		add_child(crate)
+	crate.place_on_desk(_slot_marker.global_transform)
+	_placed_crate = crate
+	_scan_progress = 0.0
+	_set_indicator(Color("#e0b000"), "target_stripe_a", 1.35)
+
+
 func _build_visuals() -> void:
 	var visual: Node3D = MeshFactory.create_scanning_desk()
 	add_child(visual)
@@ -163,16 +203,15 @@ func interact(player: Node) -> void:
 	var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate
 	if carried == null or carried.task_id == "":
 		return
-	if player.has_method("release_carried_crate_for_desk"):
-		player.call("release_carried_crate_for_desk")
-	if carried.get_parent() != self:
-		if carried.get_parent() != null:
-			carried.get_parent().remove_child(carried)
-		add_child(carried)
-	carried.place_on_desk(_slot_marker.global_transform)
-	_placed_crate = carried
-	_scan_progress = 0.0
-	_set_indicator(Color("#e0b000"), "target_stripe_a", 1.35)
+	var placer_pid: int = int(player.get("peer_id")) if player != null else 1
+	if NetworkManager.is_online():
+		var cpath: String = str(carried.get_path())
+		if NetworkManager.is_authority():
+			_rpc_sync_place_crate.rpc(cpath, placer_pid)
+		else:
+			_rpc_req_place_crate.rpc_id(1, cpath, placer_pid)
+		return
+	_apply_place_crate_local(carried, placer_pid)
 
 
 func interact_hold(_player: Node, _delta: float) -> float:
@@ -183,7 +222,7 @@ func interact_release(_player: Node) -> void:
 	return
 
 
-func start_laser_scan() -> void:
+func _apply_start_scan_local() -> void:
 	if _placed_crate == null or _placed_crate.is_scanned:
 		return
 	scan_duration = get_effective_scan_duration()
@@ -195,15 +234,61 @@ func start_laser_scan() -> void:
 	_scan_sfx_handle = AudioManager.play_managed_sfx("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), false, false, -1.0, 22.0)
 
 
-func cancel_scan() -> void:
+func start_laser_scan() -> void:
+	if _placed_crate == null or _placed_crate.is_scanned:
+		return
+	if NetworkManager.is_online():
+		if NetworkManager.is_authority():
+			_rpc_sync_start_scan.rpc()
+		else:
+			_rpc_req_start_scan.rpc_id(1)
+		return
+	_apply_start_scan_local()
+
+
+func _apply_cancel_scan_local(release_crate: bool) -> void:
 	_laser_scan_timer = 0.0
 	_scan_progress = 0.0
 	_is_scanning_now = false
 	if _scan_sfx_handle != -1:
 		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.08)
 		_scan_sfx_handle = -1
+	if release_crate and _placed_crate != null and is_instance_valid(_placed_crate):
+		var c: CargoCrate = _placed_crate
+		_placed_crate = null
+		c.is_placed_on_desk = false
+		c.holder_peer_id = 0
+		c.position = Vector3(0.75, 1.13, 0.0)
+		c.visible = true
+		if c._interact_shape != null:
+			c._interact_shape.disabled = false
+		if c._physics_col != null:
+			c._physics_col.disabled = false
+		c.freeze = true
 	if _placed_crate == null:
 		_set_indicator(Color("#ff3b2f"), "emissive_red", 0.9)
+
+
+func cancel_scan() -> void:
+	if NetworkManager.is_online():
+		if NetworkManager.is_authority():
+			_rpc_sync_cancel_scan.rpc(false)
+		else:
+			_rpc_req_cancel_scan.rpc_id(1, false)
+		return
+	_apply_cancel_scan_local(false)
+
+
+func remove_placed_crate(_canceller_pid: int = 0) -> void:
+	if _placed_crate == null:
+		return
+	if NetworkManager.is_online():
+		if NetworkManager.is_authority():
+			_rpc_sync_cancel_scan.rpc(true)
+		else:
+			_rpc_req_cancel_scan.rpc_id(1, true)
+		return
+	_apply_cancel_scan_local(true)
 
 
 func complete_math_scan() -> void:
@@ -215,6 +300,18 @@ func on_math_solved() -> void:
 
 
 func _complete_scan() -> void:
+	if _placed_crate == null:
+		return
+	if NetworkManager.is_online():
+		if NetworkManager.is_authority():
+			_rpc_sync_complete_scan.rpc()
+		else:
+			_rpc_req_complete_scan.rpc_id(1)
+		return
+	_apply_complete_scan_local()
+
+
+func _apply_complete_scan_local() -> void:
 	if _placed_crate == null:
 		return
 	var crate: CargoCrate = _placed_crate
@@ -243,3 +340,54 @@ func _complete_scan() -> void:
 	if crate._physics_col != null:
 		crate._physics_col.disabled = false
 	crate.freeze = true
+
+
+@rpc("any_peer", "reliable")
+func _rpc_req_place_crate(crate_path: String, placer_pid: int) -> void:
+	if not multiplayer.is_server() or _placed_crate != null:
+		return
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	_rpc_sync_place_crate.rpc(crate_path, sender_id if sender_id > 0 else placer_pid)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_sync_place_crate(crate_path: String, placer_pid: int) -> void:
+	var crate: CargoCrate = _find_crate_by_path(crate_path)
+	if crate != null:
+		_apply_place_crate_local(crate, placer_pid)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_req_start_scan() -> void:
+	if not multiplayer.is_server() or _placed_crate == null or _placed_crate.is_scanned:
+		return
+	_rpc_sync_start_scan.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_sync_start_scan() -> void:
+	_apply_start_scan_local()
+
+
+@rpc("any_peer", "reliable")
+func _rpc_req_cancel_scan(release_crate: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	_rpc_sync_cancel_scan.rpc(release_crate)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_sync_cancel_scan(release_crate: bool) -> void:
+	_apply_cancel_scan_local(release_crate)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_req_complete_scan() -> void:
+	if not multiplayer.is_server() or _placed_crate == null:
+		return
+	_rpc_sync_complete_scan.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_sync_complete_scan() -> void:
+	_apply_complete_scan_local()

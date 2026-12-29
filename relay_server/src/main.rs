@@ -74,6 +74,7 @@ enum ClientMsg {
         player_name: String,
     },
     Ping,
+    Leave,
 }
 
 fn default_max_players() -> usize {
@@ -200,6 +201,9 @@ async fn handle_socket(socket: WebSocket, state: RelayState) {
                     continue;
                 };
                 match parsed {
+                    ClientMsg::Leave => {
+                        break;
+                    }
                     ClientMsg::Ping => {
                         if let Some(code) = &room_code {
                             if let Some(room) = state.rooms.write().await.get_mut(code) {
@@ -662,5 +666,43 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(recv_json(&mut rx2).await["type"], "pong");
+    }
+
+    #[tokio::test]
+    async fn leave_triggers_immediate_host_disconnect() {
+        let addr = spawn_test_server().await;
+        let url = format!("ws://{addr}/ws");
+
+        let (ws1, _) = connect_async(&url).await.unwrap();
+        let (mut tx1, mut rx1) = ws1.split();
+        tx1.send(TMsg::Text(
+            serde_json::json!({"type":"create","max_players":4,"platform":"pc","proto_version":1,"player_name":"HOST_LV"})
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+        let code = recv_json(&mut rx1).await["code"].as_str().unwrap().to_string();
+
+        let (ws2, _) = connect_async(&url).await.unwrap();
+        let (mut tx2, mut rx2) = ws2.split();
+        tx2.send(TMsg::Text(
+            serde_json::json!({"type":"join","code":code,"platform":"android","proto_version":1,"player_name":"CLI_LV"})
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+        assert_eq!(recv_json(&mut rx2).await["peer_id"], 2);
+        let _ = recv_json(&mut rx1).await;
+
+        tx1.send(TMsg::Text(serde_json::json!({"type":"leave"}).to_string().into()))
+            .await
+            .unwrap();
+        let disc = tokio::time::timeout(Duration::from_secs(2), recv_json(&mut rx2))
+            .await
+            .expect("host_disconnected must arrive promptly after leave");
+        assert_eq!(disc["type"], "host_disconnected");
+        drop(tx2);
     }
 }

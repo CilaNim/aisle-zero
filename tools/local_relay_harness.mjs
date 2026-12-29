@@ -128,6 +128,11 @@ server.on('upgrade', (req, socket) => {
         sendJson(socket, { type: 'pong' });
         return;
       }
+      if (msg.type === 'leave') {
+        cleanup();
+        socket.end();
+        return;
+      }
       if (msg.type === 'create') {
         if (Number(msg.proto_version) !== PROTO_VERSION) {
           sendJson(socket, { type: 'error', code: 'VERSION_MISMATCH' });
