@@ -291,7 +291,12 @@ func _refresh_scale_and_visibility() -> void:
 
 func set_preview_showcase(enabled: bool) -> void:
 	_preview_showcase = enabled
+	var mf: Control.MouseFilter = Control.MOUSE_FILTER_IGNORE if enabled else Control.MOUSE_FILTER_STOP
+	for b: Button in [pause_btn, tasks_btn, mic_ptt_btn, action_btn, drop_btn, throw_btn, crouch_btn, flash_btn, uv_btn, dynamo_btn, overload_btn, breath_btn]:
+		if b != null:
+			b.mouse_filter = mf
 	if enabled:
+		reset_all_touches()
 		visible = true
 		gameplay_root.visible = true
 		spectator_bar.visible = false
@@ -345,17 +350,17 @@ func apply_button_sizes() -> void:
 	var cs: float = raw_cs * fit
 	var as_: float = raw_as * fit
 
-	crouch_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
-	flash_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
-	uv_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
-	dynamo_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
-	overload_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
-	action_btn.custom_minimum_size = Vector2(maxf(148.0, 148.0 * as_), maxf(104.0, 104.0 * as_))
-	drop_btn.custom_minimum_size = Vector2(maxf(124.0, 124.0 * cs), maxf(80.0, 80.0 * cs))
-	throw_btn.custom_minimum_size = Vector2(maxf(124.0, 124.0 * cs), maxf(80.0, 80.0 * cs))
-	pause_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
-	tasks_btn.custom_minimum_size = Vector2(maxf(112.0, 112.0 * cs), maxf(76.0, 76.0 * cs))
-	mic_ptt_btn.custom_minimum_size = Vector2(maxf(112.0, 112.0 * cs), maxf(76.0, 76.0 * cs))
+	crouch_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
+	flash_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
+	uv_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
+	dynamo_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
+	overload_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
+	action_btn.custom_minimum_size = Vector2(maxf(104.0, 148.0 * as_), maxf(74.0, 104.0 * as_))
+	drop_btn.custom_minimum_size = Vector2(maxf(86.0, 124.0 * cs), maxf(56.0, 80.0 * cs))
+	throw_btn.custom_minimum_size = Vector2(maxf(86.0, 124.0 * cs), maxf(56.0, 80.0 * cs))
+	pause_btn.custom_minimum_size = Vector2(maxf(52.0, 76.0 * cs), maxf(52.0, 76.0 * cs))
+	tasks_btn.custom_minimum_size = Vector2(maxf(78.0, 112.0 * cs), maxf(52.0, 76.0 * cs))
+	mic_ptt_btn.custom_minimum_size = Vector2(maxf(78.0, 112.0 * cs), maxf(52.0, 76.0 * cs))
 
 	var gap: int = maxi(6, int(round(8.0 * fit)))
 	right_arc.add_theme_constant_override("separation", gap)
@@ -378,8 +383,8 @@ func apply_button_sizes() -> void:
 	carry_row.offset_bottom = -8.0
 	carry_row.offset_top = -(carry_h + 8.0)
 
-	var br_w: float = minf(avail_w * 0.48, maxf(290.0, 290.0 * as_))
-	var br_h: float = minf(avail_h * 0.22, maxf(92.0, 92.0 * as_))
+	var br_w: float = minf(avail_w * 0.48, maxf(200.0, 290.0 * as_))
+	var br_h: float = minf(avail_h * 0.22, maxf(64.0, 92.0 * as_))
 	breath_btn.offset_left = -br_w * 0.5
 	breath_btn.offset_right = br_w * 0.5
 	breath_btn.offset_bottom = -(carry_h + 22.0)
@@ -441,7 +446,7 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or not GameManager.is_mobile_ui():
+	if _preview_showcase or not visible or not GameManager.is_mobile_ui():
 		return
 	var vp_size: Vector2 = get_viewport_rect().size
 	var split_x: float = vp_size.x * 0.44

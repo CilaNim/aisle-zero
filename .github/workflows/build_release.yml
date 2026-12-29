@@ -60,6 +60,8 @@ jobs:
       - name: Import project and run v4.9 verification gate
         run: |
           /tmp/godot/godot --headless --path . --import --quit
+          /tmp/godot/godot --headless --path . --script res://tests/verify_save_update.gd
+          /tmp/godot/godot --headless --path . --script res://tests/verify_mobile_settings_customizer.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_main_menu_scroll.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_v4_9_mobile60_vo.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_v4_7_engine_cutscene.gd
@@ -84,6 +86,9 @@ jobs:
             KS_PATH="$HOME/.android/release.keystore"
             KS_USER="${ANDROID_KEY_ALIAS}"
             KS_PASS="${ANDROID_KEYSTORE_PASSWORD}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is required for tagged releases to preserve Android in-place updates and saves!"
+            exit 1
           else
             keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
             KS_PATH="$HOME/.android/debug.keystore"

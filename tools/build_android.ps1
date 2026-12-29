@@ -67,21 +67,42 @@ $env:ANDROID_HOME = $SdkPath
 $env:ANDROID_SDK_ROOT = $SdkPath
 $env:PATH = "$JavaHome\bin;$SdkPath\platform-tools;$SdkPath\cmdline-tools\latest\bin;$env:PATH"
 
-$KeystorePath = if (Test-Path $PortableKeystore) { $PortableKeystore } else { Join-Path $env:USERPROFILE ".android\debug.keystore" }
-if (-not (Test-Path $KeystorePath)) {
-    $KeytoolExe = Join-Path $JavaHome "bin\keytool.exe"
-    if (Test-Path $KeytoolExe) {
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $KeystorePath) | Out-Null
-        & $KeytoolExe -genkeypair -v -keystore $KeystorePath -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+$PersistentReleaseKeystore = Join-Path $PortableRoot "aisle_zero_release.keystore"
+$PersistentCredsFile = Join-Path $PortableRoot "keystore_creds.json"
+if ($env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH -and (Test-Path $env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH)) {
+    $KeystorePath = $env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH
+    $KeyAlias = if ($env:GODOT_ANDROID_KEYSTORE_RELEASE_USER) { $env:GODOT_ANDROID_KEYSTORE_RELEASE_USER } else { "aislezero" }
+    $KeyPass = if ($env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD) { $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD } else { "android" }
+} elseif (Test-Path $PersistentReleaseKeystore) {
+    $KeystorePath = $PersistentReleaseKeystore
+    $KeyAlias = "aislezero"
+    $KeyPass = "android"
+    if (Test-Path $PersistentCredsFile) {
+        $creds = Get-Content $PersistentCredsFile -Raw | ConvertFrom-Json
+        if ($creds.alias) { $KeyAlias = [string]$creds.alias }
+        if ($creds.store_password) { $KeyPass = [string]$creds.store_password }
+    }
+    if ($env:GODOT_ANDROID_KEYSTORE_RELEASE_USER) { $KeyAlias = $env:GODOT_ANDROID_KEYSTORE_RELEASE_USER }
+    if ($env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD) { $KeyPass = $env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD }
+} else {
+    $KeystorePath = if (Test-Path $PortableKeystore) { $PortableKeystore } else { Join-Path $env:USERPROFILE ".android\debug.keystore" }
+    $KeyAlias = "androiddebugkey"
+    $KeyPass = "android"
+    if (-not (Test-Path $KeystorePath)) {
+        $KeytoolExe = Join-Path $JavaHome "bin\keytool.exe"
+        if (Test-Path $KeytoolExe) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $KeystorePath) | Out-Null
+            & $KeytoolExe -genkeypair -v -keystore $KeystorePath -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+        }
     }
 }
 
 $env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH = $KeystorePath
-$env:GODOT_ANDROID_KEYSTORE_RELEASE_USER = "androiddebugkey"
-$env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD = "android"
+$env:GODOT_ANDROID_KEYSTORE_RELEASE_USER = $KeyAlias
+$env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD = $KeyPass
 $env:GODOT_ANDROID_KEYSTORE_DEBUG_PATH = $KeystorePath
-$env:GODOT_ANDROID_KEYSTORE_DEBUG_USER = "androiddebugkey"
-$env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD = "android"
+$env:GODOT_ANDROID_KEYSTORE_DEBUG_USER = $KeyAlias
+$env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD = $KeyPass
 
 Write-Output "USING JAVA_HOME=$JavaHome"
 Write-Output "USING ANDROID_HOME=$SdkPath"

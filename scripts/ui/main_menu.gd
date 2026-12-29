@@ -209,6 +209,11 @@ func _ready() -> void:
 	quit_btn.pressed.connect(_on_quit_pressed)
 	_build_mic_controls()
 	_build_mobile_controls()
+	_setup_settings_panel_mobile_scroll()
+	GameManager.apply_mobile_touch_sizing(self)
+	_apply_header_and_hint_compact_sizes()
+	if touch_customizer_ui != null and not touch_customizer_ui.closed.is_connected(_on_touch_customizer_closed):
+		touch_customizer_ui.closed.connect(_on_touch_customizer_closed)
 	GameManager.mutators_changed.connect(_refresh_mutator_ach_buttons)
 	GameManager.achievement_unlocked.connect(func(_id: String) -> void: _refresh_mutator_ach_buttons())
 	apply_display_btn.pressed.connect(_on_apply_display_pressed)
@@ -1640,17 +1645,89 @@ func _build_mobile_controls() -> void:
 
 	_touch_customizer_btn = Button.new()
 	_touch_customizer_btn.name = "TouchCustomizerBtn"
-	_touch_customizer_btn.custom_minimum_size = Vector2(0, 44)
+	_touch_customizer_btn.custom_minimum_size = Vector2(0, 54)
+	_touch_customizer_btn.set_meta("keep_compact_height", true)
 	_touch_customizer_btn.text = LocalizationManager.t("set_touch_customizer_btn")
 	_touch_customizer_btn.visible = GameManager.is_mobile_ui()
+	_touch_customizer_btn.add_theme_font_size_override("font_size", 16)
 	_touch_customizer_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.18, 0.12, 0.04, 0.96), Color("#d99b26"), 8, 3))
 	_touch_customizer_btn.add_theme_stylebox_override("hover", _make_button_style(Color(0.28, 0.18, 0.06, 1.0), Color("#f5c256"), 8, 3))
+	_touch_customizer_btn.add_theme_color_override("font_color", Color("#f5d27a"))
 	_touch_customizer_btn.pressed.connect(func() -> void:
 		if touch_customizer_ui != null:
 			settings_panel.visible = false
 			touch_customizer_ui.open_customizer()
 	)
-	game_vbox.add_child(_touch_customizer_btn)
+	var settings_outer_vbox: VBoxContainer = get_node_or_null("UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox") as VBoxContainer
+	if settings_outer_vbox != null and close_settings_btn != null:
+		settings_outer_vbox.add_child(_touch_customizer_btn)
+		settings_outer_vbox.move_child(_touch_customizer_btn, close_settings_btn.get_index())
+	else:
+		game_vbox.add_child(_touch_customizer_btn)
+
+
+func _on_touch_customizer_closed() -> void:
+	if settings_panel != null:
+		settings_panel.visible = true
+
+
+func _setup_settings_panel_mobile_scroll() -> void:
+	if tabs == null or settings_panel == null:
+		return
+	if close_settings_btn != null:
+		close_settings_btn.set_meta("keep_compact_height", true)
+		close_settings_btn.custom_minimum_size.y = 54.0 if GameManager.is_mobile_ui() else 44.0
+	for i: int in range(tabs.get_tab_count()):
+		var tab_ctrl: Control = tabs.get_tab_control(i)
+		if tab_ctrl == null or tab_ctrl is ScrollContainer:
+			continue
+		var tab_name: String = tab_ctrl.name
+		var tab_title: String = tabs.get_tab_title(i)
+		var sc: ScrollContainer = ScrollContainer.new()
+		sc.name = tab_name
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+		sc.clip_contents = true
+		sc.follow_focus = true
+		sc.scroll_deadzone = 14
+		sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var vb_s: VScrollBar = sc.get_v_scroll_bar()
+		if vb_s != null:
+			vb_s.custom_minimum_size.x = 14.0 if GameManager.is_mobile_ui() else 10.0
+			vb_s.mouse_filter = Control.MOUSE_FILTER_STOP
+		tabs.remove_child(tab_ctrl)
+		tab_ctrl.name = "TabContent"
+		tab_ctrl.visible = true
+		tab_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_ctrl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		sc.add_child(tab_ctrl)
+		tabs.add_child(sc)
+		tabs.move_child(sc, i)
+		tabs.set_tab_title(i, tab_title)
+		_set_scroll_children_pass(tab_ctrl)
+	tabs.current_tab = 0
+	var vp: Viewport = get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_fit_settings_panel_height):
+		vp.size_changed.connect(_fit_settings_panel_height)
+	_fit_settings_panel_height()
+
+
+func _set_scroll_children_pass(node: Node) -> void:
+	if node is Button or node is BaseButton or node is HSlider:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+	for ch: Node in node.get_children():
+		_set_scroll_children_pass(ch)
+
+
+func _fit_settings_panel_height() -> void:
+	if tabs == null or settings_panel == null:
+		return
+	var vp: Viewport = get_viewport()
+	var vp_h: float = vp.get_visible_rect().size.y if vp != null else 1080.0
+	var target_h: float = clampf(vp_h - 330.0, 260.0, 500.0)
+	tabs.custom_minimum_size = Vector2(0.0, target_h)
+	settings_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 func _rebuild_dossier() -> void:

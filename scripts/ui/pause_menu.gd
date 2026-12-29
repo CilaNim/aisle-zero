@@ -65,7 +65,11 @@ func _ready() -> void:
 	_apply_styles()
 	_build_mic_controls()
 	_build_mobile_controls()
+	_setup_settings_panel_mobile_scroll()
 	GameManager.apply_mobile_touch_sizing(self)
+	if back_btn != null:
+		back_btn.set_meta("keep_compact_height", true)
+		back_btn.custom_minimum_size.y = 56.0 if GameManager.is_mobile_ui() else 48.0
 	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
 	refresh_texts()
 
@@ -241,7 +245,7 @@ func _sync_settings() -> void:
 
 
 func _build_mic_controls() -> void:
-	var host: VBoxContainer = get_node_or_null("Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК") as VBoxContainer
+	var host: VBoxContainer = tabs.get_tab_control(1) as VBoxContainer if tabs != null and tabs.get_tab_count() > 1 else null
 	if host == null:
 		return
 	var mode_row: HBoxContainer = HBoxContainer.new()
@@ -313,7 +317,7 @@ func _refresh_mic_texts() -> void:
 
 
 func _build_mobile_controls() -> void:
-	var disp_tab: VBoxContainer = get_node_or_null("Center/SettingsPanel/Margin/VBox/Tabs/ЭКРАН") as VBoxContainer
+	var disp_tab: VBoxContainer = tabs.get_tab_control(0) as VBoxContainer if tabs != null and tabs.get_tab_count() > 0 else null
 	if disp_tab != null and GameManager.is_mobile_platform():
 		for hide_n: String in ["WinModeRow", "ResRow", "VsyncCheck"]:
 			var node: CanvasItem = disp_tab.get_node_or_null(hide_n) as CanvasItem
@@ -331,7 +335,7 @@ func _build_mobile_controls() -> void:
 		dp_cb.button_pressed = GameManager.detailed_perf_overlay
 		dp_cb.toggled.connect(func(on: bool) -> void: GameManager.set_detailed_perf_overlay(on))
 		disp_tab.add_child(dp_cb)
-	var game_tab: VBoxContainer = get_node_or_null("Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК") as VBoxContainer
+	var game_tab: VBoxContainer = tabs.get_tab_control(1) as VBoxContainer if tabs != null and tabs.get_tab_count() > 1 else null
 	if game_tab == null:
 		return
 	if not GameManager.is_mobile_platform():
@@ -356,9 +360,11 @@ func _build_mobile_controls() -> void:
 
 	_touch_customizer_btn = Button.new()
 	_touch_customizer_btn.name = "TouchCustomizerBtn"
-	_touch_customizer_btn.custom_minimum_size = Vector2(0, 44)
+	_touch_customizer_btn.custom_minimum_size = Vector2(0, 54)
+	_touch_customizer_btn.set_meta("keep_compact_height", true)
 	_touch_customizer_btn.text = LocalizationManager.t("set_touch_customizer_btn")
 	_touch_customizer_btn.visible = GameManager.is_mobile_ui()
+	_touch_customizer_btn.add_theme_font_size_override("font_size", 16)
 	var tsb: StyleBoxFlat = StyleBoxFlat.new()
 	tsb.bg_color = Color(0.18, 0.12, 0.04, 0.96)
 	tsb.border_color = Color("#d99b26")
@@ -366,14 +372,89 @@ func _build_mobile_controls() -> void:
 	tsb.border_width_left = 3
 	tsb.set_content_margin_all(8)
 	_touch_customizer_btn.add_theme_stylebox_override("normal", tsb)
-	_touch_customizer_btn.pressed.connect(func() -> void:
-		var tcu: Node = get_tree().get_first_node_in_group("touch_size_customizer_ui")
-		if tcu != null and tcu.has_method("open_customizer"):
-			settings_panel.visible = false
-			main_panel.visible = false
-			tcu.call("open_customizer")
-	)
-	game_tab.add_child(_touch_customizer_btn)
+	var tsb_h: StyleBoxFlat = tsb.duplicate() as StyleBoxFlat
+	tsb_h.bg_color = Color(0.28, 0.18, 0.06, 1.0)
+	tsb_h.border_color = Color("#f5c256")
+	_touch_customizer_btn.add_theme_stylebox_override("hover", tsb_h)
+	_touch_customizer_btn.add_theme_color_override("font_color", Color("#f5d27a"))
+	_touch_customizer_btn.pressed.connect(_on_touch_customizer_pressed)
+	var outer_vbox: VBoxContainer = settings_panel.get_node_or_null("Margin/VBox") as VBoxContainer
+	if outer_vbox != null and back_btn != null:
+		outer_vbox.add_child(_touch_customizer_btn)
+		outer_vbox.move_child(_touch_customizer_btn, back_btn.get_index())
+	else:
+		game_tab.add_child(_touch_customizer_btn)
+
+
+func _on_touch_customizer_pressed() -> void:
+	var tcu: Node = get_tree().get_first_node_in_group("touch_size_customizer_ui")
+	if tcu != null and tcu.has_method("open_customizer"):
+		if tcu.has_signal("closed") and not tcu.is_connected("closed", _on_touch_customizer_closed):
+			tcu.connect("closed", _on_touch_customizer_closed)
+		visible = false
+		tcu.call("open_customizer")
+
+
+func _on_touch_customizer_closed() -> void:
+	visible = true
+	main_panel.visible = false
+	settings_panel.visible = true
+	_fit_settings_panel_height()
+
+
+func _setup_settings_panel_mobile_scroll() -> void:
+	if tabs == null or settings_panel == null:
+		return
+	for i: int in range(tabs.get_tab_count()):
+		var tab_ctrl: Control = tabs.get_tab_control(i)
+		if tab_ctrl == null or tab_ctrl is ScrollContainer:
+			continue
+		var tab_name: String = tab_ctrl.name
+		var tab_title: String = tabs.get_tab_title(i)
+		var sc: ScrollContainer = ScrollContainer.new()
+		sc.name = tab_name
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+		sc.clip_contents = true
+		sc.follow_focus = true
+		sc.scroll_deadzone = 14
+		sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var vb_s: VScrollBar = sc.get_v_scroll_bar()
+		if vb_s != null:
+			vb_s.custom_minimum_size.x = 14.0 if GameManager.is_mobile_ui() else 10.0
+			vb_s.mouse_filter = Control.MOUSE_FILTER_STOP
+		tabs.remove_child(tab_ctrl)
+		tab_ctrl.name = "TabContent"
+		tab_ctrl.visible = true
+		tab_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_ctrl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		sc.add_child(tab_ctrl)
+		tabs.add_child(sc)
+		tabs.move_child(sc, i)
+		tabs.set_tab_title(i, tab_title)
+		_set_scroll_children_pass(tab_ctrl)
+	tabs.current_tab = 0
+	var vp: Viewport = get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_fit_settings_panel_height):
+		vp.size_changed.connect(_fit_settings_panel_height)
+	_fit_settings_panel_height()
+
+
+func _set_scroll_children_pass(node: Node) -> void:
+	if node is Button or node is BaseButton or node is HSlider:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+	for ch: Node in node.get_children():
+		_set_scroll_children_pass(ch)
+
+
+func _fit_settings_panel_height() -> void:
+	if tabs == null or settings_panel == null:
+		return
+	var vp: Viewport = get_viewport()
+	var vp_h: float = vp.get_visible_rect().size.y if vp != null else 1080.0
+	var target_h: float = clampf(vp_h - 330.0, 260.0, 500.0)
+	tabs.custom_minimum_size = Vector2(0.0, target_h)
 
 
 func open_from_os_pause() -> void:

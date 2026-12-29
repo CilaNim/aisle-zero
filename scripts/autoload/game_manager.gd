@@ -5,6 +5,8 @@ enum DifficultyPreset { EASY, STANDARD, HARD, NIGHTMARE }
 enum GraphicsQuality { LOW, MEDIUM, HIGH }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
+const APP_VERSION: String = "4.10.0"
+const APP_VERSION_CODE: int = 4100
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -121,6 +123,10 @@ signal app_focus_lost()
 signal mobile_ui_mode_changed(enabled: bool)
 signal back_button_pressed()
 signal touch_layout_changed()
+
+var last_save_source: String = "none"
+var last_upgraded_from_version: String = ""
+var _save_extra_fields: Dictionary = {}
 
 var current_state: GameState = GameState.MENU
 var skip_launch_cutscene: bool = false
@@ -269,7 +275,11 @@ func _apply_touch_sizing_recursive(node: Node, inside_scroll: bool) -> void:
 		(node as ScrollContainer).scroll_deadzone = maxi((node as ScrollContainer).scroll_deadzone, 12)
 	if node is Button:
 		var btn: Button = node as Button
-		btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 72.0)
+		if not btn.has_meta("keep_compact_height"):
+			if btn is CheckButton or btn is OptionButton:
+				btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 56.0)
+			else:
+				btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 72.0)
 		if inside_scroll:
 			btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	elif node is HSlider:
@@ -344,6 +354,59 @@ func _process(delta: float) -> void:
 		stats["elapsed_time"] = float(stats["elapsed_time"]) + delta
 
 
+func export_progress_dict() -> Dictionary:
+	return {
+		"first_shift_completed": first_shift_completed,
+		"best_shift_completed": best_shift_completed,
+		"max_unlocked_shift": max_unlocked_shift,
+		"campaign_completed": campaign_completed,
+		"true_ending_unlocked": true_ending_unlocked,
+		"lore_collected_ids": lore_collected_ids.duplicate(),
+		"credits": credits,
+		"purchased_upgrades": purchased_upgrades.duplicate(),
+		"unlocked_achievements": unlocked_achievements.duplicate(),
+		"player_nickname": player_nickname,
+		"active_protocol_id": active_protocol_id,
+		"difficulty_preset": int(current_difficulty),
+		"extra": _save_extra_fields.duplicate(true),
+	}
+
+
+func apply_progress_dict(d: Dictionary) -> void:
+	var clean: Dictionary = SaveBackupManager.normalize_and_migrate_payload(d, SaveBackupManager.SAVE_SCHEMA_VERSION)
+	first_shift_completed = bool(clean["first_shift_completed"])
+	best_shift_completed = int(clean["best_shift_completed"])
+	max_unlocked_shift = int(clean["max_unlocked_shift"])
+	campaign_completed = bool(clean["campaign_completed"])
+	true_ending_unlocked = bool(clean["true_ending_unlocked"])
+	lore_collected_ids.clear()
+	for lid: Variant in clean["lore_collected_ids"]:
+		var ls: String = str(lid)
+		if ls != "" and not (ls in lore_collected_ids):
+			lore_collected_ids.append(ls)
+	credits = int(clean["credits"])
+	purchased_upgrades.clear()
+	for uid: Variant in clean["purchased_upgrades"]:
+		var us: String = str(uid)
+		if us != "" and not (us in purchased_upgrades):
+			purchased_upgrades.append(us)
+	unlocked_achievements.clear()
+	for aid: Variant in clean["unlocked_achievements"]:
+		var a_s: String = str(aid)
+		if a_s != "" and not (a_s in unlocked_achievements):
+			unlocked_achievements.append(a_s)
+	var nick: String = str(clean["player_nickname"]).strip_edges().left(16)
+	if nick != "":
+		player_nickname = nick
+		if NetworkManager != null:
+			NetworkManager.local_nickname = player_nickname
+	active_protocol_id = str(clean["active_protocol_id"])
+	current_difficulty = clampi(int(clean["difficulty_preset"]), int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
+	_save_extra_fields = (clean["extra"] as Dictionary).duplicate(true) if clean["extra"] is Dictionary else {}
+	credits_changed.emit(credits)
+	upgrades_changed.emit()
+
+
 func load_settings() -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	var err: Error = cfg.load(SETTINGS_PATH)
@@ -354,72 +417,65 @@ func load_settings() -> void:
 			settings["render_scale"] = 0.75
 			settings["fps_limit"] = 60
 			mobile_fps_limit = 60
-		return
-	settings["volume"] = clampf(float(cfg.get_value("settings", "volume", 0.85)), 0.0, 1.0)
-	settings["sensitivity"] = clampf(float(cfg.get_value("settings", "sensitivity", 0.0022)), 0.0008, 0.006)
-	settings["fov"] = clampf(float(cfg.get_value("settings", "fov", 78.0)), 70.0, 95.0)
-	settings["crt_enabled"] = bool(cfg.get_value("settings", "crt_enabled", true))
-	settings["assist_enabled"] = bool(cfg.get_value("settings", "assist_enabled", false))
-	skip_launch_cutscene = bool(cfg.get_value("settings", "skip_launch_cutscene", false))
-	settings["window_mode"] = clampi(int(cfg.get_value("display", "window_mode", 0)), 0, 2)
-	var saved_res: String = str(cfg.get_value("display", "resolution", "1920x1080"))
-	settings["resolution"] = saved_res if (saved_res in RESOLUTIONS) else "1920x1080"
-	settings["vsync"] = bool(cfg.get_value("display", "vsync", true))
-	settings["render_scale"] = clampf(float(cfg.get_value("display", "render_scale", 0.85)), 0.75, 1.0)
-	settings["ui_scale"] = clampf(float(cfg.get_value("display", "ui_scale", 1.0)), 0.85, 1.20)
-	settings["graphics_quality"] = clampi(int(cfg.get_value("display", "graphics_quality", 1)), 0, 2)
-	var saved_fps: int = int(cfg.get_value("display", "fps_limit", 60))
-	settings["fps_limit"] = saved_fps if (saved_fps == 60 or saved_fps == 120 or saved_fps == 0) else 60
-	settings["show_fps"] = bool(cfg.get_value("display", "show_fps", false))
-	detailed_perf_overlay = bool(cfg.get_value("display", "detailed_perf_overlay", false))
-	var saved_diff: int = int(cfg.get_value("settings", "difficulty_preset", int(DifficultyPreset.STANDARD)))
-	current_difficulty = clampi(saved_diff, int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
-	first_shift_completed = bool(cfg.get_value("progress", "first_shift_completed", false))
-	best_shift_completed = maxi(0, int(cfg.get_value("progress", "best_shift_completed", 0)))
-	max_unlocked_shift = clampi(int(cfg.get_value("progress", "max_unlocked_shift", maxi(1, mini(best_shift_completed + 1, 11)))), 1, 11)
-	campaign_completed = bool(cfg.get_value("progress", "campaign_completed", best_shift_completed >= 10))
-	true_ending_unlocked = bool(cfg.get_value("progress", "true_ending_unlocked", false))
-	var saved_lore: Variant = cfg.get_value("progress", "lore_collected", [])
-	lore_collected_ids.clear()
-	if saved_lore is Array:
-		for item: Variant in saved_lore:
-			var lid: String = str(item)
-			if lid != "" and not (lid in lore_collected_ids):
-				lore_collected_ids.append(lid)
-	credits = maxi(0, int(cfg.get_value("progression", "credits", 0)))
-	var saved_upg: Variant = cfg.get_value("progression", "purchased_upgrades", [])
-	purchased_upgrades.clear()
-	if saved_upg is Array:
-		for u_item: Variant in saved_upg:
-			var uid: String = str(u_item)
-			if uid != "" and not (uid in purchased_upgrades):
-				purchased_upgrades.append(uid)
-	var saved_nick: String = str(cfg.get_value("network", "player_nickname", "")).strip_edges().left(16)
-	player_nickname = saved_nick if saved_nick != "" else "CONTRACTOR-%02d" % randi_range(10, 99)
-	if NetworkManager != null:
-		NetworkManager.local_nickname = player_nickname
-	mic_mode = clampi(int(cfg.get_value("audio", "mic_mode", 1)), 0, 2)
-	mic_threshold = clampf(float(cfg.get_value("audio", "mic_threshold", 0.09)), 0.02, 0.60)
-	var saved_ach: Variant = cfg.get_value("achievements", "unlocked", [])
-	unlocked_achievements.clear()
-	if saved_ach is Array:
-		for a_item: Variant in saved_ach:
-			var aid: String = str(a_item)
-			if aid != "" and not (aid in unlocked_achievements):
-				unlocked_achievements.append(aid)
-	touch_sensitivity = clampf(float(cfg.get_value("mobile", "touch_sensitivity", 0.45)), 0.15, 1.40)
-	touch_controls_scale = clampf(float(cfg.get_value("mobile", "touch_controls_scale", 1.22 if is_mobile_platform() else 1.0)), 0.70, 1.75)
-	touch_joystick_scale = clampf(float(cfg.get_value("mobile", "touch_joystick_scale", 1.18 if is_mobile_platform() else 1.0)), 0.70, 1.75)
-	touch_action_scale = clampf(float(cfg.get_value("mobile", "touch_action_scale", 1.28 if is_mobile_platform() else 1.0)), 0.75, 1.75)
-	touch_buttons_opacity = clampf(float(cfg.get_value("mobile", "touch_buttons_opacity", 0.68)), 0.30, 0.95)
-	gyro_aim = bool(cfg.get_value("mobile", "gyro_aim", false))
-	var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
-	mobile_fps_limit = 30 if m_fps <= 30 else (120 if m_fps >= 120 else 60)
-	dynamic_res_enabled = bool(cfg.get_value("mobile", "dynamic_res_enabled", true))
+	else:
+		settings["volume"] = clampf(float(cfg.get_value("settings", "volume", 0.85)), 0.0, 1.0)
+		settings["sensitivity"] = clampf(float(cfg.get_value("settings", "sensitivity", 0.0022)), 0.0008, 0.006)
+		settings["fov"] = clampf(float(cfg.get_value("settings", "fov", 78.0)), 70.0, 95.0)
+		settings["crt_enabled"] = bool(cfg.get_value("settings", "crt_enabled", true))
+		settings["assist_enabled"] = bool(cfg.get_value("settings", "assist_enabled", false))
+		skip_launch_cutscene = bool(cfg.get_value("settings", "skip_launch_cutscene", false))
+		settings["window_mode"] = clampi(int(cfg.get_value("display", "window_mode", 0)), 0, 2)
+		var saved_res: String = str(cfg.get_value("display", "resolution", "1920x1080"))
+		settings["resolution"] = saved_res if (saved_res in RESOLUTIONS) else "1920x1080"
+		settings["vsync"] = bool(cfg.get_value("display", "vsync", true))
+		settings["render_scale"] = clampf(float(cfg.get_value("display", "render_scale", 0.85)), 0.75, 1.0)
+		settings["ui_scale"] = clampf(float(cfg.get_value("display", "ui_scale", 1.0)), 0.85, 1.20)
+		settings["graphics_quality"] = clampi(int(cfg.get_value("display", "graphics_quality", 1)), 0, 2)
+		var saved_fps: int = int(cfg.get_value("display", "fps_limit", 60))
+		settings["fps_limit"] = saved_fps if (saved_fps == 60 or saved_fps == 120 or saved_fps == 0) else 60
+		settings["show_fps"] = bool(cfg.get_value("display", "show_fps", false))
+		detailed_perf_overlay = bool(cfg.get_value("display", "detailed_perf_overlay", false))
+		var saved_diff: int = int(cfg.get_value("settings", "difficulty_preset", int(DifficultyPreset.STANDARD)))
+		current_difficulty = clampi(saved_diff, int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
+		var saved_nick: String = str(cfg.get_value("network", "player_nickname", "")).strip_edges().left(16)
+		player_nickname = saved_nick if saved_nick != "" else "CONTRACTOR-%02d" % randi_range(10, 99)
+		if NetworkManager != null:
+			NetworkManager.local_nickname = player_nickname
+		mic_mode = clampi(int(cfg.get_value("audio", "mic_mode", 1)), 0, 2)
+		mic_threshold = clampf(float(cfg.get_value("audio", "mic_threshold", 0.09)), 0.02, 0.60)
+		touch_sensitivity = clampf(float(cfg.get_value("mobile", "touch_sensitivity", 0.45)), 0.15, 1.40)
+		touch_controls_scale = clampf(float(cfg.get_value("mobile", "touch_controls_scale", 1.22 if is_mobile_platform() else 1.0)), 0.70, 1.75)
+		touch_joystick_scale = clampf(float(cfg.get_value("mobile", "touch_joystick_scale", 1.18 if is_mobile_platform() else 1.0)), 0.70, 1.75)
+		touch_action_scale = clampf(float(cfg.get_value("mobile", "touch_action_scale", 1.28 if is_mobile_platform() else 1.0)), 0.75, 1.75)
+		touch_buttons_opacity = clampf(float(cfg.get_value("mobile", "touch_buttons_opacity", 0.68)), 0.30, 0.95)
+		gyro_aim = bool(cfg.get_value("mobile", "gyro_aim", false))
+		var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
+		mobile_fps_limit = 30 if m_fps <= 30 else (120 if m_fps >= 120 else 60)
+		dynamic_res_enabled = bool(cfg.get_value("mobile", "dynamic_res_enabled", true))
+
+	# Load progress from resilient versioned save file (primary -> .bak -> legacy settings.cfg)
+	var save_res: Dictionary = SaveBackupManager.load_progress(APP_VERSION)
+	if bool(save_res.get("found", false)):
+		last_save_source = str(save_res.get("source", "primary"))
+		last_upgraded_from_version = str(save_res.get("upgraded_from", ""))
+		apply_progress_dict(save_res["payload"] as Dictionary)
+		if last_save_source != "primary" or bool(save_res.get("migrated", false)) or last_upgraded_from_version != "":
+			SaveBackupManager.save_progress(export_progress_dict(), APP_VERSION)
+	else:
+		last_save_source = "none"
+		last_upgraded_from_version = ""
+	if player_nickname == "":
+		player_nickname = "CONTRACTOR-%02d" % randi_range(10, 99)
+		if NetworkManager != null:
+			NetworkManager.local_nickname = player_nickname
 
 
 func save_settings() -> void:
 	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	if LocalizationManager != null:
+		cfg.set_value("settings", "language", LocalizationManager.current_locale)
+	cfg.set_value("meta", "app_version", APP_VERSION)
 	cfg.set_value("settings", "volume", float(settings.get("volume", 0.85)))
 	cfg.set_value("settings", "sensitivity", float(settings.get("sensitivity", 0.0022)))
 	cfg.set_value("settings", "fov", float(settings.get("fov", 78.0)))
@@ -444,6 +500,7 @@ func save_settings() -> void:
 	cfg.set_value("progress", "lore_collected", lore_collected_ids)
 	cfg.set_value("progression", "credits", credits)
 	cfg.set_value("progression", "purchased_upgrades", purchased_upgrades)
+	cfg.set_value("progression", "active_protocol_id", active_protocol_id)
 	if player_nickname == "":
 		player_nickname = "CONTRACTOR-%02d" % randi_range(10, 99)
 	cfg.set_value("network", "player_nickname", player_nickname)
@@ -459,6 +516,8 @@ func save_settings() -> void:
 	cfg.set_value("mobile", "mobile_fps_limit", mobile_fps_limit)
 	cfg.set_value("mobile", "dynamic_res_enabled", dynamic_res_enabled)
 	cfg.save(SETTINGS_PATH)
+	SaveBackupManager.save_progress(export_progress_dict(), APP_VERSION)
+	last_save_source = "primary"
 
 
 func has_mutator(mut_id: String) -> bool:

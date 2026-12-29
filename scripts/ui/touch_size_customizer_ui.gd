@@ -47,6 +47,16 @@ func _ready() -> void:
 	joy_slider.max_value = 1.75
 	act_slider.min_value = 0.75
 	act_slider.max_value = 1.75
+	for pb: Button in [preset_compact_btn, preset_std_btn, preset_large_btn, preset_max_btn]:
+		pb.set_meta("keep_compact_height", true)
+		pb.custom_minimum_size.y = 54.0
+	for ab: Button in [reset_btn, done_btn]:
+		ab.set_meta("keep_compact_height", true)
+		ab.custom_minimum_size.y = 56.0
+	for sl: HSlider in [ctrl_slider, joy_slider, act_slider, op_slider]:
+		sl.custom_minimum_size.y = 42.0
+		sl.focus_mode = Control.FOCUS_NONE
+		sl.scrollable = true
 	GameManager.apply_mobile_touch_sizing(self)
 
 	preset_compact_btn.pressed.connect(func() -> void: _on_preset("compact"))
@@ -88,6 +98,22 @@ func _apply_styles() -> void:
 	done_btn.add_theme_stylebox_override("normal", _make_style(Color(0.20, 0.13, 0.04, 0.96), Color("#d99b26"), 3))
 	done_btn.add_theme_stylebox_override("hover", _make_style(Color(0.30, 0.19, 0.06, 1.0), Color("#f5c256"), 3))
 	done_btn.add_theme_color_override("font_color", Color("#f5c256"))
+	var sl_bg: StyleBoxFlat = StyleBoxFlat.new()
+	sl_bg.bg_color = Color(0.10, 0.13, 0.18, 0.95)
+	sl_bg.border_color = Color("#3c4654")
+	sl_bg.set_border_width_all(1)
+	sl_bg.set_corner_radius_all(4)
+	sl_bg.content_margin_top = 8
+	sl_bg.content_margin_bottom = 8
+	var sl_fill: StyleBoxFlat = StyleBoxFlat.new()
+	sl_fill.bg_color = Color("#c97e1c")
+	sl_fill.set_corner_radius_all(4)
+	sl_fill.content_margin_top = 8
+	sl_fill.content_margin_bottom = 8
+	for sl: HSlider in [ctrl_slider, joy_slider, act_slider, op_slider]:
+		sl.add_theme_stylebox_override("slider", sl_bg)
+		sl.add_theme_stylebox_override("grabber_area", sl_fill)
+		sl.add_theme_stylebox_override("grabber_area_highlight", sl_fill)
 
 
 func refresh_texts() -> void:
