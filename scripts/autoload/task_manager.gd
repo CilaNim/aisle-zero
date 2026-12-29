@@ -25,6 +25,14 @@ const ALL_TASK_IDS: Array[String] = [
 	"beacon_c",
 	"clamp_1",
 	"clamp_2",
+	"signal_tap_1",
+	"signal_tap_2",
+	"mag_safe_1",
+	"mag_safe_2",
+	"bio_canister_1",
+	"bio_canister_2",
+	"black_box_1",
+	"black_box_2",
 ]
 
 const TASK_IDS: Array[String] = [
@@ -38,6 +46,7 @@ const TASK_IDS: Array[String] = [
 
 var active_task_ids: Array[String] = []
 var tasks: Dictionary = {}
+var task_metadata: Dictionary = {}
 var _all_done_emitted: bool = false
 
 
@@ -55,22 +64,54 @@ func _on_language_changed(_locale: String) -> void:
 			task_updated.emit(task_id, bool(entry.get("completed", false)))
 
 
-func configure_for_shift(shift_level: int) -> void:
-	var ids: Array[String] = ShiftCampaignData.get_task_ids_for_shift(shift_level)
-	if ids.is_empty():
-		ids = TASK_IDS.duplicate()
-	active_task_ids = ids
+func configure_from_layout(layout: Dictionary) -> void:
+	var task_defs: Array = layout.get("tasks", []) as Array
+	active_task_ids.clear()
 	tasks.clear()
+	task_metadata.clear()
 	_all_done_emitted = false
-	for task_id: String in active_task_ids:
-		tasks[task_id] = {
-			"id": task_id,
-			"label": LocalizationManager.t("task_" + task_id),
+	for td_v: Variant in task_defs:
+		var td: Dictionary = td_v as Dictionary
+		var tid: String = str(td.get("id", ""))
+		if tid == "":
+			continue
+		active_task_ids.append(tid)
+		tasks[tid] = {
+			"id": tid,
+			"label": LocalizationManager.t("task_" + tid),
 			"completed": false,
 		}
+		task_metadata[tid] = td.duplicate()
 	tasks_reconfigured.emit()
-	for task_id: String in active_task_ids:
-		task_updated.emit(task_id, false)
+	for tid: String in active_task_ids:
+		task_updated.emit(tid, false)
+
+
+func configure_for_shift(shift_level: int, custom_seed: int = 0) -> void:
+	var s_val: int = custom_seed if custom_seed != 0 else (int(GameManager.current_shift_seed) if GameManager != null else 1)
+	var muts: Array = GameManager.active_mutators if GameManager != null else []
+	var layout: Dictionary = ShiftRandomizer.generate_shift_layout(shift_level, s_val, muts)
+	if GameManager != null:
+		GameManager.current_shift_layout = layout
+	configure_from_layout(layout)
+
+
+func get_task_metadata(task_id: String) -> Dictionary:
+	if task_metadata.has(task_id):
+		return (task_metadata[task_id] as Dictionary).duplicate()
+	return {}
+
+
+func get_incomplete_task_positions() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for tid: String in active_task_ids:
+		if is_task_completed(tid):
+			continue
+		if task_metadata.has(tid):
+			var meta: Dictionary = task_metadata[tid] as Dictionary
+			if meta.has("pos"):
+				out.append(meta["pos"] as Vector3)
+	return out
 
 
 func reset_tasks() -> void:

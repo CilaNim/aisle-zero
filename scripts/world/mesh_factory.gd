@@ -27,6 +27,12 @@ static var _claw_mark_cache: ArrayMesh = null
 static var _bio_vein_cache: ArrayMesh = null
 static var _hazard_debris_cache: ArrayMesh = null
 static var _crawlway_frame_cache: ArrayMesh = null
+static var _light_breaker_cache: ArrayMesh = null
+static var _signal_tap_cache: ArrayMesh = null
+static var _mag_lock_safe_cache: ArrayMesh = null
+static var _keycard_cache: ArrayMesh = null
+static var _bio_canister_cache: ArrayMesh = null
+static var _black_box_wipe_cache: ArrayMesh = null
 
 
 static func _try_load_glb(model_name: String) -> Node3D:
@@ -2380,3 +2386,122 @@ static func create_security_post_props_mesh() -> ArrayMesh:
 		{"parts": red_parts, "mat": "emissive_red"},
 		{"parts": key_parts, "mat": "emissive_amber"},
 	])
+
+
+static func get_light_breaker_mesh() -> ArrayMesh:
+	if _light_breaker_cache != null:
+		return _light_breaker_cache
+	_light_breaker_cache = build_multi_surface_mesh([
+		{"parts": [
+			{"pos": Vector3(0.0, 0.0, 0.08), "size": Vector3(0.32, 0.44, 0.16)},
+			{"pos": Vector3(0.0, 0.0, 0.17), "size": Vector3(0.24, 0.34, 0.03)},
+		], "mat": "rack_upright_steel"},
+		{"parts": [
+			{"pos": Vector3(0.0, 0.04, 0.22), "size": Vector3(0.05, 0.18, 0.09), "rot_deg": Vector3(-28.0, 0.0, 0.0)},
+			{"pos": Vector3(0.0, -0.17, 0.175), "size": Vector3(0.28, 0.05, 0.02)},
+		], "mat": "hazard_yellow_black"},
+		{"parts": [
+			{"pos": Vector3(0.0, 0.13, 0.185), "size": Vector3(0.10, 0.04, 0.015)},
+		], "mat": "emissive_amber"},
+	])
+	return _light_breaker_cache
+
+
+static func get_signal_tap_mesh() -> ArrayMesh:
+	if _signal_tap_cache != null:
+		return _signal_tap_cache
+	_signal_tap_cache = build_multi_surface_mesh([
+		{"parts": [
+			{"pos": Vector3(0.0, 0.0, 0.12), "size": Vector3(0.56, 0.68, 0.24)},
+			{"pos": Vector3(0.0, -0.08, 0.25), "size": Vector3(0.46, 0.26, 0.04)},
+		], "mat": "dark_steel_trim"},
+		{"parts": [
+			{"type": "cyl", "pos": Vector3(-0.18, 0.56, 0.14), "top_r": 0.012, "bot_r": 0.018, "height": 0.46, "segs": 6},
+			{"type": "cyl", "pos": Vector3(0.18, 0.52, 0.14), "top_r": 0.010, "bot_r": 0.016, "height": 0.38, "segs": 6},
+			{"pos": Vector3(0.0, 0.16, 0.25), "size": Vector3(0.38, 0.18, 0.03)},
+		], "mat": "rack_upright_steel"},
+		{"parts": [
+			{"pos": Vector3(0.0, 0.16, 0.27), "size": Vector3(0.28, 0.06, 0.016)},
+			{"type": "sphere", "pos": Vector3(0.18, 0.72, 0.14), "radius": 0.025},
+		], "mat": "emissive_amber"},
+	])
+	return _signal_tap_cache
+
+
+static func get_mag_lock_safe_mesh() -> ArrayMesh:
+	if _mag_lock_safe_cache != null:
+		return _mag_lock_safe_cache
+	_mag_lock_safe_cache = build_multi_surface_mesh([
+		{"parts": [
+			{"pos": Vector3(0.0, 0.0, 0.22), "size": Vector3(0.68, 0.82, 0.44)},
+			{"pos": Vector3(-0.04, 0.0, 0.45), "size": Vector3(0.56, 0.70, 0.04)},
+		], "mat": "dark_steel_trim"},
+		{"parts": [
+			{"pos": Vector3(0.20, 0.08, 0.48), "size": Vector3(0.12, 0.22, 0.03)},
+			{"pos": Vector3(-0.14, 0.0, 0.49), "size": Vector3(0.04, 0.26, 0.04)},
+		], "mat": "rack_upright_steel"},
+		{"parts": [
+			{"pos": Vector3(0.20, 0.24, 0.48), "size": Vector3(0.10, 0.04, 0.02)},
+			{"pos": Vector3(0.20, -0.02, 0.495), "size": Vector3(0.09, 0.022, 0.014)},
+		], "mat": "emissive_red"},
+	])
+	return _mag_lock_safe_cache
+
+
+static func get_keycard_mesh() -> ArrayMesh:
+	if _keycard_cache != null:
+		return _keycard_cache
+	_keycard_cache = build_multi_surface_mesh([
+		{"parts": [
+			{"pos": Vector3(0.0, 0.04, 0.0), "size": Vector3(0.26, 0.024, 0.17)},
+		], "mat": "rack_upright_steel"},
+		{"parts": [
+			{"pos": Vector3(0.0, 0.056, -0.035), "size": Vector3(0.24, 0.012, 0.055)},
+			{"pos": Vector3(0.06, 0.056, 0.035), "size": Vector3(0.07, 0.012, 0.05)},
+		], "mat": "emissive_cyan"},
+	])
+	return _keycard_cache
+
+
+static func get_bio_canister_mesh() -> ArrayMesh:
+	if _bio_canister_cache != null:
+		return _bio_canister_cache
+	_bio_canister_cache = build_multi_surface_mesh([
+		{"parts": [
+			{"type": "cyl", "pos": Vector3(0.0, 0.06, 0.0), "top_r": 0.145, "bot_r": 0.145, "height": 0.10, "segs": 10},
+			{"type": "cyl", "pos": Vector3(0.0, 0.56, 0.0), "top_r": 0.145, "bot_r": 0.145, "height": 0.10, "segs": 10},
+			{"pos": Vector3(0.0, 0.65, 0.0), "size": Vector3(0.22, 0.035, 0.045)},
+			{"pos": Vector3(-0.10, 0.62, 0.0), "size": Vector3(0.03, 0.07, 0.04)},
+			{"pos": Vector3(0.10, 0.62, 0.0), "size": Vector3(0.03, 0.07, 0.04)},
+		], "mat": "dark_steel_trim"},
+		{"parts": [
+			{"pos": Vector3(-0.125, 0.31, 0.0), "size": Vector3(0.025, 0.44, 0.03)},
+			{"pos": Vector3(0.125, 0.31, 0.0), "size": Vector3(0.025, 0.44, 0.03)},
+			{"pos": Vector3(0.0, 0.31, -0.125), "size": Vector3(0.03, 0.44, 0.025)},
+			{"pos": Vector3(0.0, 0.31, 0.125), "size": Vector3(0.03, 0.44, 0.025)},
+		], "mat": "hazard_yellow_black"},
+		{"parts": [
+			{"type": "cyl", "pos": Vector3(0.0, 0.31, 0.0), "top_r": 0.105, "bot_r": 0.105, "height": 0.42, "segs": 10},
+		], "mat": "emissive_cyan"},
+	])
+	return _bio_canister_cache
+
+
+static func get_black_box_wipe_mesh() -> ArrayMesh:
+	if _black_box_wipe_cache != null:
+		return _black_box_wipe_cache
+	_black_box_wipe_cache = build_multi_surface_mesh([
+		{"parts": [
+			{"pos": Vector3(0.0, 0.0, 0.16), "size": Vector3(0.58, 0.56, 0.32)},
+			{"pos": Vector3(0.0, -0.10, 0.34), "size": Vector3(0.44, 0.24, 0.06)},
+		], "mat": "rack_beam_orange_rust"},
+		{"parts": [
+			{"pos": Vector3(0.0, 0.14, 0.33), "size": Vector3(0.44, 0.18, 0.04)},
+			{"pos": Vector3(-0.22, 0.0, 0.33), "size": Vector3(0.05, 0.44, 0.05)},
+			{"pos": Vector3(0.22, 0.0, 0.33), "size": Vector3(0.05, 0.44, 0.05)},
+		], "mat": "dark_steel_trim"},
+		{"parts": [
+			{"pos": Vector3(0.0, 0.14, 0.356), "size": Vector3(0.28, 0.06, 0.015)},
+		], "mat": "emissive_amber"},
+	])
+	return _black_box_wipe_cache

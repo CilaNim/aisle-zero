@@ -9,6 +9,7 @@ uniform vec4 chrome_color : source_color = vec4(0.549, 0.573, 0.604, 1.0);
 uniform vec4 lens_color : source_color = vec4(0.031, 0.039, 0.051, 1.0);
 uniform float tissue_bias : hint_range(0.0, 1.0) = 0.0;
 uniform float pulse_energy : hint_range(0.0, 4.0) = 0.22;
+uniform float horror_stage : hint_range(0.0, 1.0) = 0.0;
 uniform int surface_part = 0;
 uniform sampler2D orm_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -23,7 +24,7 @@ varying float v_fiber_wave;
 void vertex() {
 	v_uv_p = VERTEX.xy * 2.2 + vec2(VERTEX.z * 1.15, VERTEX.z * -0.78);
 	v_tear_edge = smoothstep(-0.04, -0.105, VERTEX.x) * smoothstep(0.14, 0.24, VERTEX.y) * smoothstep(0.36, 0.28, VERTEX.y);
-	v_beat = 0.78 + 0.22 * sin(TIME * 3.8 + VERTEX.y * 2.6);
+	v_beat = 0.78 + 0.22 * sin(TIME * (3.8 + horror_stage * 2.8) + VERTEX.y * 2.6);
 	v_fiber_wave = VERTEX.y * 42.0;
 }
 
@@ -48,11 +49,12 @@ void fragment() {
 	vec3 col0 = mix(carapace_color.rgb * mix(0.74, 1.24, n1), rust_color.rgb * mix(0.8, 1.18, n2), rust_m * 0.72);
 	col0 = mix(col0, vec3(0.46, 0.48, 0.50), chip * 0.22);
 	col0 = mix(col0, tissue_color.rgb, t_m);
+	col0 = mix(col0, vec3(0.20, 0.025, 0.02), horror_stage * (1.0 - orm1.r) * 0.42);
 	float rough0 = mix(mix(0.42, 0.68, rust_m), 0.20, t_m);
 	float metal0 = mix(mix(0.62, 0.28, rust_m * 0.65), 0.05, t_m);
 	float spec0 = mix(0.60, 0.86, t_m);
 	float nrm0 = mix(0.72, 1.12, rust_m);
-	vec3 emis0 = vec3(0.72, 0.04, 0.03) * pulse_energy * t_m * v_beat * 0.45;
+	vec3 emis0 = vec3(0.72, 0.04, 0.03) * pulse_energy * t_m * v_beat * (0.45 + horror_stage * 0.55);
 
 	// 1: Wet dark-crimson muscle fibers & pulsing organic veins
 	float ridge = 1.0 - abs(n2 * 2.0 - 1.0);
@@ -60,7 +62,7 @@ void fragment() {
 	float fiber = smoothstep(0.35, 0.78, sin(v_fiber_wave + n1 * 4.5) * 0.5 + 0.5);
 	vec3 col1 = mix(tissue_color.rgb * mix(0.68, 1.24, n1), vec3(0.38, 0.04, 0.04), vein * 0.72) * mix(0.84, 1.08, fiber);
 	float rough1 = mix(0.14, 0.24, 1.0 - vein * 0.65);
-	vec3 emis1 = vec3(0.82, 0.05, 0.035) * pulse_energy * (vein * 0.75 + 0.25) * v_beat * 0.55;
+	vec3 emis1 = vec3(0.82, 0.05, 0.035) * pulse_energy * (vein * 0.75 + 0.25) * v_beat * (0.55 + horror_stage * 0.95);
 
 	// 2: Cracked dirty bone-ivory skull with dark fissures & bloody break edge
 	float fracture = smoothstep(0.80, 0.94, ridge * 0.78 + n1 * 0.22);
@@ -68,7 +70,8 @@ void fragment() {
 	vec3 col2 = mask_color.rgb * mix(0.76, 1.12, n1);
 	col2 = mix(col2, vec3(0.30, 0.25, 0.20), grime * 0.48);
 	col2 = mix(col2, vec3(0.14, 0.11, 0.10), fracture * 0.82);
-	col2 = mix(col2, vec3(0.28, 0.035, 0.03), v_tear_edge * smoothstep(0.35, 0.75, n2) * 0.78);
+	float blood_stain = smoothstep(0.30, 0.78, n2) * clamp(v_tear_edge + (1.0 - orm1.r) * 0.65, 0.0, 1.0);
+	col2 = mix(col2, vec3(0.24, 0.022, 0.02), blood_stain * (0.45 + horror_stage * 0.45));
 	float rough2 = mix(mix(0.52, 0.78, grime * 0.85), 0.24, v_tear_edge * 0.55);
 	float spec2 = mix(0.46, 0.76, v_tear_edge * 0.5);
 	float nrm2 = mix(0.62, 1.15, fracture);
@@ -80,7 +83,8 @@ void fragment() {
 
 	// 4: Glossy black optical camera lenses in left eye socket
 	vec3 col4 = lens_color.rgb;
-	vec3 emis4 = vec3(0.24, 0.025, 0.025) * clamp(pulse_energy * 0.28, 0.03, 0.85) * v_beat;
+	float lens_flicker = mix(1.0, 0.35 + 1.45 * step(0.42, fract(sin(TIME * 21.7) * 43758.5453)), smoothstep(0.48, 0.55, horror_stage));
+	vec3 emis4 = vec3(0.24, 0.025, 0.025) * clamp(pulse_energy * 0.28, 0.03, 0.85) * v_beat * lens_flicker;
 
 	vec3 col = col0 * w0 + col1 * w1 + col2 * w2 + col3 * w3 + col4 * w4;
 	float rough = rough0 * w0 + rough1 * w1 + rough2 * w2 + rough3 * w3 + 0.05 * w4;

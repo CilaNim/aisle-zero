@@ -8,6 +8,8 @@ signal dread_vfx_updated(aberration: float, signal_lost: float)
 signal tactical_hud_updated(is_uv: bool, flash_cd: float, breath_air: float, inspecting: bool, holding_breath: bool)
 signal local_player_captured()
 signal mobile_context_updated(carrying_crate: bool, carrying_beacon: bool, in_locker: bool, inspecting_locker: bool, battery_pct: float, is_crouching_now: bool, is_uv: bool, flash_cd: float)
+signal stealth_state_changed(state_id: int, exposure: float, floor_surface: String)
+signal keycards_changed(count: int)
 
 const SPEED_WALK: float = 3.6
 const SPEED_SPRINT: float = 6.0
@@ -62,6 +64,12 @@ var _overload_strobe_timer: float = 0.0
 var breath_air: float = 100.0
 var _was_holding_breath: bool = false
 var is_crouching: bool = false
+var current_light_exposure: float = 0.5
+var current_concealment_state: int = StealthVisibility.ConcealmentState.DIM_LIGHT
+var current_floor_surface: String = "concrete"
+var peek_amount: float = 0.0
+var mobile_peek_dir: float = 0.0
+var keycards: Array[String] = []
 
 # Multiplayer synchronized state
 var peer_id: int = 1
@@ -129,7 +137,14 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _carried_crate: CargoCrate = null
 var _carried_beacon: BeaconModule = null
+var _carried_canister: Node3D = null
 var _beacon_hum_timer: float = 0.0
+var _stealth_timer: float = 0.0
+var _last_emitted_stealth_state: int = -1
+var _last_emitted_floor_surface: String = ""
+var _cached_zone_culler: Node = null
+var _cached_lighting_ctrl: Node = null
+var _peek_ray_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 var _current_locker: Node = null
 var _locker_base_yaw: float = 0.0
 
@@ -274,6 +289,8 @@ func _ready() -> void:
 	_bounce_ray_query.exclude = [get_rid()]
 	_ceiling_ray_query.collision_mask = 1
 	_ceiling_ray_query.exclude = [get_rid()]
+	_peek_ray_query.collision_mask = 1
+	_peek_ray_query.exclude = [get_rid()]
 	_magnet_sphere.radius = 0.15
 	_magnet_shape_query.shape = _magnet_sphere
 	_magnet_shape_query.collision_mask = 8
@@ -378,6 +395,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _carried_beacon != null:
 			_drop_beacon_gentle()
 			return
+		if _carried_canister != null:
+			_drop_canister_gentle()
+			return
 
 	if event.is_action_pressed("throw_item") and not event.is_echo():
 		if _carried_crate != null:
@@ -385,6 +405,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if _carried_beacon != null:
 			_drop_beacon_gentle()
+			return
+		if _carried_canister != null:
+			_throw_canister()
 			return
 
 	if event.is_action_pressed("interact") and not event.is_echo():
@@ -447,6 +470,7 @@ func _process(delta: float) -> void:
 	_update_flashlight(delta)
 	_update_breath_hold(delta)
 	_update_carry_spring(delta)
+	_update_stealth_visibility(delta)
 
 	if GameManager.current_state == GameManager.GameState.PLAYING:
 		_update_interaction_prompt(delta)
@@ -459,10 +483,10 @@ func _process(delta: float) -> void:
 	var inspecting: bool = _current_locker != null and bool(_current_locker.get("is_being_inspected"))
 	var holding_b: bool = inspecting and (Input.is_action_pressed("breath_hold") or mobile_hold_breath)
 	tactical_hud_updated.emit(is_uv_mode, overload_cooldown, breath_air, inspecting, holding_b)
-	hud_stats_updated.emit(stamina, battery, _carried_crate != null or _carried_beacon != null)
+	hud_stats_updated.emit(stamina, battery, _carried_crate != null or _carried_beacon != null or _carried_canister != null)
 	if GameManager.is_mobile_ui():
 		mobile_context_updated.emit(
-			_carried_crate != null,
+			_carried_crate != null or _carried_canister != null,
 			_carried_beacon != null,
 			_current_locker != null,
 			inspecting,
@@ -479,7 +503,7 @@ func _process(delta: float) -> void:
 	net_flashlight_on = is_flashlight_on()
 	net_uv_mode = is_uv_mode
 	net_in_locker = (_current_locker != null)
-	net_carry_kind = 1 if _carried_crate != null else (2 if _carried_beacon != null else 0)
+	net_carry_kind = 1 if _carried_crate != null else (2 if (_carried_beacon != null or _carried_canister != null) else 0)
 
 
 func _update_remote_avatar(delta: float) -> void:
@@ -566,6 +590,10 @@ func _physics_process(delta: float) -> void:
 		if _beacon_hum_timer <= 0.0:
 			_beacon_hum_timer = 2.0
 			NoiseBus.emit_noise(global_position, 4.0, 18.0, "beacon")
+	elif _carried_canister != null:
+		target_speed *= BEACON_CARRY_SPEED_MULT
+		if wants_sprint and _carried_canister.has_method("on_carrier_sprinting"):
+			_carried_canister.call("on_carrier_sprinting", delta)
 	if _chill_timer > 0.0:
 		target_speed *= 0.75
 
@@ -730,10 +758,29 @@ func _update_locomotion_camera(delta: float) -> void:
 		_bob_prev_sin = 0.0
 		_fl_bob_offset = _fl_bob_offset.lerp(Vector3(0.0, target_bob_y * 0.6, 0.0), minf(1.0, delta * 8.0))
 
-	camera.position.x = lerpf(camera.position.x, target_bob_x, minf(1.0, delta * 12.0))
+	var peek_raw: float = 0.0
+	if _current_locker == null and GameManager.current_state == GameManager.GameState.PLAYING:
+		if Input.is_action_pressed("peek_right"):
+			peek_raw += 1.0
+		if Input.is_action_pressed("peek_left"):
+			peek_raw -= 1.0
+		peek_raw = clampf(peek_raw + mobile_peek_dir, -1.0, 1.0)
+	var max_peek_shift: float = 0.42
+	if absf(peek_raw) > 0.05 and get_world_3d() != null and get_world_3d().direct_space_state != null:
+		var side_dir: Vector3 = (global_transform.basis.x * signf(peek_raw)).normalized()
+		_peek_ray_query.from = head.global_position
+		_peek_ray_query.to = head.global_position + side_dir * 0.58
+		var phit: Dictionary = get_world_3d().direct_space_state.intersect_ray(_peek_ray_query)
+		if not phit.is_empty():
+			var hp: Vector3 = phit["position"] as Vector3
+			max_peek_shift = clampf(head.global_position.distance_to(hp) - 0.18, 0.0, 0.42)
+	var target_peek: float = peek_raw * (max_peek_shift / 0.42)
+	peek_amount = lerpf(peek_amount, target_peek, minf(1.0, delta * 10.0))
+
+	camera.position.x = lerpf(camera.position.x, target_bob_x + peek_amount * 0.42, minf(1.0, delta * 12.0))
 	camera.position.y = lerpf(camera.position.y, target_bob_y + _landing_dip, minf(1.0, delta * 14.0))
 
-	var target_roll: float = -_strafe_input * deg_to_rad(1.35)
+	var target_roll: float = -_strafe_input * deg_to_rad(1.35) - peek_amount * deg_to_rad(8.5)
 	_cam_roll = lerpf(_cam_roll, target_roll, minf(1.0, delta * 8.0))
 	camera.rotation.z = _cam_roll
 	camera.rotation.x = lerpf(camera.rotation.x, _crouch_nod + forward_lean, minf(1.0, delta * 10.0))
@@ -746,7 +793,7 @@ func _update_carry_spring(delta: float) -> void:
 	var pitch_vel: float = (_pitch - _prev_pitch) / maxf(0.001, delta)
 	_prev_yaw = rotation.y
 	_prev_pitch = _pitch
-	if (_carried_crate == null and _carried_beacon == null) or _current_locker != null or GameManager.current_state != GameManager.GameState.PLAYING:
+	if (_carried_crate == null and _carried_beacon == null and _carried_canister == null) or _current_locker != null or GameManager.current_state != GameManager.GameState.PLAYING:
 		_carry_lag_pos = _carry_lag_pos.lerp(Vector3.ZERO, minf(1.0, delta * 12.0))
 		carry_point.position = _carry_base_pos
 		return
@@ -759,19 +806,60 @@ func _update_carry_spring(delta: float) -> void:
 	carry_point.position = _carry_base_pos + _carry_lag_pos
 
 
+func _update_stealth_visibility(delta: float) -> void:
+	_stealth_timer -= delta
+	if _stealth_timer > 0.0:
+		return
+	_stealth_timer = 0.10
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		if _cached_zone_culler == null or not is_instance_valid(_cached_zone_culler):
+			var cullers: Array[Node] = tree.get_nodes_in_group("zone_light_culler")
+			if not cullers.is_empty():
+				_cached_zone_culler = cullers[0]
+		if _cached_lighting_ctrl == null or not is_instance_valid(_cached_lighting_ctrl):
+			var cs: Node = tree.current_scene
+			if cs != null:
+				_cached_lighting_ctrl = cs.get_node_or_null("LightingController")
+	var brownout: bool = GameManager.has_mutator("mut_eternal_blackout")
+	if not brownout and _cached_lighting_ctrl != null:
+		var bo_v: Variant = _cached_lighting_ctrl.get("_brownout_active")
+		if bo_v != null and bool(bo_v):
+			brownout = true
+	current_light_exposure = StealthVisibility.compute_exposure(
+		global_position,
+		is_flashlight_on(),
+		is_uv_mode,
+		is_crouching,
+		_current_locker != null,
+		_cached_zone_culler,
+		brownout
+	)
+	current_concealment_state = StealthVisibility.classify_state(current_light_exposure)
+	current_floor_surface = StealthVisibility.get_floor_surface(global_position)
+	if current_concealment_state != _last_emitted_stealth_state or current_floor_surface != _last_emitted_floor_surface:
+		_last_emitted_stealth_state = current_concealment_state
+		_last_emitted_floor_surface = current_floor_surface
+		stealth_state_changed.emit(current_concealment_state, current_light_exposure, current_floor_surface)
+
+
 func _emit_footstep(sprinting: bool) -> void:
 	var idx: int = _rng.randi_range(1, 3)
 	var sfx: String = "footstep_%d" % idx
+	var surf: String = StealthVisibility.get_floor_surface(global_position)
+	var surf_mult: float = 1.35 if surf == "metal_grate" else (0.70 if surf == "rubber_mat" else 1.00)
+	var surf_db: float = 1.5 if surf == "metal_grate" else (-3.0 if surf == "rubber_mat" else 0.0)
+	var surf_pitch: float = 1.14 if surf == "metal_grate" else (0.90 if surf == "rubber_mat" else 1.00)
 	if is_crouching:
-		AudioManager.play_sfx_2d(sfx, -16.0, _rng.randf_range(0.86, 0.96))
-		NoiseBus.emit_noise(global_position, 1.5, 12.0, "player_crouch")
+		AudioManager.play_sfx_2d(sfx, -16.0 + surf_db, _rng.randf_range(0.86, 0.96) * surf_pitch)
+		NoiseBus.emit_noise(global_position, 1.5 * surf_mult, 12.0 * surf_mult, "player_crouch")
 	elif sprinting:
-		AudioManager.play_sfx_2d(sfx, -2.0, _rng.randf_range(0.98, 1.12))
-		NoiseBus.emit_noise(global_position, 16.0, 75.0, "player_sprint")
+		AudioManager.play_sfx_2d(sfx, -2.0 + surf_db, _rng.randf_range(0.98, 1.12) * surf_pitch)
+		NoiseBus.emit_noise(global_position, 16.0 * surf_mult, 75.0 * surf_mult, "player_sprint")
 	else:
 		var walk_mult: float = 0.80 if GameManager.has_upgrade("soft_insoles") else 1.0
-		AudioManager.play_sfx_2d(sfx, -8.0, _rng.randf_range(0.92, 1.05))
-		NoiseBus.emit_noise(global_position, 7.0 * walk_mult, 35.0, "player_walk")
+		AudioManager.play_sfx_2d(sfx, -8.0 + surf_db, _rng.randf_range(0.92, 1.05) * surf_pitch)
+		NoiseBus.emit_noise(global_position, 7.0 * walk_mult * surf_mult, 35.0 * surf_mult, "player_walk")
 
 
 func _toggle_flashlight() -> void:
@@ -1086,6 +1174,8 @@ func trigger_mobile_drop() -> void:
 		_drop_crate_gentle()
 	elif _carried_beacon != null:
 		_drop_beacon_gentle()
+	elif _carried_canister != null:
+		_drop_canister_gentle()
 
 
 func trigger_mobile_throw() -> void:
@@ -1093,6 +1183,12 @@ func trigger_mobile_throw() -> void:
 		_throw_crate()
 	elif _carried_beacon != null:
 		_drop_beacon_gentle()
+	elif _carried_canister != null:
+		_throw_canister()
+
+
+func set_mobile_peek_dir(dir: float) -> void:
+	mobile_peek_dir = clampf(dir, -1.0, 1.0)
 
 
 func set_mobile_hold_breath(holding: bool) -> void:
@@ -1109,6 +1205,7 @@ func reset_mobile_inputs() -> void:
 	mobile_hold_interact = false
 	mobile_hold_breath = false
 	mobile_hold_dynamo = false
+	mobile_peek_dir = 0.0
 	if _active_hold_target != null and _active_hold_target.has_method("interact_release"):
 		_active_hold_target.call("interact_release", self)
 		_active_hold_target = null
@@ -1180,7 +1277,7 @@ func get_carried_beacon() -> BeaconModule:
 
 
 func pick_up_crate(crate: CargoCrate) -> void:
-	if _carried_crate != null or _carried_beacon != null or _current_locker != null:
+	if _carried_crate != null or _carried_beacon != null or _carried_canister != null or _current_locker != null:
 		return
 	_carried_crate = crate
 	crate.set_carried_state(true)
@@ -1192,7 +1289,7 @@ func pick_up_crate(crate: CargoCrate) -> void:
 
 
 func pick_up_beacon(beacon: BeaconModule) -> void:
-	if _carried_crate != null or _carried_beacon != null or _current_locker != null:
+	if _carried_crate != null or _carried_beacon != null or _carried_canister != null or _current_locker != null:
 		return
 	_carried_beacon = beacon
 	_beacon_hum_timer = 2.0
@@ -1202,6 +1299,78 @@ func pick_up_beacon(beacon: BeaconModule) -> void:
 			beacon.get_parent().remove_child(beacon)
 		carry_point.add_child(beacon)
 	beacon.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, -0.18, 0.0))
+
+
+func add_keycard(card_id: String) -> void:
+	if card_id == "" or (card_id in keycards):
+		return
+	keycards.append(card_id)
+	keycards_changed.emit(keycards.size())
+
+
+func has_keycard(card_id: String) -> bool:
+	return card_id in keycards
+
+
+func consume_keycard(card_id: String) -> void:
+	var idx: int = keycards.find(card_id)
+	if idx >= 0:
+		keycards.remove_at(idx)
+		keycards_changed.emit(keycards.size())
+
+
+func get_keycard_count() -> int:
+	return keycards.size()
+
+
+func pickup_bio_canister(canister: Node3D) -> bool:
+	if _carried_crate != null or _carried_beacon != null or _carried_canister != null or _current_locker != null:
+		return false
+	_carried_canister = canister
+	if canister.has_method("set_carried_state"):
+		canister.call("set_carried_state", true)
+	if canister.get_parent() != carry_point:
+		if canister.get_parent() != null:
+			canister.get_parent().remove_child(canister)
+		carry_point.add_child(canister)
+	canister.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, -0.16, 0.0))
+	return true
+
+
+func is_carrying_bio_canister() -> bool:
+	return _carried_canister != null
+
+
+func get_carried_bio_canister() -> Node3D:
+	return _carried_canister
+
+
+func clear_carried_bio_canister() -> void:
+	_carried_canister = null
+
+
+func _drop_canister_gentle() -> void:
+	if _carried_canister == null:
+		return
+	var c: Node3D = _carried_canister
+	_carried_canister = null
+	var world_root: Node = _get_world_root()
+	if c.get_parent() != world_root and world_root != null:
+		c.get_parent().remove_child(c)
+		world_root.add_child(c)
+	var drop_pos: Vector3 = global_position + (-transform.basis.z * 0.90)
+	drop_pos.y = global_position.y
+	if c.has_method("place_at"):
+		c.call("place_at", Transform3D(Basis.IDENTITY, drop_pos))
+
+
+func _throw_canister() -> void:
+	if _carried_canister == null:
+		return
+	var c: Node3D = _carried_canister
+	_drop_canister_gentle()
+	if c.has_method("trigger_impact_alert"):
+		c.call("trigger_impact_alert")
 
 
 func consume_carried_beacon() -> void:
@@ -1244,6 +1413,15 @@ func force_drop_carried_item_for_network() -> void:
 				b.get_parent().remove_child(b)
 			world_root.add_child(b)
 		b.place_at(Transform3D(Basis.IDENTITY, Vector3(drop_pos.x, 0.08, drop_pos.z)))
+	if _carried_canister != null:
+		var cn: Node3D = _carried_canister
+		_carried_canister = null
+		if cn.get_parent() != world_root:
+			if cn.get_parent() != null:
+				cn.get_parent().remove_child(cn)
+			world_root.add_child(cn)
+		if cn.has_method("place_at"):
+			cn.call("place_at", Transform3D(Basis.IDENTITY, Vector3(drop_pos.x, 0.08, drop_pos.z)))
 	net_carry_kind = 0
 
 
@@ -1314,6 +1492,8 @@ func enter_locker(locker: Node, inside_pos: Vector3, forward_dir: Vector3) -> vo
 		_drop_crate_gentle()
 	if _carried_beacon != null:
 		_drop_beacon_gentle()
+	if _carried_canister != null:
+		_drop_canister_gentle()
 	_current_locker = locker
 	global_position = inside_pos
 	var yaw: float = atan2(-forward_dir.x, -forward_dir.z)
@@ -1389,6 +1569,8 @@ func start_capture_sequence(entity_node: Node3D) -> void:
 		_drop_crate_gentle()
 	if _carried_beacon != null:
 		_drop_beacon_gentle()
+	if _carried_canister != null:
+		_drop_canister_gentle()
 
 	GameManager.set_state(GameManager.GameState.JUMPSCARE)
 	AudioManager.play_sfx_2d("jumpscare", 0.0)

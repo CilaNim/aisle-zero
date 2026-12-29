@@ -58,12 +58,20 @@ const SOUND_NAMES: Array[String] = [
 	"vo_intro_01_en",
 	"vo_intro_02_en",
 	"vo_intro_03_en",
+	"monster_rasp_breath",
+	"monster_jaw_click",
+	"monster_apex_screech",
+	"light_switch_clack",
+	"bio_vial_alert",
 ]
 
 const OCCLUDED_SFX_NAMES: Array[String] = [
 	"entity_step",
 	"entity_alert",
 	"entity_sonar",
+	"monster_rasp_breath",
+	"monster_jaw_click",
+	"monster_apex_screech",
 ]
 
 const POOL_SIZE_2D: int = 12

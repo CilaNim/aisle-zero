@@ -8,6 +8,8 @@ signal clamp_warning_changed(active: bool)
 signal security_console_requested(console: SecurityConsole)
 signal vectra_terminal_requested()
 signal manual_book_requested()
+signal signal_spike_changed(active: bool)
+signal black_box_ready_requested(task_id: String)
 
 const WORLD_SIZE: float = 48.0
 const WALL_HEIGHT: float = 6.5
@@ -18,7 +20,13 @@ var security_shutter: AnimatableBody3D
 var fuse_boxes: Array[FuseBox] = []
 var active_obstacles: Array[Dictionary] = []
 var _decay_cfg: Dictionary = {}
+var _shift_layout: Dictionary = {}
 var _shutter_open: bool = false
+var _light_breakers: Array[LocalLightBreaker] = []
+var _breaker_mmi: MultiMeshInstance3D = null
+var _uv_mark_positions: Array[Vector3] = []
+var _dynamic_task_nodes: Array[Node3D] = []
+var _roving_locker_nodes: Array[Node3D] = []
 
 var _wall_parts: Array[Dictionary] = []
 var _metal_prop_parts: Array[Dictionary] = []
@@ -30,6 +38,15 @@ var _drum_transforms: Array[Transform3D] = []
 func _ready() -> void:
 	_decay_cfg = ShiftDecayData.get_decay_config(GameManager.shift_level)
 	ProceduralMaterials.apply_shift_decay(float(_decay_cfg.get("decay_level", 0.0)), float(_decay_cfg.get("bio_residue", 0.0)))
+
+	# Ensure shift layout exists and matches current shift_level
+	var need_layout: bool = GameManager.current_shift_layout.is_empty() or int(GameManager.current_shift_layout.get("shift_level", -1)) != GameManager.shift_level
+	if need_layout:
+		_shift_layout = ShiftRandomizer.generate_shift_layout(GameManager.shift_level, GameManager.current_shift_seed, GameManager.active_mutators)
+		GameManager.current_shift_layout = _shift_layout
+		TaskManager.configure_from_layout(_shift_layout)
+	else:
+		_shift_layout = GameManager.current_shift_layout
 
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "NavigationRegion3D"
@@ -58,6 +75,7 @@ func _ready() -> void:
 	_build_lockers()
 	_build_crates()
 	_build_v23_mechanics()
+	_build_v50_dynamic_tasks_and_breakers()
 	_build_v25_systems()
 	_build_crawlways()
 	_build_sentinel_drones()
@@ -68,6 +86,8 @@ func _ready() -> void:
 
 	# Synchronous NavMesh bake of all Layer 1 world geometry + shift obstacles
 	nav_region.bake_navigation_mesh(false)
+	_validate_dynamic_navmesh_reachability()
+	call_deferred("_push_dynamic_uv_marks")
 
 
 func get_active_obstacles() -> Array[Dictionary]:
@@ -442,21 +462,8 @@ func _build_breaker_room() -> void:
 	_metal_prop_parts.append({"pos": Vector3(14.0, 1.4, 40.0), "size": Vector3(0.38, 2.8, 0.16)})
 	_metal_prop_parts.append({"pos": Vector3(14.0, 2.86, 38.5), "size": Vector3(0.38, 0.16, 3.16)})
 
-	var fuse_defs: Array[Dictionary] = [
-		{"name": "FuseBox_1", "id": "fuse_1", "pos": Vector3(0.45, 1.5, 41.0)},
-		{"name": "FuseBox_2", "id": "fuse_2", "pos": Vector3(0.45, 1.5, 22.0)},
-		{"name": "FuseBox_3", "id": "fuse_3", "pos": Vector3(0.45, 1.5, 14.5)},
-	]
-	for fd: Dictionary in fuse_defs:
-		if not TaskManager.is_task_active(str(fd["id"])):
-			continue
-		var fb: FuseBox = FuseBox.new()
-		fb.name = str(fd["name"])
-		fb.task_id = str(fd["id"])
-		fb.position = fd["pos"] as Vector3
-		fb.minigame_requested.connect(_on_fuse_box_requested)
-		add_child(fb)
-		fuse_boxes.append(fb)
+	# Classic fuse boxes are now spawned via _build_v50_dynamic_tasks_and_breakers() from _shift_layout
+	return
 
 
 func _on_fuse_box_requested(fuse_box: FuseBox) -> void:
@@ -467,20 +474,8 @@ func _build_cold_storage() -> void:
 	_add_batched_static_box(nav_region, "ColdPillar_1", Vector3(24.0, 3.25, 39.0), Vector3(1.5, 6.5, 1.5), "concrete_wall")
 	_add_batched_static_box(nav_region, "ColdPillar_2", Vector3(36.0, 3.25, 40.0), Vector3(1.5, 6.5, 1.5), "concrete_wall")
 
-	var vent_defs: Array[Dictionary] = [
-		{"name": "CoolingValve_1", "id": "vent_1", "pos": Vector3(24.0, 1.2, 47.4), "rot_y": PI},
-		{"name": "CoolingValve_2", "id": "vent_2", "pos": Vector3(47.4, 1.2, 38.0), "rot_y": -PI * 0.5},
-		{"name": "CoolingValve_3", "id": "vent_3", "pos": Vector3(34.0, 1.2, 47.4), "rot_y": PI},
-	]
-	for vd: Dictionary in vent_defs:
-		if not TaskManager.is_task_active(str(vd["id"])):
-			continue
-		var v: CoolingValve = CoolingValve.new()
-		v.name = str(vd["name"])
-		v.task_id = str(vd["id"])
-		v.position = vd["pos"] as Vector3
-		v.rotation = Vector3(0.0, float(vd["rot_y"]), 0.0)
-		add_child(v)
+	# Classic cooling valves are now spawned via _build_v50_dynamic_tasks_and_breakers() from _shift_layout
+	return
 
 
 func _build_architecture_multimeshes() -> void:
@@ -573,13 +568,25 @@ func _build_zone_details() -> void:
 	mmi_jack.visibility_range_end = 34.0
 	mmi_jack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# 1 merged multi-surface ArrayMesh per unique zone furniture set
+	# 1 merged multi-surface ArrayMesh combining all 4 unique zone furniture sets (saves 3 MIs)
+	var zp_merged_st_groups: Array[Dictionary] = []
 	for zname: String in ["security_post", "packing_bay", "breaker_room", "cold_storage"]:
-		var zmi: MeshInstance3D = MeshInstance3D.new()
-		zmi.name = "ZoneProps_" + zname
-		zmi.mesh = MeshFactory.get_zone_props_mesh(zname)
-		zmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(zmi)
+		var zm: ArrayMesh = MeshFactory.get_zone_props_mesh(zname)
+		for si: int in range(zm.get_surface_count()):
+			zp_merged_st_groups.append({"mesh": zm, "surf": si, "mat": zm.surface_get_material(si)})
+	var zp_out: ArrayMesh = ArrayMesh.new()
+	for gi: int in range(zp_merged_st_groups.size()):
+		var grp: Dictionary = zp_merged_st_groups[gi]
+		var st_z: SurfaceTool = SurfaceTool.new()
+		st_z.create_from(grp["mesh"] as ArrayMesh, int(grp["surf"]))
+		st_z.commit(zp_out)
+		if grp["mat"] != null:
+			zp_out.surface_set_material(zp_out.get_surface_count() - 1, grp["mat"] as Material)
+	var zmi: MeshInstance3D = MeshInstance3D.new()
+	zmi.name = "ZoneProps_Merged"
+	zmi.mesh = zp_out
+	zmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(zmi)
 
 	# Row signs A-01..A-05 and B-01..B-05 on AISLE 00 rack faces
 	var row_zs: Array[float] = [6.0, 12.0, 18.0, 24.0, 30.0]
@@ -737,98 +744,223 @@ func _build_lockers() -> void:
 		{"name": "Locker_3", "pos": Vector3(13.0, 0.0, 45.0), "rot_y": -PI * 0.5},
 		{"name": "Locker_4", "pos": Vector3(38.0, 0.0, 5.0), "rot_y": 0.0},
 	]
+	var roving: Array = _shift_layout.get("roving_lockers", []) as Array
+	for ri: int in range(roving.size()):
+		var rl: Dictionary = roving[ri] as Dictionary
+		var rpos: Vector3 = rl["pos"] as Vector3
+		locker_defs.append({
+			"name": "RovingLocker_%d" % (ri + 1),
+			"pos": rpos,
+			"rot_y": float(rl.get("rot_y", 0.0)),
+			"roving": true,
+		})
+		_uv_mark_positions.append(rpos)
+
+	var body_xforms: Array[Transform3D] = []
+	var body_mesh: Mesh = null
 	for ldef: Dictionary in locker_defs:
 		var locker: HidingLocker = HidingLocker.new()
 		locker.name = str(ldef["name"])
+		locker.batch_body = true
 		locker.position = ldef["pos"] as Vector3
 		locker.rotation = Vector3(0.0, float(ldef["rot_y"]), 0.0)
 		add_child(locker)
+		if bool(ldef.get("roving", false)):
+			_roving_locker_nodes.append(locker)
+		if body_mesh == null and locker.has_meta("locker_body_mesh"):
+			body_mesh = locker.get_meta("locker_body_mesh") as Mesh
+		body_xforms.append(Transform3D(Basis(Vector3.UP, float(ldef["rot_y"])), ldef["pos"] as Vector3))
+
+	if body_mesh != null and not body_xforms.is_empty():
+		var mmi_lb: MultiMeshInstance3D = _create_multimesh("MultiMesh_LockerBodies", body_mesh, body_xforms)
+		mmi_lb.visibility_range_end = 36.0
+		mmi_lb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_crates() -> void:
-	var target_defs: Array[Dictionary] = [
-		{"name": "Crate_A14", "id": "box_a14", "code": "[A-14]", "stripe": "target_stripe_a", "pos": Vector3(18.0, 0.85, 6.9)},
-		{"name": "Crate_B07", "id": "box_b07", "code": "[B-07]", "stripe": "target_stripe_b", "pos": Vector3(28.0, 0.85, 24.9)},
-		{"name": "Crate_C03", "id": "box_c03", "code": "[C-03]", "stripe": "target_stripe_c", "pos": Vector3(18.0, 0.85, 24.9)},
-		{"name": "Crate_D11", "id": "box_d11", "code": "[D-11]", "stripe": "target_stripe_d", "pos": Vector3(28.0, 0.85, 12.9)},
-	]
-	for td: Dictionary in target_defs:
-		if not TaskManager.is_task_active(str(td["id"])):
-			continue
-		var c: CargoCrate = CargoCrate.new()
-		c.name = str(td["name"])
-		c.task_id = str(td["id"])
-		c.crate_code = str(td["code"])
-		c.stripe_material_name = str(td["stripe"])
-		c.position = td["pos"] as Vector3
-		add_child(c)
-
-	var decoy_positions: Array[Vector3] = [
-		Vector3(14.0, 0.35, 15.0),
-		Vector3(23.2, 0.35, 21.0),
-		Vector3(32.5, 0.35, 9.0),
-		Vector3(19.0, 0.35, 32.5),
-	]
+	var decoy_positions: Array = _shift_layout.get("decoy_positions", []) as Array
+	if decoy_positions.is_empty():
+		decoy_positions = [
+			Vector3(14.0, 0.35, 15.0),
+			Vector3(23.2, 0.35, 21.0),
+			Vector3(32.5, 0.35, 9.0),
+			Vector3(19.0, 0.35, 32.5),
+		]
 	for i: int in range(decoy_positions.size()):
 		var decoy: CargoCrate = CargoCrate.new()
 		decoy.name = "DecoyCrate_%d" % (i + 1)
-		decoy.position = decoy_positions[i]
+		decoy.position = decoy_positions[i] as Vector3
 		add_child(decoy)
 
 
 func _build_v23_mechanics() -> void:
-	# Data Upload Terminals
-	var upload_defs: Array[Dictionary] = [
-		{"name": "UploadTerminal_Sec", "id": "upload_sec", "label": "UPLINK-A", "pos": Vector3(16.5, 0.0, 2.2), "rot_y": 0.0},
-		{"name": "UploadTerminal_Pack", "id": "upload_pack", "label": "UPLINK-P", "pos": Vector3(38.5, 0.0, 17.5), "rot_y": -PI * 0.5},
-		{"name": "UploadTerminal_Cold", "id": "upload_cold", "label": "UPLINK-C", "pos": Vector3(30.5, 0.0, 44.5), "rot_y": PI},
-	]
-	for ud: Dictionary in upload_defs:
-		if not TaskManager.is_task_active(str(ud["id"])):
-			continue
-		var term: DataUploadTerminal = DataUploadTerminal.new()
-		term.name = str(ud["name"])
-		term.task_id = str(ud["id"])
-		term.terminal_label = str(ud["label"])
-		term.position = ud["pos"] as Vector3
-		term.rotation = Vector3(0.0, float(ud["rot_y"]), 0.0)
-		term.upload_ready_requested.connect(func(tid: String) -> void: upload_ready_requested.emit(tid))
-		add_child(term)
+	# All 11 task types are now spawned dynamically from _shift_layout in _build_v50_dynamic_tasks_and_breakers()
+	return
 
-	# Backup Generators
-	var gen_defs: Array[Dictionary] = [
-		{"name": "BackupGen_Breaker", "id": "gen_breaker", "label": "GEN-BRK", "pos": Vector3(6.5, 0.0, 44.8), "rot_y": PI},
-		{"name": "BackupGen_Packing", "id": "gen_packing", "label": "GEN-PCK", "pos": Vector3(43.0, 0.0, 22.0), "rot_y": -PI * 0.5},
-	]
-	for gd: Dictionary in gen_defs:
-		if not TaskManager.is_task_active(str(gd["id"])):
-			continue
-		var gen: BackupGenerator = BackupGenerator.new()
-		gen.name = str(gd["name"])
-		gen.task_id = str(gd["id"])
-		gen.gen_label = str(gd["label"])
-		gen.position = gd["pos"] as Vector3
-		gen.rotation = Vector3(0.0, float(gd["rot_y"]), 0.0)
-		add_child(gen)
 
-	# Beacon Sockets + matching BeaconModules on stand inside SECURITY POST
-	var beacon_defs: Array[Dictionary] = [
-		{"name": "BeaconSocket_A", "id": "beacon_a", "label": "BCN-A", "pos": Vector3(20.0, 1.25, 0.55), "rot_y": 0.0},
-		{"name": "BeaconSocket_B", "id": "beacon_b", "label": "BCN-B", "pos": Vector3(24.0, 1.25, 38.05), "rot_y": PI},
-		{"name": "BeaconSocket_C", "id": "beacon_c", "label": "BCN-C", "pos": Vector3(36.0, 1.25, 39.05), "rot_y": PI},
-	]
+func _build_v50_dynamic_tasks_and_breakers() -> void:
+	var task_defs: Array = _shift_layout.get("tasks", []) as Array
 	var active_beacons: int = 0
-	for bd: Dictionary in beacon_defs:
-		if not TaskManager.is_task_active(str(bd["id"])):
-			continue
-		var sock: BeaconSocket = BeaconSocket.new()
-		sock.name = str(bd["name"])
-		sock.task_id = str(bd["id"])
-		sock.socket_label = str(bd["label"])
-		sock.position = bd["pos"] as Vector3
-		sock.rotation = Vector3(0.0, float(bd["rot_y"]), 0.0)
-		add_child(sock)
-		active_beacons += 1
+	var extra_pedestals: Array[Transform3D] = []
+	var classic_pedestals: Array[Vector2] = [
+		Vector2(18.0, 6.9), Vector2(28.0, 24.9), Vector2(18.0, 24.9), Vector2(28.0, 12.9),
+	]
+
+	for td_v: Variant in task_defs:
+		var td: Dictionary = td_v as Dictionary
+		var tid: String = str(td.get("id", ""))
+		var ttype: String = str(td.get("type", ""))
+		var pos: Vector3 = td.get("pos", Vector3.ZERO) as Vector3
+		var ry: float = float(td.get("rot_y", 0.0))
+		var lbl: String = str(td.get("label", tid.to_upper()))
+
+		if ttype == "box" or ttype == "bio_canister":
+			var on_classic: bool = false
+			for cp: Vector2 in classic_pedestals:
+				if cp.distance_to(Vector2(pos.x, pos.z)) < 0.35:
+					on_classic = true
+					break
+			if not on_classic:
+				extra_pedestals.append(Transform3D(Basis.IDENTITY, Vector3(pos.x, 0.3125, pos.z)))
+
+		var spawned: Node3D = null
+		match ttype:
+			"box":
+				var c: CargoCrate = CargoCrate.new()
+				c.name = "Crate_%s" % tid
+				c.task_id = tid
+				c.crate_code = str(td.get("code", lbl))
+				c.stripe_material_name = str(td.get("stripe", "target_stripe_a"))
+				c.position = pos
+				add_child(c)
+				spawned = c
+			"fuse":
+				var fb: FuseBox = FuseBox.new()
+				fb.name = "FuseBox_%s" % tid
+				fb.task_id = tid
+				fb.position = pos
+				fb.rotation = Vector3(0.0, ry, 0.0)
+				fb.minigame_requested.connect(_on_fuse_box_requested)
+				add_child(fb)
+				fuse_boxes.append(fb)
+				spawned = fb
+			"vent":
+				var v: CoolingValve = CoolingValve.new()
+				v.name = "CoolingValve_%s" % tid
+				v.task_id = tid
+				v.position = pos
+				v.rotation = Vector3(0.0, ry, 0.0)
+				add_child(v)
+				spawned = v
+			"upload":
+				var term: DataUploadTerminal = DataUploadTerminal.new()
+				term.name = "UploadTerminal_%s" % tid
+				term.task_id = tid
+				term.terminal_label = lbl
+				term.position = pos
+				term.rotation = Vector3(0.0, ry, 0.0)
+				term.upload_ready_requested.connect(func(id_s: String) -> void: upload_ready_requested.emit(id_s))
+				add_child(term)
+				spawned = term
+			"gen":
+				var gen: BackupGenerator = BackupGenerator.new()
+				gen.name = "BackupGen_%s" % tid
+				gen.task_id = tid
+				gen.gen_label = lbl
+				gen.position = pos
+				gen.rotation = Vector3(0.0, ry, 0.0)
+				add_child(gen)
+				spawned = gen
+			"beacon":
+				var sock: BeaconSocket = BeaconSocket.new()
+				sock.name = "BeaconSocket_%s" % tid
+				sock.task_id = tid
+				sock.socket_label = lbl
+				sock.position = pos
+				sock.rotation = Vector3(0.0, ry, 0.0)
+				add_child(sock)
+				spawned = sock
+				active_beacons += 1
+			"clamp":
+				var clmp: CryoPipeClamp = CryoPipeClamp.new()
+				clmp.name = "CryoClamp_%s" % tid
+				clmp.task_id = tid
+				clmp.clamp_label = lbl
+				clmp.position = pos
+				clmp.rotation = Vector3(0.0, ry, 0.0)
+				clmp.clamp_warning_changed.connect(func(act: bool) -> void: clamp_warning_changed.emit(act))
+				add_child(clmp)
+				spawned = clmp
+			"signal_tap":
+				var st: SignalTap = SignalTap.new()
+				st.name = "SignalTap_%s" % tid
+				st.task_id = tid
+				st.tap_label = lbl
+				st.position = pos
+				st.rotation = Vector3(0.0, ry, 0.0)
+				st.signal_spike_changed.connect(func(act: bool) -> void: signal_spike_changed.emit(act))
+				add_child(st)
+				spawned = st
+			"mag_safe":
+				var ms: MagLockSafe = MagLockSafe.new()
+				ms.name = "MagSafe_%s" % tid
+				ms.task_id = tid
+				ms.required_card_id = tid
+				ms.safe_label = lbl
+				ms.position = pos
+				ms.rotation = Vector3(0.0, ry, 0.0)
+				add_child(ms)
+				spawned = ms
+			"bio_canister":
+				var bc: BioContainmentCanister = BioContainmentCanister.new()
+				bc.name = "BioCanister_%s" % tid
+				bc.task_id = tid
+				bc.canister_label = lbl
+				bc.position = Vector3(pos.x, 0.625, pos.z)
+				add_child(bc)
+				spawned = bc
+			"black_box":
+				var bb: BlackBoxWipe = BlackBoxWipe.new()
+				bb.name = "BlackBox_%s" % tid
+				bb.task_id = tid
+				bb.box_label = lbl
+				bb.position = pos
+				bb.rotation = Vector3(0.0, ry, 0.0)
+				bb.black_box_ready_requested.connect(func(id_s: String) -> void: black_box_ready_requested.emit(id_s))
+				add_child(bb)
+				spawned = bb
+		if spawned != null:
+			spawned.set_meta("task_id", tid)
+			_dynamic_task_nodes.append(spawned)
+
+	# Spawn paired keycards in different sectors + UV chalk crosses
+	var keycards: Array = _shift_layout.get("keycards", []) as Array
+	for kc_v: Variant in keycards:
+		var kc: Dictionary = kc_v as Dictionary
+		var kpos: Vector3 = kc["pos"] as Vector3
+		var k_on_classic: bool = false
+		for cp: Vector2 in classic_pedestals:
+			if cp.distance_to(Vector2(kpos.x, kpos.z)) < 0.35:
+				k_on_classic = true
+				break
+		if not k_on_classic:
+			extra_pedestals.append(Transform3D(Basis.IDENTITY, Vector3(kpos.x, 0.3125, kpos.z)))
+		var kcp: KeycardPickup = KeycardPickup.new()
+		kcp.name = "Keycard_%s" % str(kc["card_id"])
+		kcp.card_id = str(kc["card_id"])
+		kcp.sector_hint = str(kc.get("sector", ""))
+		kcp.position = Vector3(kpos.x, 0.625, kpos.z)
+		add_child(kcp)
+		_dynamic_task_nodes.append(kcp)
+		_uv_mark_positions.append(kpos)
+
+	if not extra_pedestals.is_empty():
+		var ped_box: BoxMesh = BoxMesh.new()
+		ped_box.size = Vector3(0.95, 0.625, 0.90)
+		ped_box.material = ProceduralMaterials.get_material("rack_upright_steel")
+		var mmi_ped: MultiMeshInstance3D = _create_multimesh("MultiMesh_TaskPedestals", ped_box, extra_pedestals)
+		mmi_ped.visibility_range_end = 36.0
+		mmi_ped.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	if active_beacons > 0:
 		_add_static_box(self, "BeaconStand", Vector3(6.1, 0.25, 8.8), Vector3(2.2, 0.50, 0.72), "rack_upright_steel", 1)
@@ -839,22 +971,70 @@ func _build_v23_mechanics() -> void:
 			mod.position = Vector3(5.4 + float(bi) * 0.7, 0.50, 8.8)
 			add_child(mod)
 
-	# Cryo Pipe Clamps
-	var clamp_defs: Array[Dictionary] = [
-		{"name": "CryoClamp_1", "id": "clamp_1", "label": "CLAMP-1", "pos": Vector3(20.0, 1.25, 47.25), "rot_y": PI},
-		{"name": "CryoClamp_2", "id": "clamp_2", "label": "CLAMP-2", "pos": Vector3(47.25, 1.25, 32.0), "rot_y": -PI * 0.5},
-	]
-	for cd: Dictionary in clamp_defs:
-		if not TaskManager.is_task_active(str(cd["id"])):
+	# 6 LocalLightBreakers with 1 shared MultiMeshInstance3D (0 extra MIs!)
+	var breaker_defs: Array = _shift_layout.get("light_breakers", []) as Array
+	var br_xforms: Array[Transform3D] = []
+	_light_breakers.clear()
+	for i: int in range(breaker_defs.size()):
+		var bd: Dictionary = breaker_defs[i] as Dictionary
+		var bpos: Vector3 = bd["pos"] as Vector3
+		var bry: float = float(bd.get("rot_y", 0.0))
+		var lb: LocalLightBreaker = LocalLightBreaker.new()
+		lb.name = "LightBreaker_%d" % (i + 1)
+		lb.breaker_id = str(bd.get("id", "lb_%d" % (i + 1)))
+		lb.sector_id = str(bd.get("sector", ""))
+		lb.use_batched_visual = true
+		lb.batched_index = i
+		lb.position = bpos
+		lb.rotation = Vector3(0.0, bry, 0.0)
+		lb.breaker_toggled.connect(_on_light_breaker_toggled)
+		add_child(lb)
+		_light_breakers.append(lb)
+		br_xforms.append(Transform3D(Basis(Vector3.UP, bry), bpos))
+
+	if not br_xforms.is_empty():
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = MeshFactory.get_light_breaker_mesh()
+		mm.instance_count = br_xforms.size()
+		for bi: int in range(br_xforms.size()):
+			mm.set_instance_transform(bi, br_xforms[bi])
+			mm.set_instance_color(bi, Color.WHITE)
+		_breaker_mmi = MultiMeshInstance3D.new()
+		_breaker_mmi.name = "MultiMesh_LightBreakers"
+		_breaker_mmi.multimesh = mm
+		_breaker_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_breaker_mmi.visibility_range_end = 36.0
+		add_child(_breaker_mmi)
+
+
+func _on_light_breaker_toggled(_breaker_id: String, active_darkness: bool, batched_index: int) -> void:
+	if _breaker_mmi != null and _breaker_mmi.multimesh != null and batched_index >= 0 and batched_index < _breaker_mmi.multimesh.instance_count:
+		_breaker_mmi.multimesh.set_instance_color(batched_index, Color(0.55, 0.55, 0.65) if active_darkness else Color.WHITE)
+
+
+func _validate_dynamic_navmesh_reachability() -> void:
+	if get_world_3d() == null or not get_world_3d().navigation_map.is_valid():
+		return
+	var nav_map: RID = get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(nav_map) == 0:
+		return
+	for node: Node3D in _dynamic_task_nodes:
+		if not is_instance_valid(node):
 			continue
-		var clmp: CryoPipeClamp = CryoPipeClamp.new()
-		clmp.name = str(cd["name"])
-		clmp.task_id = str(cd["id"])
-		clmp.clamp_label = str(cd["label"])
-		clmp.position = cd["pos"] as Vector3
-		clmp.rotation = Vector3(0.0, float(cd["rot_y"]), 0.0)
-		clmp.clamp_warning_changed.connect(func(act: bool) -> void: clamp_warning_changed.emit(act))
-		add_child(clmp)
+		var closest: Vector3 = NavigationServer3D.map_get_closest_point(nav_map, Vector3(node.global_position.x, 0.0, node.global_position.z))
+		var dist_xz: float = Vector2(closest.x - node.global_position.x, closest.z - node.global_position.z).length()
+		if dist_xz > 1.8:
+			node.global_position = Vector3(closest.x, node.global_position.y, closest.z)
+
+
+func _push_dynamic_uv_marks() -> void:
+	if _uv_mark_positions.is_empty() or get_tree() == null:
+		return
+	for uvn: Node in get_tree().get_nodes_in_group("uv_reveal"):
+		if uvn.has_method("add_dynamic_uv_marks"):
+			uvn.call("add_dynamic_uv_marks", _uv_mark_positions)
 
 
 func _build_v25_systems() -> void:
@@ -869,14 +1049,16 @@ func _build_v25_systems() -> void:
 		hazard_count = 4
 	elif s >= 3:
 		hazard_count = 2
-	var hazard_pts: Array[Vector2] = [
-		Vector2(14.5, 9.0), Vector2(23.25, 8.5), Vector2(32.5, 13.5), Vector2(14.5, 22.5),
-		Vector2(23.25, 25.5), Vector2(32.5, 23.0), Vector2(20.0, 38.0), Vector2(38.0, 35.5),
-	]
+	var hazard_pts: Array = _shift_layout.get("hazard_positions", []) as Array
+	if hazard_pts.is_empty():
+		hazard_pts = [
+			Vector2(14.5, 9.0), Vector2(23.25, 8.5), Vector2(32.5, 13.5), Vector2(14.5, 22.5),
+			Vector2(23.25, 25.5), Vector2(32.5, 23.0), Vector2(20.0, 38.0), Vector2(38.0, 35.5),
+		]
 	if hazard_count > 0:
 		var hxforms: Array[Transform3D] = []
 		for i: int in range(mini(hazard_count, hazard_pts.size())):
-			var hp: Vector2 = hazard_pts[i]
+			var hp: Vector2 = hazard_pts[i] as Vector2
 			var hz: NoisyFloorHazard = NoisyFloorHazard.new()
 			hz.name = "FloorHazard_%d" % (i + 1)
 			hz.position = Vector3(hp.x, 0.0, hp.y)
@@ -1006,18 +1188,82 @@ func _build_ceiling_structure() -> void:
 
 
 func _build_lore_terminals() -> void:
+	var body_xforms: Array[Transform3D] = []
+	var stand_xforms: Array[Transform3D] = []
+	var led_xforms: Array[Transform3D] = []
+	var led_colors: Array[Color] = []
+	var led_mm_ref: Array = [null]
+
+	var body_mesh: ArrayMesh = MeshFactory.merge_box_primitives_to_mesh([
+		{"pos": Vector3(0.0, 0.03, 0.0), "size": Vector3(0.38, 0.05, 0.28)},
+		{"pos": Vector3(0.0, 0.07, -0.02), "size": Vector3(0.30, 0.03, 0.20), "rot_deg": Vector3(-22.0, 0.0, 0.0)},
+	], ProceduralMaterials.get_material("dark_steel_trim"))
+	var stand_mesh: ArrayMesh = MeshFactory.merge_box_primitives_to_mesh([
+		{"pos": Vector3(0.0, -0.46, 0.0), "size": Vector3(0.08, 0.92, 0.08)},
+		{"pos": Vector3(0.0, -0.90, 0.0), "size": Vector3(0.28, 0.04, 0.24)},
+	], ProceduralMaterials.get_material("dark_steel_trim"))
+	var led_mesh: BoxMesh = BoxMesh.new()
+	led_mesh.size = Vector3(0.24, 0.015, 0.14)
+	var led_mat: StandardMaterial3D = StandardMaterial3D.new()
+	led_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	led_mat.vertex_color_use_as_albedo = true
+	led_mesh.material = led_mat
+	var led_local: Transform3D = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-22.0), 0.0, 0.0)), Vector3(0.0, 0.088, -0.016))
+
+	var idx: int = 0
 	for entry: Dictionary in LoreDatabase.get_all_entries():
 		var unlock_s: int = int(entry.get("unlock_shift", 1))
 		if GameManager.shift_level < unlock_s and GameManager.max_unlocked_shift < unlock_s:
 			continue
+		var pos: Vector3 = entry["pos"] as Vector3
+		var ry: float = float(entry.get("rot_y", 0.0))
+		var base_xf: Transform3D = Transform3D(Basis(Vector3.UP, ry), pos)
 		var term: LoreTerminal = LoreTerminal.new()
 		term.name = "LoreTerminal_%s" % str(entry["id"])
 		term.log_id = str(entry["id"])
 		term.needs_stand = bool(entry.get("needs_stand", false))
-		term.position = entry["pos"] as Vector3
-		term.rotation = Vector3(0.0, float(entry.get("rot_y", 0.0)), 0.0)
+		term.use_batched_visual = true
+		term.batched_index = idx
+		term.position = pos
+		term.rotation = Vector3(0.0, ry, 0.0)
 		term.lore_requested.connect(func(lid: String) -> void: lore_terminal_requested.emit(lid))
+		term.led_state_changed.connect(func(bi: int, col_flag: bool) -> void:
+			var mm_ref: MultiMesh = led_mm_ref[0] as MultiMesh
+			if mm_ref != null and bi >= 0 and bi < mm_ref.instance_count:
+				mm_ref.set_instance_color(bi, Color("#26e06a") if col_flag else Color("#ffba44"))
+		)
 		add_child(term)
+		body_xforms.append(base_xf)
+		if term.needs_stand:
+			stand_xforms.append(base_xf)
+		led_xforms.append(base_xf * led_local)
+		led_colors.append(Color("#26e06a") if GameManager.is_lore_collected(term.log_id) else Color("#ffba44"))
+		idx += 1
+
+	if not body_xforms.is_empty():
+		var mmi_lb: MultiMeshInstance3D = _create_multimesh("MultiMesh_LoreBodies", body_mesh, body_xforms)
+		mmi_lb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi_lb.visibility_range_end = 36.0
+	if not stand_xforms.is_empty():
+		var mmi_ls: MultiMeshInstance3D = _create_multimesh("MultiMesh_LoreStands", stand_mesh, stand_xforms)
+		mmi_ls.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi_ls.visibility_range_end = 36.0
+	if not led_xforms.is_empty():
+		var lmm: MultiMesh = MultiMesh.new()
+		lmm.transform_format = MultiMesh.TRANSFORM_3D
+		lmm.use_colors = true
+		lmm.mesh = led_mesh
+		lmm.instance_count = led_xforms.size()
+		for i: int in range(led_xforms.size()):
+			lmm.set_instance_transform(i, led_xforms[i])
+			lmm.set_instance_color(i, led_colors[i])
+		led_mm_ref[0] = lmm
+		var mmi_led: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		mmi_led.name = "MultiMesh_LoreScreens"
+		mmi_led.multimesh = lmm
+		mmi_led.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi_led.visibility_range_end = 36.0
+		add_child(mmi_led)
 
 
 func _add_box_occluder(node_name: String, pos: Vector3, size: Vector3) -> OccluderInstance3D:

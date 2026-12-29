@@ -105,6 +105,23 @@ func _build_static_marks_multimesh() -> void:
 	add_child(_marks_mmi)
 
 
+func add_dynamic_uv_marks(positions: Array[Vector3]) -> void:
+	if positions.is_empty() or _marks_mmi == null or _marks_mmi.multimesh == null:
+		return
+	var old_mm: MultiMesh = _marks_mmi.multimesh
+	var old_cnt: int = old_mm.instance_count
+	var new_mm: MultiMesh = MultiMesh.new()
+	new_mm.transform_format = MultiMesh.TRANSFORM_3D
+	new_mm.mesh = old_mm.mesh
+	new_mm.instance_count = old_cnt + positions.size()
+	for i: int in range(old_cnt):
+		new_mm.set_instance_transform(i, old_mm.get_instance_transform(i))
+	for j: int in range(positions.size()):
+		var p: Vector3 = positions[j]
+		new_mm.set_instance_transform(old_cnt + j, Transform3D(Basis(Vector3.UP, float(j) * 0.8), Vector3(p.x, 0.03, p.z)))
+	_marks_mmi.multimesh = new_mm
+
+
 func _process(delta: float) -> void:
 	for i: int in range(MAX_TRACKS):
 		if _track_ages[i] < TRACK_LIFETIME:

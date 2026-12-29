@@ -75,6 +75,13 @@ static func set_entity_pulse_energy(energy: float) -> void:
 			sm.set_shader_parameter("pulse_energy", clamped)
 
 
+static func set_entity_horror_stage(stage: float) -> void:
+	var clamped: float = clampf(stage, 0.0, 1.0)
+	for sm: ShaderMaterial in _biomech_mats:
+		if sm != null:
+			sm.set_shader_parameter("horror_stage", clamped)
+
+
 static func apply_shift_decay(decay: float, bio_residue: float = -1.0) -> void:
 	_current_decay = clampf(decay, 0.0, 1.0)
 	if bio_residue >= 0.0:
@@ -311,6 +318,12 @@ static func _build_material(mat_name: String) -> Material:
 			mat.emission = Color("#1fff6e")
 			mat.emission_energy_multiplier = 2.8
 			mat.roughness = 0.25
+		"emissive_cyan":
+			mat.albedo_color = Color("#24d8f2")
+			mat.emission_enabled = true
+			mat.emission = Color("#1be0ff")
+			mat.emission_energy_multiplier = 2.6
+			mat.roughness = 0.22
 		"emissive_amber":
 			mat.albedo_color = Color("#ffba44")
 			mat.emission_enabled = true

@@ -1,7 +1,7 @@
 class_name EntityAI
 extends CharacterBody3D
 
-enum State { INTRO_SCARE, PATROL, STALK, INVESTIGATE, CHECK_LOCKER, ALERT, CHASE, SEARCH, STUNNED }
+enum State { INTRO_SCARE, PATROL, STALK, INVESTIGATE, CHECK_LOCKER, ALERT, CHASE, SEARCH, STUNNED, FALSE_RETREAT }
 
 const GRACE_PERIOD: float = 15.0
 const SPEED_PATROL: float = 2.4
@@ -69,6 +69,16 @@ var _stun_timer: float = 0.0
 var _mimic_timer: float = 28.0
 var _mimic_pause_timer: float = 0.0
 var _shutter_slam_cooldown: float = 0.0
+var horror_stage: float = 0.0
+var horror_tier: int = 1
+var _rasp_breath_timer: float = 7.0
+var _jaw_click_timer: float = 11.0
+var _apex_screech_cooldown: float = 0.0
+var _aura_update_timer: float = 0.0
+var _cached_zone_culler: Node = null
+var _false_retreat_phase: int = 0
+var _false_retreat_timer: float = 0.0
+var _false_retreat_return_pos: Vector3 = Vector3.ZERO
 
 var _vision_timer: float = 0.0
 var _can_see_player: bool = false
@@ -123,9 +133,34 @@ func get_alive_players() -> Array[Node3D]:
 	return out
 
 
+func get_horror_stage() -> float:
+	return horror_stage
+
+
+func get_horror_tier() -> int:
+	return horror_tier
+
+
+func _compute_horror_tier(shift_lvl: int) -> int:
+	if shift_lvl >= 9:
+		return 5
+	if shift_lvl >= 7:
+		return 4
+	if shift_lvl >= 5:
+		return 3
+	if shift_lvl >= 3:
+		return 2
+	return 1
+
+
 func _ready() -> void:
 	add_to_group("entity")
 	_rng.randomize()
+	var s_lvl: int = GameManager.shift_level if GameManager != null else 1
+	horror_stage = clampf(float(s_lvl - 1) / 9.0, 0.0, 1.0)
+	horror_tier = _compute_horror_tier(s_lvl)
+	if visuals != null and visuals.has_method("set_horror_stage"):
+		visuals.call("set_horror_stage", horror_stage)
 	var mods: Dictionary = GameManager.get_effective_modifiers()
 	grace_timer = float(mods["grace_period"])
 	memory.set_initial_aggression(float(mods.get("start_aggression", 0.0)))
@@ -184,6 +219,7 @@ func _get_state_name() -> String:
 		State.CHASE: return "CHASE"
 		State.SEARCH: return "SEARCH"
 		State.STUNNED: return "STUNNED"
+		State.FALSE_RETREAT: return "STALK"
 	return "PATROL"
 
 
@@ -194,7 +230,7 @@ func _physics_process(delta: float) -> void:
 		var lt: float = minf(1.0, delta * 14.0)
 		global_position = global_position.lerp(net_position, lt)
 		rotation.y = lerp_angle(rotation.y, net_rot_y, lt)
-		current_state = clampi(net_state_int, 0, State.STUNNED) as State
+		current_state = clampi(net_state_int, 0, State.FALSE_RETREAT) as State
 		memory.aggression = net_aggression
 		visuals.update_animation_state(delta, net_speed, _get_state_name(), net_look_yaw)
 		return
@@ -235,6 +271,10 @@ func _physics_process(delta: float) -> void:
 		grace_timer = maxf(0.0, grace_timer - delta)
 	if _shutter_slam_cooldown > 0.0:
 		_shutter_slam_cooldown = maxf(0.0, _shutter_slam_cooldown - delta)
+	if _apex_screech_cooldown > 0.0:
+		_apex_screech_cooldown = maxf(0.0, _apex_screech_cooldown - delta)
+
+	_tick_horror_audio_and_aura(delta)
 
 	_vision_timer += delta
 	var v_int: float = 0.15 if GameManager.is_mobile_ui() else VISION_INTERVAL
@@ -262,6 +302,8 @@ func _physics_process(delta: float) -> void:
 			_tick_search(delta)
 		State.STUNNED:
 			_tick_stunned(delta)
+		State.FALSE_RETREAT:
+			_tick_false_retreat(delta)
 
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
@@ -419,6 +461,9 @@ func _update_vision() -> void:
 				vision_range = 3.5 * v_mult
 			else:
 				vision_range = 7.5 * v_mult
+			var exp_val: Variant = player.get("current_light_exposure")
+			if exp_val != null:
+				vision_range *= StealthVisibility.get_vision_multiplier(float(exp_val), crouching)
 
 		if vision_range <= 0.01:
 			continue
@@ -476,13 +521,20 @@ func _pick_heat_weighted_patrol_index() -> int:
 		return 7 if _patrol_index == 8 else 8
 	var mods: Dictionary = GameManager.get_effective_modifiers()
 	var cold_bias: float = float(mods.get("cold_storage_bias", 1.0))
+	var incomplete_objs: Array[Vector3] = TaskManager.get_incomplete_task_positions() if (horror_tier >= 5 and TaskManager.has_method("get_incomplete_task_positions")) else []
 	var total_w: float = 0.0
 	var weights: Array[float] = []
 	for i: int in range(_patrol_points.size()):
-		var zone: String = EntityMemory.get_zone_for_pos(_patrol_points[i])
+		var wp: Vector3 = _patrol_points[i]
+		var zone: String = EntityMemory.get_zone_for_pos(wp)
 		var w: float = 1.0 + memory.get_zone_heat(zone) * 0.06
 		if zone == "cold_storage":
 			w *= cold_bias
+		if not incomplete_objs.is_empty():
+			for obj_p: Vector3 in incomplete_objs:
+				if Vector2(wp.x - obj_p.x, wp.z - obj_p.z).length() <= 11.0:
+					w += 3.5
+					break
 		if i == _patrol_index:
 			w *= 0.2
 		weights.append(w)
@@ -593,6 +645,8 @@ func _tick_investigate(delta: float) -> void:
 		# Head scan ±70 deg
 		_look_yaw_offset = sin((_investigate_pause_duration - _state_timer) * 2.1) * deg_to_rad(70.0)
 		if _state_timer <= 0.0:
+			if horror_tier >= 4 and _try_begin_false_retreat(_investigate_pos):
+				return
 			current_state = State.PATROL
 			_look_yaw_offset = 0.0
 			_set_nav_target(_patrol_points[_patrol_index])
@@ -837,9 +891,89 @@ func _tick_search(delta: float) -> void:
 		_move_along_nav(SPEED_SEARCH)
 
 	if _state_timer <= 0.0:
+		if horror_tier >= 4 and _try_begin_false_retreat(_last_known_player_pos):
+			return
 		current_state = State.PATROL
 		_look_yaw_offset = 0.0
 		_set_nav_target(_patrol_points[_patrol_index])
+
+
+func _try_begin_false_retreat(origin_pos: Vector3) -> bool:
+	var chance: float = 0.55 if horror_tier >= 5 else 0.35
+	if _rng.randf() >= chance:
+		return false
+	var away_dir: Vector3 = global_position - origin_pos
+	away_dir.y = 0.0
+	if away_dir.length_squared() < 0.01:
+		away_dir = global_transform.basis.z
+	away_dir = away_dir.normalized()
+	var retreat_pt: Vector3 = Vector3(
+		clampf(global_position.x + away_dir.x * 5.5, 2.0, 46.0),
+		0.0,
+		clampf(global_position.z + away_dir.z * 5.5, 2.0, 46.0)
+	)
+	_false_retreat_return_pos = Vector3(clampf(origin_pos.x, 2.0, 46.0), 0.0, clampf(origin_pos.z, 2.0, 46.0))
+	_false_retreat_phase = 0
+	_false_retreat_timer = 2.4
+	current_state = State.FALSE_RETREAT
+	_set_nav_target(retreat_pt)
+	return true
+
+
+func _tick_false_retreat(delta: float) -> void:
+	if _false_retreat_phase == 0:
+		if nav_agent.is_navigation_finished():
+			_false_retreat_phase = 1
+			_false_retreat_timer = 2.4
+			velocity.x = 0.0
+			velocity.z = 0.0
+		else:
+			_move_along_nav(SPEED_PATROL)
+	elif _false_retreat_phase == 1:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_false_retreat_timer -= delta
+		if _false_retreat_timer <= 0.0:
+			_false_retreat_phase = 2
+			_set_nav_target(_false_retreat_return_pos)
+			if horror_tier >= 3:
+				AudioManager.play_sfx_3d("monster_jaw_click", global_position + Vector3(0.0, 2.0, 0.0), 20.0, -3.5, _rng.randf_range(0.92, 1.08))
+	else:
+		if nav_agent.is_navigation_finished():
+			current_state = State.PATROL
+			_patrol_index = _pick_heat_weighted_patrol_index()
+			_set_nav_target(_patrol_points[_patrol_index])
+		else:
+			_move_along_nav(SPEED_STALK)
+
+
+func _tick_horror_audio_and_aura(delta: float) -> void:
+	# Stage 4+ ceiling lamp flicker/dim aura (7.5 m, 0.25 s tick, zero-alloc)
+	if horror_tier >= 4:
+		_aura_update_timer -= delta
+		if _aura_update_timer <= 0.0:
+			_aura_update_timer = 0.25
+			if (_cached_zone_culler == null or not is_instance_valid(_cached_zone_culler)) and get_tree() != null:
+				var cullers: Array[Node] = get_tree().get_nodes_in_group("zone_light_culler")
+				if not cullers.is_empty():
+					_cached_zone_culler = cullers[0]
+			if _cached_zone_culler != null and _cached_zone_culler.has_method("set_monster_aura"):
+				_cached_zone_culler.call("set_monster_aura", global_position, current_state != State.STUNNED)
+
+	var p: Node3D = _get_player()
+	if p == null or current_state == State.STUNNED or current_state == State.INTRO_SCARE:
+		return
+	var dist: float = global_position.distance_to(p.global_position)
+	if horror_tier >= 2 and dist <= 18.0:
+		_rasp_breath_timer -= delta
+		if _rasp_breath_timer <= 0.0:
+			_rasp_breath_timer = _rng.randf_range(6.5, 10.5)
+			AudioManager.play_sfx_3d("monster_rasp_breath", global_position + Vector3(0.0, 2.0, 0.0), 22.0, -4.5, _rng.randf_range(0.90, 1.06))
+	if horror_tier >= 3 and dist <= 22.0 and (current_state == State.INVESTIGATE or current_state == State.SEARCH or current_state == State.STALK):
+		_jaw_click_timer -= delta
+		if _jaw_click_timer <= 0.0:
+			_jaw_click_timer = _rng.randf_range(9.0, 14.0)
+			AudioManager.play_sfx_3d("monster_jaw_click", global_position + Vector3(0.0, 2.1, 0.0), 24.0, -2.5, _rng.randf_range(0.92, 1.12))
 
 
 func _enter_investigate(pos: Vector3, is_noise_alert: bool) -> void:
@@ -850,13 +984,19 @@ func _enter_investigate(pos: Vector3, is_noise_alert: bool) -> void:
 	_sonar_played = false
 	current_state = State.INVESTIGATE
 	_set_nav_target(_investigate_pos)
+	if horror_tier >= 3:
+		AudioManager.play_sfx_3d("monster_jaw_click", global_position + Vector3(0.0, 2.1, 0.0), 24.0, -2.0, _rng.randf_range(0.92, 1.08))
 
 
 func _enter_alert() -> void:
 	var mods: Dictionary = GameManager.get_effective_modifiers()
 	current_state = State.ALERT
 	_state_timer = float(mods["alert_delay"])
-	AudioManager.play_sfx_3d("entity_alert", global_position + Vector3(0.0, 2.0, 0.0), 34.0, 2.0, 1.0)
+	if horror_tier >= 5 and _apex_screech_cooldown <= 0.0:
+		_apex_screech_cooldown = 12.0
+		AudioManager.play_sfx_3d("monster_apex_screech", global_position + Vector3(0.0, 2.1, 0.0), 38.0, 2.5, 1.0)
+	else:
+		AudioManager.play_sfx_3d("entity_alert", global_position + Vector3(0.0, 2.0, 0.0), 34.0, 2.0, 1.0)
 	GameManager.register_detection()
 	memory.add_aggression(20.0, float(mods["aggression_gain_mult"]))
 

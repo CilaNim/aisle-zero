@@ -5,8 +5,8 @@ enum DifficultyPreset { EASY, STANDARD, HARD, NIGHTMARE }
 enum GraphicsQuality { LOW, MEDIUM, HIGH }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
-const APP_VERSION: String = "4.10.0"
-const APP_VERSION_CODE: int = 4100
+const APP_VERSION: String = "5.0.0"
+const APP_VERSION_CODE: int = 5000
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -145,6 +145,8 @@ var detailed_perf_overlay: bool = false
 var first_launch_mobile_init: bool = false
 var current_difficulty: DifficultyPreset = DifficultyPreset.STANDARD
 var shift_level: int = 1
+var current_shift_seed: int = 1
+var current_shift_layout: Dictionary = {}
 var max_unlocked_shift: int = 1
 var first_shift_completed: bool = false
 var campaign_completed: bool = false
@@ -1062,6 +1064,10 @@ func start_shift(target_shift: int) -> void:
 func start_new_shift(increment_difficulty: bool = false) -> void:
 	if increment_difficulty:
 		shift_level += 1
+	var fresh_seed: int = int(abs(Time.get_ticks_usec() ^ randi())) % 2000000000
+	if fresh_seed == 0 or fresh_seed == current_shift_seed:
+		fresh_seed = (current_shift_seed + 7919) % 2000000000 + 1
+	current_shift_seed = fresh_seed
 	flashlight_on_seconds = 0.0
 	new_lore_this_shift = 0
 	_crawlway_uses_this_shift = 0
@@ -1077,7 +1083,8 @@ func start_new_shift(increment_difficulty: bool = false) -> void:
 		"game_over_reason": "captured",
 	}
 	get_tree().paused = false
-	TaskManager.configure_for_shift(shift_level)
+	current_shift_layout = ShiftRandomizer.generate_shift_layout(shift_level, current_shift_seed, active_mutators)
+	TaskManager.configure_from_layout(current_shift_layout)
 	get_tree().change_scene_to_file("res://scenes/game.tscn")
 	set_state(GameState.PLAYING)
 
@@ -1086,11 +1093,12 @@ func start_coop_shift_local(target_shift: int, diff_preset: int, rng_seed: int, 
 	shift_level = maxi(1, target_shift)
 	current_difficulty = clampi(diff_preset, int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
 	set_active_mutators_list(mutators)
+	current_shift_seed = rng_seed if rng_seed != 0 else 1
 	flashlight_on_seconds = 0.0
 	new_lore_this_shift = 0
 	_crawlway_uses_this_shift = 0
 	last_shift_summary.clear()
-	pick_bonus_protocol(rng_seed)
+	pick_bonus_protocol(current_shift_seed)
 	stats = {
 		"elapsed_time": 0.0,
 		"noise_alerts": 0,
@@ -1101,7 +1109,8 @@ func start_coop_shift_local(target_shift: int, diff_preset: int, rng_seed: int, 
 		"game_over_reason": "captured",
 	}
 	get_tree().paused = false
-	TaskManager.configure_for_shift(shift_level)
+	current_shift_layout = ShiftRandomizer.generate_shift_layout(shift_level, current_shift_seed, active_mutators)
+	TaskManager.configure_from_layout(current_shift_layout)
 	get_tree().change_scene_to_file("res://scenes/game.tscn")
 	set_state(GameState.PLAYING)
 

@@ -75,6 +75,11 @@ var _last_overload_sec: int = -1
 var _last_uv_state: int = -1
 var _last_carrying: int = -1
 var _mic_label: Label = null
+var _stealth_label: Label = null
+var _keycard_label: Label = null
+var _last_stealth_state: int = -1
+var _last_keycard_count: int = -1
+var _signal_spike_active: bool = false
 var _pelengator_retry_timer: float = 0.0
 
 
@@ -108,6 +113,7 @@ func _ready() -> void:
 	if pelengator_arc != null:
 		pelengator_arc.draw.connect(_on_pelengator_draw)
 	_build_mic_indicator()
+	_build_stealth_indicators()
 	refresh_texts()
 	show_shift_briefing()
 	refresh_fps_visibility()
@@ -124,6 +130,8 @@ func refresh_texts() -> void:
 	_last_uv_state = -1
 	_last_proto_str = ""
 	_last_carrying = -1
+	_last_stealth_state = -1
+	_last_keycard_count = -1
 	assist_badge.text = LocalizationManager.t("hud_assist_badge")
 	assist_badge.visible = GameManager.shift_level <= 1
 	carry_hint.text = LocalizationManager.t("hud_carry_hint")
@@ -138,6 +146,61 @@ func refresh_texts() -> void:
 		show_shift_briefing()
 	if _mic_label != null and VoiceManager != null:
 		_update_mic_indicator(VoiceManager.current_mic_level, VoiceManager.is_transmitting)
+
+
+func _build_stealth_indicators() -> void:
+	var tel_vbox: VBoxContainer = get_node_or_null("SafeMargin/BottomLeftAnchor/TelemetryPanel/Margin/VBox") as VBoxContainer
+	if tel_vbox == null:
+		return
+	_stealth_label = Label.new()
+	_stealth_label.name = "StealthLabel"
+	_stealth_label.add_theme_font_size_override("font_size", 14)
+	_stealth_label.modulate = Color("#e0b84c")
+	tel_vbox.add_child(_stealth_label)
+
+	_keycard_label = Label.new()
+	_keycard_label.name = "KeycardLabel"
+	_keycard_label.add_theme_font_size_override("font_size", 14)
+	_keycard_label.modulate = Color("#4ae8ff")
+	_keycard_label.visible = false
+	tel_vbox.add_child(_keycard_label)
+	update_stealth_hud(1, 0.45, "concrete")
+	update_keycard_hud(0)
+
+
+func update_stealth_hud(state_id: int, _exposure: float, _floor_surface: String) -> void:
+	if _stealth_label == null or state_id == _last_stealth_state:
+		return
+	_last_stealth_state = state_id
+	if state_id == 0:
+		_stealth_label.text = LocalizationManager.t("hud_stealth_hidden")
+		_stealth_label.modulate = Color("#4ce08a")
+	elif state_id == 1:
+		_stealth_label.text = LocalizationManager.t("hud_stealth_dim")
+		_stealth_label.modulate = Color("#e0b84c")
+	else:
+		_stealth_label.text = LocalizationManager.t("hud_stealth_exposed")
+		_stealth_label.modulate = Color("#ff594d")
+
+
+func update_keycard_hud(count: int) -> void:
+	if _keycard_label == null or count == _last_keycard_count:
+		return
+	_last_keycard_count = count
+	_keycard_label.visible = count > 0
+	if count > 0:
+		_keycard_label.text = LocalizationManager.t("hud_keycard_badge", [count])
+
+
+func set_signal_spike_warning(active: bool) -> void:
+	_signal_spike_active = active
+	if active:
+		intro_alert_label.text = LocalizationManager.t("hud_signal_spike_warn")
+		intro_alert_panel.add_theme_stylebox_override("panel", _make_hint_style(true))
+		intro_alert_label.modulate = Color("#ff5a4f")
+		intro_alert_panel.visible = true
+	elif not _clamp_warning_active and _intro_alert_timer <= 0.0:
+		intro_alert_panel.visible = false
 
 
 func _build_mic_indicator() -> void:

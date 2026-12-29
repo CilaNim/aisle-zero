@@ -118,6 +118,24 @@ func _mount_prewarm_rig() -> void:
 		dr_spot.visible = false
 	_prewarm_rig.add_child(dr_node)
 
+	# Warm v5.0 horror_stage=1.0 shader branch & 6 new cached device meshes under curtain
+	ProceduralMaterials.set_entity_horror_stage(1.0)
+	var v5_meshes: Array[ArrayMesh] = [
+		MeshFactory.get_light_breaker_mesh(),
+		MeshFactory.get_signal_tap_mesh(),
+		MeshFactory.get_mag_lock_safe_mesh(),
+		MeshFactory.get_keycard_mesh(),
+		MeshFactory.get_bio_canister_mesh(),
+		MeshFactory.get_black_box_wipe_mesh(),
+	]
+	for vi: int in range(v5_meshes.size()):
+		var vmi: MeshInstance3D = MeshInstance3D.new()
+		vmi.mesh = v5_meshes[vi]
+		vmi.position = Vector3(-0.40 + float(vi) * 0.16, 0.28, -1.6)
+		vmi.scale = Vector3.ONE * 0.05
+		vmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_prewarm_rig.add_child(vmi)
+
 	# Touch cached LightProjectors gobos so they are ready before first frame
 	LightProjectors.get_flashlight_gobo()
 	LightProjectors.get_fluorescent_tube_gobo()
@@ -186,6 +204,8 @@ func _process(_delta: float) -> void:
 func _finish_prewarm() -> void:
 	_fading = true
 	_cleanup_prewarm_rig()
+	var s_lvl: int = GameManager.shift_level if GameManager != null else 1
+	ProceduralMaterials.set_entity_horror_stage(clampf(float(s_lvl - 1) / 9.0, 0.0, 1.0))
 	if _crt_mat != null:
 		_crt_mat.set_shader_parameter("dread_aberration", 0.0)
 		_crt_mat.set_shader_parameter("signal_lost_amount", 0.0)

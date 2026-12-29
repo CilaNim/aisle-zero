@@ -35,6 +35,7 @@ class _RadarDraw2D extends Control:
 	var entity_pos: Vector3 = Vector3(42.0, 0.0, 42.0)
 	var entity_stalk: bool = false
 	var blink_phase: float = 0.0
+	var objective_points: Array[Vector3] = []
 
 	func _draw() -> void:
 		var w: float = size.x
@@ -73,6 +74,11 @@ class _RadarDraw2D extends Control:
 		if show_ent:
 			var r_ent: float = 4.2 + 1.5 * absf(sin(blink_phase * 4.5))
 			draw_circle(ent_pt, r_ent, Color(1.0, 0.22, 0.18, 0.85 if not entity_stalk else 0.42))
+
+		# Active randomized incomplete objectives (cyan diamonds)
+		for op: Vector3 in objective_points:
+			var opt: Vector2 = Vector2(op.x * sx, op.z * sy)
+			draw_circle(opt, 2.8, Color(0.28, 0.88, 1.0, 0.85))
 
 		# Player blip (amber)
 		var pl_pt: Vector2 = Vector2(player_pos.x * sx, player_pos.z * sy)
@@ -169,6 +175,8 @@ func _process(delta: float) -> void:
 			_radar_drawer.set("player_pos", p_pos)
 			_radar_drawer.set("entity_pos", _delayed_entity_pos)
 			_radar_drawer.set("entity_stalk", _delayed_entity_stalk)
+			if TaskManager != null and TaskManager.has_method("get_incomplete_task_positions"):
+				_radar_drawer.set("objective_points", TaskManager.call("get_incomplete_task_positions"))
 			_radar_drawer.set("blink_phase", float(_radar_drawer.get("blink_phase")) + RADAR_INTERVAL)
 			_radar_drawer.queue_redraw()
 		if radar_viewport != null:

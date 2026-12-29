@@ -11,6 +11,7 @@ var is_occupied: bool = false
 var occupant_peer_id: int = 0
 var entered_unseen: bool = true
 var is_being_inspected: bool = false
+var batch_body: bool = false
 
 var _breath_compromised: bool = false
 var _unheld_timer: float = 0.0
@@ -42,6 +43,13 @@ func _on_noise_emitted(pos: Vector3, _radius: float, intensity: float, source_ty
 
 func _build_visuals() -> void:
 	var visual: Node3D = MeshFactory.create_hiding_locker()
+	if batch_body:
+		var bmesh: MeshInstance3D = visual.find_child("LockerBodyMesh", true, false) as MeshInstance3D
+		if bmesh != null:
+			set_meta("locker_body_mesh", bmesh.mesh)
+			if bmesh.get_parent() != null:
+				bmesh.get_parent().remove_child(bmesh)
+			bmesh.free()
 	add_child(visual)
 	_door_pivot = visual.find_child("DoorPivot", true, false) as Node3D
 

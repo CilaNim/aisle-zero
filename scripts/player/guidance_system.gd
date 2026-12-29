@@ -20,26 +20,34 @@ const COLOR_AMBER: Color = Color(0.85, 0.56, 0.16, 0.36)
 const COLOR_EMERALD: Color = Color(0.22, 0.78, 0.45, 0.40)
 
 const TASK_TARGET_NODES: Dictionary = {
-	"box_a14": "Crate_A14",
-	"box_b07": "Crate_B07",
-	"box_c03": "Crate_C03",
-	"box_d11": "Crate_D11",
-	"fuse_1": "FuseBox_1",
-	"fuse_2": "FuseBox_2",
-	"fuse_3": "FuseBox_3",
-	"vent_1": "CoolingValve_1",
-	"vent_2": "CoolingValve_2",
-	"vent_3": "CoolingValve_3",
-	"upload_sec": "UploadTerminal_Sec",
-	"upload_pack": "UploadTerminal_Pack",
-	"upload_cold": "UploadTerminal_Cold",
-	"gen_breaker": "BackupGen_Breaker",
-	"gen_packing": "BackupGen_Packing",
-	"beacon_a": "BeaconSocket_A",
-	"beacon_b": "BeaconSocket_B",
-	"beacon_c": "BeaconSocket_C",
-	"clamp_1": "CryoClamp_1",
-	"clamp_2": "CryoClamp_2",
+	"box_a14": "Crate_box_a14",
+	"box_b07": "Crate_box_b07",
+	"box_c03": "Crate_box_c03",
+	"box_d11": "Crate_box_d11",
+	"fuse_1": "FuseBox_fuse_1",
+	"fuse_2": "FuseBox_fuse_2",
+	"fuse_3": "FuseBox_fuse_3",
+	"vent_1": "CoolingValve_vent_1",
+	"vent_2": "CoolingValve_vent_2",
+	"vent_3": "CoolingValve_vent_3",
+	"upload_sec": "UploadTerminal_upload_sec",
+	"upload_pack": "UploadTerminal_upload_pack",
+	"upload_cold": "UploadTerminal_upload_cold",
+	"gen_breaker": "BackupGen_gen_breaker",
+	"gen_packing": "BackupGen_gen_packing",
+	"beacon_a": "BeaconSocket_beacon_a",
+	"beacon_b": "BeaconSocket_beacon_b",
+	"beacon_c": "BeaconSocket_beacon_c",
+	"clamp_1": "CryoClamp_clamp_1",
+	"clamp_2": "CryoClamp_clamp_2",
+	"signal_tap_1": "SignalTap_signal_tap_1",
+	"signal_tap_2": "SignalTap_signal_tap_2",
+	"mag_safe_1": "MagSafe_mag_safe_1",
+	"mag_safe_2": "MagSafe_mag_safe_2",
+	"bio_canister_1": "BioCanister_bio_canister_1",
+	"bio_canister_2": "BioCanister_bio_canister_2",
+	"black_box_1": "BlackBox_black_box_1",
+	"black_box_2": "BlackBox_black_box_2",
 }
 
 var _player: Node3D
@@ -328,8 +336,22 @@ func _check_survival_hints() -> void:
 			_survival_cooldown = SURVIVAL_COOLDOWN
 
 
+func _resolve_task_node(tid: String) -> Node3D:
+	if _warehouse == null:
+		return null
+	var node_name: String = str(TASK_TARGET_NODES.get(tid, ""))
+	if node_name != "":
+		var n: Node3D = _warehouse.get_node_or_null(node_name) as Node3D
+		if n != null:
+			return n
+	for ch: Node in _warehouse.get_children():
+		if ch is Node3D and ch.has_meta("task_id") and str(ch.get_meta("task_id")) == tid:
+			return ch as Node3D
+	return null
+
+
 func _resolve_priority_target() -> Dictionary:
-	# 1. Carried target crate -> ScanningDesk
+	# 1. Carried target crate or bio canister -> ScanningDesk
 	if _player.has_method("get_carried_crate"):
 		var carried: Node = _player.call("get_carried_crate") as Node
 		if carried != null and str(carried.get("task_id")) != "":
@@ -340,6 +362,14 @@ func _resolve_priority_target() -> Dictionary:
 					"color": COLOR_AMBER,
 					"hint": LocalizationManager.t("guide_carry_to_desk"),
 				}
+	if _player.has_method("is_carrying_bio_canister") and bool(_player.call("is_carrying_bio_canister")):
+		var desk_b: Node3D = _warehouse.get_node_or_null("ScanningDesk") as Node3D
+		if desk_b != null:
+			return {
+				"pos": desk_b.global_position,
+				"color": COLOR_AMBER,
+				"hint": LocalizationManager.t("prompt_bio_canister_deliver"),
+			}
 
 	# 2. Unscanned crate sitting on ScanningDesk
 	var scan_desk: Node3D = _warehouse.get_node_or_null("ScanningDesk") as Node3D
@@ -360,7 +390,7 @@ func _resolve_priority_target() -> Dictionary:
 		for tid: String in active_ids:
 			if not tid.begins_with("beacon_") or TaskManager.is_task_completed(tid):
 				continue
-			var sock: Node3D = _warehouse.get_node_or_null(str(TASK_TARGET_NODES.get(tid, ""))) as Node3D
+			var sock: Node3D = _resolve_task_node(tid)
 			if sock == null:
 				continue
 			var sd: float = _player.global_position.distance_to(sock.global_position)
@@ -374,23 +404,25 @@ func _resolve_priority_target() -> Dictionary:
 				"hint": LocalizationManager.t("guide_beacon_mount"),
 			}
 
-	# 4. Any DataUploadTerminal READY_TO_COLLECT -> highest task priority (emerald)
+	# 4. Any DataUploadTerminal / BlackBoxWipe READY_TO_COLLECT -> highest task priority (emerald)
 	var ready_term: Node3D = null
 	var ready_dist: float = INF
+	var ready_hint_key: String = "guide_upload_collect"
 	for tid: String in active_ids:
-		if not tid.begins_with("upload_") or TaskManager.is_task_completed(tid):
+		if not (tid.begins_with("upload_") or tid.begins_with("black_box_")) or TaskManager.is_task_completed(tid):
 			continue
-		var term: Node3D = _warehouse.get_node_or_null(str(TASK_TARGET_NODES.get(tid, ""))) as Node3D
+		var term: Node3D = _resolve_task_node(tid)
 		if term != null and term.has_method("is_ready_to_collect") and bool(term.call("is_ready_to_collect")):
 			var td: float = _player.global_position.distance_to(term.global_position)
 			if td < ready_dist:
 				ready_dist = td
 				ready_term = term
+				ready_hint_key = "hud_blackbox_ready" if tid.begins_with("black_box_") else "guide_upload_collect"
 	if ready_term != null:
 		return {
 			"pos": ready_term.global_position,
 			"color": COLOR_EMERALD,
-			"hint": LocalizationManager.t("guide_upload_collect"),
+			"hint": LocalizationManager.t(ready_hint_key),
 		}
 
 	# 5. All tasks complete -> ExitAirlock
@@ -414,8 +446,7 @@ func _resolve_priority_target() -> Dictionary:
 	for tid: String in active_ids:
 		if TaskManager.is_task_completed(tid):
 			continue
-		var node_name: String = str(TASK_TARGET_NODES.get(tid, ""))
-		var target_node: Node3D = _warehouse.get_node_or_null(node_name) as Node3D
+		var target_node: Node3D = _resolve_task_node(tid)
 		if target_node == null:
 			continue
 		var d: float = _player.global_position.distance_to(target_node.global_position)
@@ -445,6 +476,19 @@ func _resolve_priority_target() -> Dictionary:
 				"color": COLOR_AMBER,
 				"hint": LocalizationManager.t("guide_beacon_pickup"),
 			}
+
+	# 8. For MagLockSafe when player/team lacks keycard, guide to paired KeycardPickup first
+	if best_id.begins_with("mag_safe_"):
+		var team_ok: bool = bool(best_node.get("team_has_keycard"))
+		var player_ok: bool = _player.has_method("has_keycard") and bool(_player.call("has_keycard", best_id))
+		if not team_ok and not player_ok:
+			var card_node: Node3D = _warehouse.get_node_or_null("Keycard_" + best_id) as Node3D
+			if card_node != null and card_node.visible:
+				return {
+					"pos": card_node.global_position,
+					"color": Color(0.20, 0.85, 1.0, 0.44),
+					"hint": LocalizationManager.t("prompt_keycard_take"),
+				}
 
 	var hint_text: String = _hint_for_task(best_id, best_node)
 	return {
@@ -493,6 +537,14 @@ func _hint_for_task(tid: String, target_node: Node3D) -> String:
 			return LocalizationManager.t("guide_beacon_mount")
 		"clamp_1", "clamp_2":
 			return LocalizationManager.t("guide_clamp")
+		"signal_tap_1", "signal_tap_2":
+			return LocalizationManager.t("prompt_signal_tap")
+		"mag_safe_1", "mag_safe_2":
+			return LocalizationManager.t("prompt_mag_safe_unlock")
+		"bio_canister_1", "bio_canister_2":
+			return LocalizationManager.t("prompt_bio_canister_take", [tid.to_upper()])
+		"black_box_1", "black_box_2":
+			return LocalizationManager.t("prompt_black_box_start")
 	return ""
 
 

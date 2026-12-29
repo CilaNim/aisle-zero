@@ -2,9 +2,12 @@ class_name LoreTerminal
 extends InteractableBase
 
 signal lore_requested(log_id: String)
+signal led_state_changed(batched_index: int, collected: bool)
 
 @export var log_id: String = "log_01"
 @export var needs_stand: bool = false
+@export var use_batched_visual: bool = false
+@export var batched_index: int = -1
 
 var _screen_mesh: MeshInstance3D = null
 
@@ -17,28 +20,29 @@ func _ready() -> void:
 
 
 func _build_visuals() -> void:
-	var body_parts: Array[Dictionary] = [
-		{"pos": Vector3(0.0, 0.03, 0.0), "size": Vector3(0.38, 0.05, 0.28)},
-		{"pos": Vector3(0.0, 0.07, -0.02), "size": Vector3(0.30, 0.03, 0.20), "rot_deg": Vector3(-22.0, 0.0, 0.0)},
-	]
-	if needs_stand:
-		body_parts.append({"pos": Vector3(0.0, -0.46, 0.0), "size": Vector3(0.08, 0.92, 0.08)})
-		body_parts.append({"pos": Vector3(0.0, -0.90, 0.0), "size": Vector3(0.28, 0.04, 0.24)})
+	if not use_batched_visual:
+		var body_parts: Array[Dictionary] = [
+			{"pos": Vector3(0.0, 0.03, 0.0), "size": Vector3(0.38, 0.05, 0.28)},
+			{"pos": Vector3(0.0, 0.07, -0.02), "size": Vector3(0.30, 0.03, 0.20), "rot_deg": Vector3(-22.0, 0.0, 0.0)},
+		]
+		if needs_stand:
+			body_parts.append({"pos": Vector3(0.0, -0.46, 0.0), "size": Vector3(0.08, 0.92, 0.08)})
+			body_parts.append({"pos": Vector3(0.0, -0.90, 0.0), "size": Vector3(0.28, 0.04, 0.24)})
 
-	var body_mi: MeshInstance3D = MeshInstance3D.new()
-	body_mi.mesh = MeshFactory.merge_box_primitives_to_mesh(body_parts, ProceduralMaterials.get_material("dark_steel_trim"))
-	body_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(body_mi)
+		var body_mi: MeshInstance3D = MeshInstance3D.new()
+		body_mi.mesh = MeshFactory.merge_box_primitives_to_mesh(body_parts, ProceduralMaterials.get_material("dark_steel_trim"))
+		body_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(body_mi)
 
-	_screen_mesh = MeshInstance3D.new()
-	_screen_mesh.name = "ScreenLed"
-	var sbox: BoxMesh = BoxMesh.new()
-	sbox.size = Vector3(0.24, 0.015, 0.14)
-	_screen_mesh.mesh = sbox
-	_screen_mesh.position = Vector3(0.0, 0.088, -0.016)
-	_screen_mesh.rotation_degrees = Vector3(-22.0, 0.0, 0.0)
-	_screen_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_screen_mesh)
+		_screen_mesh = MeshInstance3D.new()
+		_screen_mesh.name = "ScreenLed"
+		var sbox: BoxMesh = BoxMesh.new()
+		sbox.size = Vector3(0.24, 0.015, 0.14)
+		_screen_mesh.mesh = sbox
+		_screen_mesh.position = Vector3(0.0, 0.088, -0.016)
+		_screen_mesh.rotation_degrees = Vector3(-22.0, 0.0, 0.0)
+		_screen_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_screen_mesh)
 
 	var area: Area3D = Area3D.new()
 	area.name = "InteractArea"
@@ -57,9 +61,12 @@ func _build_visuals() -> void:
 
 
 func _refresh_led() -> void:
+	var collected: bool = GameManager.is_lore_collected(log_id)
+	if use_batched_visual:
+		led_state_changed.emit(batched_index, collected)
+		return
 	if _screen_mesh == null:
 		return
-	var collected: bool = GameManager.is_lore_collected(log_id)
 	_screen_mesh.material_override = ProceduralMaterials.get_material("emissive_green" if collected else "emissive_amber")
 
 

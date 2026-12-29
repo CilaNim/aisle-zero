@@ -943,6 +943,126 @@ def gen_elevator_floor_chime() -> list[float]:
     return out
 
 
+def gen_monster_rasp_breath() -> list[float]:
+    dur = 1.60
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(500101)
+    out: list[float] = []
+    lp1 = lp2 = phase = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        env = 0.0
+        freq = 82.0
+        if t < 0.72:
+            p = t / 0.72
+            env = (math.sin(math.pi * p) ** 1.35) * 0.75
+            freq = 72.0 + 28.0 * p
+        elif t >= 0.78:
+            p = (t - 0.78) / 0.80
+            env = (math.sin(math.pi * min(1.0, p)) ** 0.9) * 1.0
+            freq = 108.0 - 36.0 * p
+        w = rng.uniform(-1.0, 1.0)
+        lp1 = lp1 * 0.86 + w * 0.14
+        lp2 = lp2 * 0.94 + lp1 * 0.06
+        bp = lp1 - lp2
+        phase += 2.0 * math.pi * freq / SAMPLE_RATE
+        rasp = 0.55 + 0.45 * math.sin(phase) * math.sin(2.0 * math.pi * 23.0 * t + lp2 * 3.0)
+        wet = math.sin(phase * 1.5) * 0.25 + bp * 2.4 * rasp
+        out.append(math.tanh(wet * env * 1.45))
+    return out
+
+
+def gen_monster_jaw_click() -> list[float]:
+    dur = 0.35
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(500202)
+    out: list[float] = []
+    hits = [0.02, 0.13, 0.25]
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        s = 0.0
+        for h, ct in enumerate(hits):
+            dt = t - ct
+            if 0.0 <= dt < 0.085:
+                snap = math.exp(-dt * 210.0) * rng.uniform(-1.0, 1.0)
+                f1 = 1850.0 + h * 340.0
+                f2 = 2920.0 - h * 260.0
+                ring = (math.sin(2.0 * math.pi * f1 * dt) * 0.55 + math.sin(2.0 * math.pi * f2 * dt) * 0.35) * math.exp(-dt * 82.0)
+                bone = math.sin(2.0 * math.pi * 380.0 * dt) * math.exp(-dt * 110.0) * 0.45
+                s += (snap * 0.95 + ring + bone) * (1.1 if h == 1 else 0.92)
+        out.append(math.tanh(s * 1.35))
+    return out
+
+
+def gen_monster_apex_screech() -> list[float]:
+    dur = 1.15
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(500303)
+    out: list[float] = []
+    phase = mod_phase = sub_phase = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        p = t / dur
+        carrier = (420.0 + (1480.0 - 420.0) * (p / 0.22)) if p < 0.22 else (1480.0 - (1480.0 - 620.0) * ((p - 0.22) / 0.78))
+        vib = math.sin(2.0 * math.pi * 34.0 * t) * 95.0
+        mod_phase += 2.0 * math.pi * (carrier * 1.414) / SAMPLE_RATE
+        fm = math.sin(mod_phase) * (320.0 + 260.0 * math.sin(math.pi * p))
+        phase += 2.0 * math.pi * (carrier + vib + fm) / SAMPLE_RATE
+        sub_phase += 2.0 * math.pi * (68.0 - 22.0 * p) / SAMPLE_RATE
+        env = min(1.0, t / 0.035) * math.exp(-max(0.0, t - 0.28) * 2.2)
+        shriek = math.sin(phase) * 0.68 + math.sin(phase * 1.98) * 0.28 + rng.uniform(-1.0, 1.0) * 0.22
+        sub = math.sin(sub_phase) * 0.45 * math.exp(-t * 1.6)
+        out.append(math.tanh((shriek * 1.55 + sub) * env))
+    return out
+
+
+def gen_light_switch_clack() -> list[float]:
+    dur = 0.18
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(500404)
+    out: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        s = 0.0
+        if t >= 0.004:
+            dt1 = t - 0.004
+            s += math.exp(-dt1 * 140.0) * (math.sin(2.0 * math.pi * 195.0 * dt1) * 0.8 + rng.uniform(-1.0, 1.0) * 0.7)
+            s += math.exp(-dt1 * 240.0) * math.sin(2.0 * math.pi * 1650.0 * dt1) * 0.55
+        if t >= 0.052:
+            dt2 = t - 0.052
+            s += math.exp(-dt2 * 70.0) * (math.sin(2.0 * math.pi * 128.0 * dt2) * 0.95 + math.sin(2.0 * math.pi * 520.0 * dt2) * 0.35)
+            s += math.exp(-dt2 * 190.0) * rng.uniform(-1.0, 1.0) * 0.6
+        out.append(math.tanh(s * 1.25))
+    return out
+
+
+def gen_bio_vial_alert() -> list[float]:
+    dur = 0.42
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(500505)
+    out: list[float] = []
+    prev = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        beep = 0.0
+        if t < 0.11:
+            e = min(1.0, t / 0.005) * min(1.0, (0.11 - t) / 0.01)
+            beep = (math.sin(2.0 * math.pi * 1650.0 * t) + 0.25 * math.sin(2.0 * math.pi * 3300.0 * t)) * e
+        elif 0.145 <= t < 0.275:
+            dt = t - 0.145
+            e = min(1.0, dt / 0.005) * min(1.0, (0.13 - dt) / 0.01)
+            beep = (math.sin(2.0 * math.pi * 2150.0 * dt) + 0.25 * math.sin(2.0 * math.pi * 4300.0 * dt)) * e
+        w = rng.uniform(-1.0, 1.0)
+        hp = w - prev * 0.85
+        prev = w
+        hiss = 0.0
+        if t >= 0.18:
+            dt = t - 0.18
+            hiss = hp * min(1.0, dt / 0.02) * math.exp(-dt * 9.5) * 0.48
+        out.append(math.tanh((beep * 0.92 + hiss) * 1.2))
+    return out
+
+
 def main() -> None:
     assets: dict[str, list[float]] = {
         "ambient_hum.wav": gen_ambient_hum(),
@@ -996,6 +1116,11 @@ def main() -> None:
         "elevator_cable_creak.wav": gen_elevator_cable_creak(),
         "elevator_brake_hiss.wav": gen_elevator_brake_hiss(),
         "elevator_floor_chime.wav": gen_elevator_floor_chime(),
+        "monster_rasp_breath.wav": gen_monster_rasp_breath(),
+        "monster_jaw_click.wav": gen_monster_jaw_click(),
+        "monster_apex_screech.wav": gen_monster_apex_screech(),
+        "light_switch_clack.wav": gen_light_switch_clack(),
+        "bio_vial_alert.wav": gen_bio_vial_alert(),
     }
     for name, samples in assets.items():
         write_wav(name, samples)

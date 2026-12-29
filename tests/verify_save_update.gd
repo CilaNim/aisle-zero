@@ -170,7 +170,13 @@ func _run_all() -> void:
 	var ep_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	_check("package/unique_name=\"com.aislezero.game\"" in ep_txt, "T6: stable Android package ID com.aislezero.game")
 	_check("application/bundle_identifier=\"com.aislezero.game\"" in ep_txt, "T6: stable iOS bundle ID com.aislezero.game")
-	_check("version/code=4100" in ep_txt, "T6: Android version/code monotonically increased to 4100")
+	var vc_val: int = 0
+	var re_vc: RegEx = RegEx.new()
+	re_vc.compile("version/code=(\\d+)")
+	var m_vc: RegExMatch = re_vc.search(ep_txt)
+	if m_vc != null:
+		vc_val = int(m_vc.get_string(1))
+	_check(vc_val >= 4100, "T6: Android version/code monotonically >= 4100 (got %d)" % vc_val)
 
 	var ci_txt: String = FileAccess.get_file_as_string("res://.github/workflows/build_release.yml")
 	_check("ANDROID_KEYSTORE_BASE64 secret is required for tagged releases" in ci_txt, "T6: CI release workflow enforces persistent Android keystore on v* tags")

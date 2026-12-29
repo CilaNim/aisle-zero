@@ -59,8 +59,12 @@ var _player: Node = null
 var _spectator: Node = null
 var _spectator_active: bool = false
 var _preview_showcase: bool = false
+var _is_crouching_ctx: bool = false
 var _current_prompt: String = ""
 var _spec_cam_buttons: Array[Button] = []
+var _peek_row: HBoxContainer = null
+var _peek_left_btn: Button = null
+var _peek_right_btn: Button = null
 
 
 func _ready() -> void:
@@ -68,6 +72,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_to_group("mobile_controls_ui")
 	_apply_industrial_styles()
+	_build_peek_buttons()
 	_build_spectator_cam_buttons()
 	_wire_buttons()
 
@@ -122,6 +127,61 @@ func _apply_industrial_styles() -> void:
 		b.add_theme_color_override("font_color", Color("#edf2f7"))
 	action_btn.add_theme_stylebox_override("normal", act_n)
 	breath_btn.add_theme_stylebox_override("normal", br_n)
+
+
+func _build_peek_buttons() -> void:
+	if gameplay_root == null:
+		return
+	_peek_row = HBoxContainer.new()
+	_peek_row.name = "PeekRow"
+	_peek_row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_peek_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_peek_row.visible = false
+	_peek_row.add_theme_constant_override("separation", 10)
+	gameplay_root.add_child(_peek_row)
+
+	var peek_n: StyleBoxFlat = _make_btn_style(Color(0.05, 0.08, 0.12, 0.54), Color(0.56, 0.72, 0.84, 0.72), 12)
+	var peek_p: StyleBoxFlat = _make_btn_style(Color(0.14, 0.24, 0.30, 0.82), Color("#6be0ff"), 12)
+
+	_peek_left_btn = Button.new()
+	_peek_left_btn.name = "PeekLeftBtn"
+	_peek_left_btn.text = "<"
+	_peek_left_btn.focus_mode = Control.FOCUS_NONE
+	_peek_left_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_peek_left_btn.custom_minimum_size = Vector2(68, 68)
+	_peek_left_btn.add_theme_stylebox_override("normal", peek_n)
+	_peek_left_btn.add_theme_stylebox_override("hover", peek_n)
+	_peek_left_btn.add_theme_stylebox_override("pressed", peek_p)
+	_peek_left_btn.add_theme_font_size_override("font_size", 28)
+	_peek_left_btn.button_down.connect(func() -> void:
+		if _player != null and _player.has_method("set_mobile_peek_dir"):
+			_player.call("set_mobile_peek_dir", -1.0)
+	)
+	_peek_left_btn.button_up.connect(func() -> void:
+		if _player != null and _player.has_method("set_mobile_peek_dir"):
+			_player.call("set_mobile_peek_dir", 0.0)
+	)
+	_peek_row.add_child(_peek_left_btn)
+
+	_peek_right_btn = Button.new()
+	_peek_right_btn.name = "PeekRightBtn"
+	_peek_right_btn.text = ">"
+	_peek_right_btn.focus_mode = Control.FOCUS_NONE
+	_peek_right_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_peek_right_btn.custom_minimum_size = Vector2(68, 68)
+	_peek_right_btn.add_theme_stylebox_override("normal", peek_n)
+	_peek_right_btn.add_theme_stylebox_override("hover", peek_n)
+	_peek_right_btn.add_theme_stylebox_override("pressed", peek_p)
+	_peek_right_btn.add_theme_font_size_override("font_size", 28)
+	_peek_right_btn.button_down.connect(func() -> void:
+		if _player != null and _player.has_method("set_mobile_peek_dir"):
+			_player.call("set_mobile_peek_dir", 1.0)
+	)
+	_peek_right_btn.button_up.connect(func() -> void:
+		if _player != null and _player.has_method("set_mobile_peek_dir"):
+			_player.call("set_mobile_peek_dir", 0.0)
+	)
+	_peek_row.add_child(_peek_right_btn)
 
 
 func _build_spectator_cam_buttons() -> void:
@@ -292,7 +352,7 @@ func _refresh_scale_and_visibility() -> void:
 func set_preview_showcase(enabled: bool) -> void:
 	_preview_showcase = enabled
 	var mf: Control.MouseFilter = Control.MOUSE_FILTER_IGNORE if enabled else Control.MOUSE_FILTER_STOP
-	for b: Button in [pause_btn, tasks_btn, mic_ptt_btn, action_btn, drop_btn, throw_btn, crouch_btn, flash_btn, uv_btn, dynamo_btn, overload_btn, breath_btn]:
+	for b: Button in [pause_btn, tasks_btn, mic_ptt_btn, action_btn, drop_btn, throw_btn, crouch_btn, flash_btn, uv_btn, dynamo_btn, overload_btn, breath_btn, _peek_left_btn, _peek_right_btn]:
 		if b != null:
 			b.mouse_filter = mf
 	if enabled:
@@ -311,6 +371,8 @@ func set_preview_showcase(enabled: bool) -> void:
 		overload_btn.visible = true
 		breath_btn.visible = true
 		mic_ptt_btn.visible = true
+		if _peek_row != null:
+			_peek_row.visible = true
 		apply_button_sizes()
 		if joystick_canvas != null:
 			joystick_canvas.queue_redraw()
@@ -318,6 +380,8 @@ func set_preview_showcase(enabled: bool) -> void:
 		breath_btn.visible = false
 		drop_btn.visible = false
 		throw_btn.visible = false
+		if _peek_row != null:
+			_peek_row.visible = _is_crouching_ctx and not _spectator_active
 		action_btn.visible = (_current_prompt != "" and not _spectator_active)
 		_refresh_scale_and_visibility()
 		if joystick_canvas != null:
@@ -374,6 +438,16 @@ func apply_button_sizes() -> void:
 	right_arc.offset_left = -arc_w
 	right_arc.offset_bottom = -4.0
 	right_arc.offset_top = -(arc_h + 4.0)
+
+	if _peek_row != null and _peek_left_btn != null and _peek_right_btn != null:
+		var ps: float = maxf(68.0, 68.0 * cs)
+		_peek_left_btn.custom_minimum_size = Vector2(ps, ps)
+		_peek_right_btn.custom_minimum_size = Vector2(ps, ps)
+		var pw: float = ps * 2.0 + 10.0
+		_peek_row.offset_right = -4.0
+		_peek_row.offset_left = -4.0 - pw
+		_peek_row.offset_bottom = right_arc.offset_top - 10.0
+		_peek_row.offset_top = _peek_row.offset_bottom - ps
 
 	var carry_w: float = drop_btn.custom_minimum_size.x + throw_btn.custom_minimum_size.x + float(gap)
 	var carry_h: float = drop_btn.custom_minimum_size.y
@@ -487,6 +561,7 @@ func _is_point_on_button(pt: Vector2) -> bool:
 		pause_btn, tasks_btn, mic_ptt_btn, action_btn, drop_btn, throw_btn,
 		crouch_btn, flash_btn, uv_btn, dynamo_btn, overload_btn, breath_btn,
 		spec_prev_btn, spec_next_btn, spec_team_btn, spec_ping_btn, spec_ic_btn,
+		_peek_left_btn, _peek_right_btn,
 	]
 	for b: Button in btns:
 		if b != null and b.is_visible_in_tree() and b.get_global_rect().has_point(pt):
@@ -593,6 +668,11 @@ func set_context_state(
 			_player.call("set_mobile_hold_breath", false)
 
 	crouch_btn.modulate = Color("#70f09c") if is_crouching_now else Color.WHITE
+	_is_crouching_ctx = is_crouching_now
+	if _peek_row != null and not _preview_showcase:
+		_peek_row.visible = is_crouching_now and not in_locker and not _spectator_active
+		if not _peek_row.visible and _player != null and _player.has_method("set_mobile_peek_dir"):
+			_player.call("set_mobile_peek_dir", 0.0)
 	uv_btn.modulate = Color("#c89bff") if is_uv else Color.WHITE
 	dynamo_btn.modulate = Color("#f5c256") if battery_pct < 35.0 else Color.WHITE
 	overload_btn.modulate = Color(0.55, 0.58, 0.64, 0.65) if (battery_pct < 35.0 or flash_cd > 0.05) else Color("#7ce0ff")
@@ -628,5 +708,7 @@ func reset_all_touches() -> void:
 		joystick_canvas.queue_redraw()
 	if _player != null and _player.has_method("reset_mobile_inputs"):
 		_player.call("reset_mobile_inputs")
+	if _player != null and _player.has_method("set_mobile_peek_dir"):
+		_player.call("set_mobile_peek_dir", 0.0)
 	if VoiceManager != null:
 		VoiceManager.mobile_ptt_held = false

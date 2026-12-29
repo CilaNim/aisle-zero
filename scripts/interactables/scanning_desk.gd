@@ -92,6 +92,8 @@ func has_unscanned_crate() -> bool:
 func get_prompt_text(player: Node) -> String:
 	if _placed_crate != null:
 		return LocalizationManager.t("prompt_desk_scan", [_placed_crate.crate_code])
+	if player.has_method("is_carrying_bio_canister") and bool(player.call("is_carrying_bio_canister")):
+		return LocalizationManager.t("prompt_bio_canister_deliver")
 	if player.has_method("get_carried_crate"):
 		var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate
 		if carried != null:
@@ -104,6 +106,8 @@ func get_prompt_text(player: Node) -> String:
 func can_interact(player: Node) -> bool:
 	if _placed_crate != null:
 		return true
+	if player.has_method("is_carrying_bio_canister") and bool(player.call("is_carrying_bio_canister")):
+		return true
 	if player.has_method("get_carried_crate"):
 		var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate
 		return carried != null and carried.task_id != ""
@@ -113,6 +117,16 @@ func can_interact(player: Node) -> bool:
 func interact(player: Node) -> void:
 	if _placed_crate != null:
 		return
+	if player.has_method("get_carried_bio_canister"):
+		var cn: Node3D = player.call("get_carried_bio_canister") as Node3D
+		if cn != null:
+			if player.has_method("clear_carried_bio_canister"):
+				player.call("clear_carried_bio_canister")
+			if cn.has_method("mark_delivered"):
+				cn.call("mark_delivered")
+			_green_flash_timer = 1.6
+			_set_indicator(Color("#26e06a"), "emissive_green", 1.45)
+			return
 	if not player.has_method("get_carried_crate"):
 		return
 	var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate

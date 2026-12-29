@@ -108,6 +108,10 @@ func _ready() -> void:
 			warehouse.connect(\"upload_ready_requested\", func(_tid: String) -> void: hud.show_mechanic_alert(LocalizationManager.t(\"hud_upload_ready\"), false, 3.5))
 		if warehouse.has_signal(\"clamp_warning_changed\"):
 			warehouse.connect(\"clamp_warning_changed\", hud.set_clamp_warning)
+		if warehouse.has_signal(\"signal_spike_changed\") and hud.has_method(\"set_signal_spike_warning\"):
+			warehouse.connect(\"signal_spike_changed\", hud.set_signal_spike_warning)
+		if warehouse.has_signal(\"black_box_ready_requested\"):
+			warehouse.connect(\"black_box_ready_requested\", func(_tid: String) -> void: hud.show_mechanic_alert(LocalizationManager.t(\"hud_blackbox_ready\"), false, 3.5))
 
 	if pause_menu != null:
 		pause_menu.crt_setting_changed.connect(_on_crt_setting_changed)
@@ -198,6 +202,10 @@ func _try_wire_local_player(node: Node) -> void:
 		player.hud_stats_updated.connect(hud.update_player_stats)
 		if player.has_signal(\"tactical_hud_updated\"):
 			player.connect(\"tactical_hud_updated\", hud.update_tactical_hud)
+		if player.has_signal(\"stealth_state_changed\") and hud.has_method(\"update_stealth_hud\"):
+			player.connect(\"stealth_state_changed\", hud.update_stealth_hud)
+		if player.has_signal(\"keycards_changed\") and hud.has_method(\"update_keycard_hud\"):
+			player.connect(\"keycards_changed\", hud.update_keycard_hud)
 		hud.set_pelengator_targets(player, entity)
 	if mobile_controls != null:
 		mobile_controls.setup(player, spectator_controller)

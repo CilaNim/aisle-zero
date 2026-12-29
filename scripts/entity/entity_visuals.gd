@@ -35,6 +35,7 @@ var _scare_pose_active: bool = false
 var _capture_phase: int = 0
 var _trails_allowed: bool = true
 var _pulse_energy: float = 0.22
+var horror_stage: float = 0.0
 var _twitch_timer: float = 2.0
 var _twitch_active_timer: float = 0.0
 var _twitch_roll_target: float = 0.0
@@ -78,6 +79,11 @@ func _ready() -> void:
 	_eye_spot = rig.find_child("EyeSpotLight", true, false) as SpotLight3D
 	_aura_particles = rig.find_child("EntityAuraParticles", true, false) as GPUParticles3D
 	_set_trails_emitting(false)
+
+
+func set_horror_stage(stage: float) -> void:
+	horror_stage = clampf(stage, 0.0, 1.0)
+	ProceduralMaterials.set_entity_horror_stage(horror_stage)
 
 
 func apply_graphics_quality(quality: int) -> void:
@@ -231,14 +237,15 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 			_eye_light.light_energy = 0.25 + 1.8 * absf(sin(_breath_time * 28.0))
 		return
 
-	# Nervous head twitches every 1.4..3.8 s
+	# Nervous head twitches (sharper and more frequent at Stage 3+ horror_stage >= 0.44)
 	_twitch_timer -= delta
 	if _twitch_timer <= 0.0:
-		_twitch_timer = _rng.randf_range(1.4, 3.8)
+		var freq_mult: float = 1.0 - horror_stage * 0.45
+		_twitch_timer = _rng.randf_range(1.4 * freq_mult, 3.8 * freq_mult)
 		_twitch_active_timer = _rng.randf_range(0.11, 0.24)
-		var max_deg: float = 26.0 if (state_name == "CHASE" or state_name == "ALERT") else 18.0
+		var max_deg: float = (26.0 if (state_name == "CHASE" or state_name == "ALERT") else 18.0) + horror_stage * 10.0
 		_twitch_roll_target = deg_to_rad(_rng.randf_range(-max_deg, max_deg))
-		_twitch_yaw_target = deg_to_rad(_rng.randf_range(-12.0, 12.0))
+		_twitch_yaw_target = deg_to_rad(_rng.randf_range(-12.0 - horror_stage * 6.0, 12.0 + horror_stage * 6.0))
 	if _twitch_active_timer > 0.0:
 		_twitch_active_timer -= delta
 	else:
@@ -336,7 +343,7 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 		_torso_pivot.rotation.z = lerpf(_torso_pivot.rotation.z, 0.0, minf(1.0, delta * 8.0))
 		_torso_pivot.rotation.y = lerpf(_torso_pivot.rotation.y, 0.0, minf(1.0, delta * 8.0))
 
-	# State lean on hunched torso (32 deg lunge on ALERT/CHASE)
+	# State lean on hunched torso (progressive +0 -> +11 deg hunch + Stage 3+ spine shiver)
 	var torso_lean: float = deg_to_rad(-12.0)
 	if is_chasing or is_alert:
 		torso_lean = deg_to_rad(-32.0)
@@ -344,7 +351,8 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 		torso_lean = deg_to_rad(-24.0)
 	elif is_checking_locker:
 		torso_lean = deg_to_rad(-28.0)
-	_torso_pivot.rotation.x = lerpf(_torso_pivot.rotation.x, torso_lean + breath_wave * 0.015, minf(1.0, delta * 9.0))
+	var spine_shiver: float = sin(_breath_time * 34.0) * 0.014 * horror_stage if horror_stage >= 0.44 else 0.0
+	_torso_pivot.rotation.x = lerpf(_torso_pivot.rotation.x, torso_lean - deg_to_rad(11.0 * horror_stage) + breath_wave * 0.015 + spine_shiver, minf(1.0, delta * 9.0))
 
 	# Head tracking + scanning sway + twitch snaps + 38 deg locker peer
 	if _head_pivot != null:
@@ -354,32 +362,33 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 		_head_pivot.rotation.y = lerp_angle(_head_pivot.rotation.y, target_yaw, minf(1.0, delta * 11.0))
 		_head_pivot.rotation.z = lerpf(_head_pivot.rotation.z, target_roll, minf(1.0, delta * (18.0 if _twitch_active_timer > 0.0 else 9.0)))
 
-	# Jaw animation + eyelids + mandibles + micro-eye darts
+	# Jaw animation + eyelids + mandibles (16 -> 38 deg flare scale with horror_stage) + micro-eye darts
 	var lid_deg: float = -24.0
-	var mand_deg: float = 0.0
-	var jaw_deg: float = 3.0
+	var base_mand_flare: float = lerpf(16.0, 38.0, horror_stage)
+	var mand_deg: float = base_mand_flare * 0.25
+	var jaw_deg: float = 3.0 + horror_stage * 8.0
 	if _eye_react_timer > 0.0:
 		lid_deg = 32.0
-		mand_deg = 18.0 + sin(_breath_time * 32.0) * 3.0
+		mand_deg = maxf(18.0, base_mand_flare * 0.8) + sin(_breath_time * 32.0) * 3.0
 		jaw_deg = 36.0 + sin(_breath_time * 26.0) * 6.0
 	elif is_chasing:
 		lid_deg = 28.0
-		mand_deg = 26.0 + sin(_breath_time * 24.0) * 3.5
+		mand_deg = base_mand_flare + sin(_breath_time * 24.0) * 3.5
 		jaw_deg = 34.0 + sin(_breath_time * 22.0) * 7.5
 	elif is_alert:
 		lid_deg = 24.0
-		mand_deg = 14.0 + sin(_breath_time * 18.0) * 3.0
+		mand_deg = base_mand_flare * 0.72 + sin(_breath_time * 18.0) * 3.0
 		jaw_deg = 24.0 + sin(_breath_time * 18.0) * 4.0
 	elif is_checking_locker:
 		lid_deg = 16.0
-		mand_deg = 6.0 + sin(_breath_time * 14.0) * 2.5
+		mand_deg = base_mand_flare * 0.45 + sin(_breath_time * 14.0) * 2.5
 		jaw_deg = 18.0 + sin(_breath_time * 8.0) * 3.0
 	elif is_stalk:
 		lid_deg = -32.0
-		mand_deg = 1.5
-		jaw_deg = 5.0
+		mand_deg = base_mand_flare * 0.30
+		jaw_deg = 5.0 + horror_stage * 4.0
 	else:
-		jaw_deg = 3.0 + breath_wave * 1.6
+		jaw_deg = 3.0 + horror_stage * 6.0 + breath_wave * 1.6
 
 	if _jaw_pivot != null:
 		_jaw_pivot.rotation.x = lerpf(_jaw_pivot.rotation.x, deg_to_rad(jaw_deg), minf(1.0, delta * 12.0))
