@@ -57,7 +57,8 @@ func _ready() -> void:
 	add_to_group("dispatch_voice_system")
 	_vo_player = AudioStreamPlayer.new()
 	_vo_player.name = "DispatchVOPlayer"
-	_vo_player.bus = "VoiceOver"
+	_vo_player.bus = &"VoiceClean"
+	_vo_player.pitch_scale = 1.0
 	_vo_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_vo_player)
 	_vo_player.finished.connect(_on_vo_finished)
@@ -216,6 +217,10 @@ func _play_local_now(base_id: String, priority: int) -> bool:
 		return false
 	if _vo_player.playing:
 		_vo_player.stop()
+	if stream is AudioStreamMP3:
+		(stream as AudioStreamMP3).loop = false
+	_vo_player.bus = &"VoiceClean"
+	_vo_player.pitch_scale = 1.0
 	_vo_player.stream_paused = false
 	_paused_by_focus_loss = false
 	_vo_player.stream = stream

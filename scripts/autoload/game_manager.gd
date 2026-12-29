@@ -5,8 +5,8 @@ enum DifficultyPreset { EASY, STANDARD, HARD, NIGHTMARE }
 enum GraphicsQuality { LOW, MEDIUM, HIGH }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
-const APP_VERSION: String = "5.3.1"
-const APP_VERSION_CODE: int = 5301
+const APP_VERSION: String = "5.3.2"
+const APP_VERSION_CODE: int = 5302
 
 const RESOLUTIONS: Array[String] = [
 	"auto",

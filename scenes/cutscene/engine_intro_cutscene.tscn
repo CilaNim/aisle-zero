@@ -94,7 +94,7 @@ bus = &"WarehouseSFX"
 volume_db = -3.0
 
 [node name="VoiceOverPlayer" type="AudioStreamPlayer" parent="CutsceneAudio"]
-bus = &"VoiceOver"
+bus = &"VoiceClean"
 volume_db = 0.0
 
 [node name="MonsterStepPlayer3D" type="AudioStreamPlayer3D" parent="Unit00Anchor"]

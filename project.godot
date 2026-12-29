@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="AISLE ZERO"
-config/version="5.3.1"
+config/version="5.3.2"
 run/main_scene="res://scenes/cutscene/engine_intro_cutscene.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://assets/branding/aisle_zero_icon.png"

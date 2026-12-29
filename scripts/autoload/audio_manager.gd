@@ -186,8 +186,6 @@ func get_dispatch_vo_stream(base_id: String, lang: String = "") -> AudioStream:
 	if _dispatch_vo_cache.has(base_id):
 		return _dispatch_vo_cache[base_id] as AudioStream
 	var res_path: String = "res://assets/audio/dispatch/%s_%s.mp3" % [base_id, target_lang]
-	if not ResourceLoader.exists(res_path):
-		res_path = "res://assets/audio/dispatch/%s_%s.wav" % [base_id, target_lang]
 	var stream: AudioStream = _load_wav_stream(res_path, false)
 	if stream != null:
 		_dispatch_vo_cache[base_id] = stream
@@ -262,6 +260,13 @@ func _setup_audio_buses() -> void:
 
 	var vo_idx: int = _ensure_bus("VoiceOver", "Master")
 	AudioServer.set_bus_volume_db(vo_idx, 0.0)
+	while AudioServer.get_bus_effect_count(vo_idx) > 0:
+		AudioServer.remove_bus_effect(vo_idx, 0)
+
+	var vc_idx: int = _ensure_bus("VoiceClean", "Master")
+	AudioServer.set_bus_volume_db(vc_idx, 0.0)
+	while AudioServer.get_bus_effect_count(vc_idx) > 0:
+		AudioServer.remove_bus_effect(vc_idx, 0)
 
 
 func _build_pools() -> void:
@@ -323,6 +328,10 @@ func _load_wav_stream(res_path: String, loop_enabled: bool) -> AudioStream:
 				dup.loop_end = int(dup.data.size() / (sample_bytes * channels))
 				return dup
 			return wav
+		elif loaded is AudioStreamMP3:
+			var mp3: AudioStreamMP3 = loaded as AudioStreamMP3
+			mp3.loop = loop_enabled
+			return mp3
 		elif loaded is AudioStream:
 			return loaded as AudioStream
 

@@ -538,6 +538,12 @@ func _play_vo_once(bit: int, sound_name: String) -> void:
 	_fired_flags |= bit
 	var st: AudioStream = AudioManager.get_stream(sound_name)
 	if st != null and vo_player != null:
+		if vo_player.playing:
+			vo_player.stop()
+		if st is AudioStreamMP3:
+			(st as AudioStreamMP3).loop = false
+		vo_player.bus = &"VoiceClean"
+		vo_player.pitch_scale = 1.0
 		vo_player.stream = st
 		vo_player.volume_db = 0.0
 		vo_player.play()
