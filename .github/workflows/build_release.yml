@@ -57,10 +57,10 @@ jobs:
           rm -rf /tmp/godot/godot.zip /tmp/godot/templates.tpz /tmp/godot/tpl
           ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}/"
 
-      - name: Import project and run v4.8 verification gate
+      - name: Import project and run v4.9 verification gate
         run: |
           /tmp/godot/godot --headless --path . --import --quit
-          /tmp/godot/godot --headless --path . --script res://tests/verify_v4_8_android_perf.gd
+          /tmp/godot/godot --headless --path . --script res://tests/verify_v4_9_mobile60_vo.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_v4_7_engine_cutscene.gd
 
       - name: Export Windows 64-bit ZIP

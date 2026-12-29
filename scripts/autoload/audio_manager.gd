@@ -52,6 +52,12 @@ const SOUND_NAMES: Array[String] = [
 	"elevator_cable_creak",
 	"elevator_brake_hiss",
 	"elevator_floor_chime",
+	"vo_intro_01_ru",
+	"vo_intro_02_ru",
+	"vo_intro_03_ru",
+	"vo_intro_01_en",
+	"vo_intro_02_en",
+	"vo_intro_03_en",
 ]
 
 const OCCLUDED_SFX_NAMES: Array[String] = [
@@ -61,7 +67,7 @@ const OCCLUDED_SFX_NAMES: Array[String] = [
 ]
 
 const POOL_SIZE_2D: int = 12
-const POOL_SIZE_3D: int = 12
+const POOL_SIZE_3D: int = 16
 
 var _streams: Dictionary = {}
 var _pool_2d: Array[AudioStreamPlayer] = []
@@ -126,6 +132,9 @@ func _setup_audio_buses() -> void:
 		var cap: AudioEffectCapture = AudioEffectCapture.new()
 		cap.buffer_length = 0.25
 		AudioServer.add_bus_effect(cap_idx, cap)
+
+	var vo_idx: int = _ensure_bus("VoiceOver", "Master")
+	AudioServer.set_bus_volume_db(vo_idx, 0.0)
 
 
 func _build_pools() -> void:
@@ -243,6 +252,14 @@ func has_sound(sound_name: String) -> bool:
 
 func get_loaded_count() -> int:
 	return _streams.size()
+
+
+func get_pool_3d_count() -> int:
+	return _pool_3d.size()
+
+
+func get_pool_2d_count() -> int:
+	return _pool_2d.size()
 
 
 func play_sfx_2d(sound_name: String, volume_db: float = 0.0, pitch_scale: float = 1.0) -> void:

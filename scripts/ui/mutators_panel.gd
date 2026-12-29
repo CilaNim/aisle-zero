@@ -14,6 +14,7 @@ var _embedded: bool = false
 
 func _ready() -> void:
 	var psb: StyleBoxFlat = StyleBoxFlat.new()
+	GameManager.apply_mobile_touch_sizing(self)
 	psb.bg_color = Color(0.028, 0.038, 0.056, 0.95)
 	psb.border_color = Color("#d9655b")
 	psb.set_border_width_all(1)

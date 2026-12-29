@@ -120,6 +120,9 @@ var _build_tag_lbl: Label = null
 var _oscilloscope: MenuOscilloscope = null
 var _touch_customizer_btn: Button = null
 var _skip_intro_check: CheckButton = null
+var _menu_scroll: ScrollContainer = null
+var _scroll_hint_bar: ColorRect = null
+var _scroll_hint_lbl: Label = null
 var _selected_shift: int = 1
 var _mic_mode_opt: OptionButton = null
 var _mic_mode_lbl: Label = null
@@ -144,10 +147,13 @@ func _ready() -> void:
 	_build_background_corridor()
 	_build_apparition_rig()
 	_build_screen_atmosphere()
+	_setup_menu_scroll()
+	_enforce_overlay_mouse_filters()
 	_configure_horror_buttons()
 	_load_logo()
 	_populate_display_options()
 	_apply_styles()
+	GameManager.apply_mobile_touch_sizing(self)
 	_sync_settings_ui()
 	_sync_difficulty_ui()
 	_update_status_line()
@@ -275,6 +281,7 @@ func _process(delta: float) -> void:
 			cb.rotation.x = cos(_sway_time * (0.48 + float(i) * 0.11) + float(i) * 0.9) * 0.025
 
 	_update_subtitle_glitch(delta)
+	_update_scroll_hint()
 
 	# Faulty ballast flicker (0.0 on Shift 01 = steady clean corridor!)
 	if _menu_flicker_mult <= 0.01 and _apparition_state != 1:
@@ -594,6 +601,99 @@ func _build_apparition_rig() -> void:
 	bg_world.add_child(_apparition_fault_light)
 
 
+func _setup_menu_scroll() -> void:
+	var left_anchor: Control = get_node_or_null("UI/Root/SafeMargin/Layout/LeftAnchor") as Control
+	var margin: MarginContainer = get_node_or_null("UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin") as MarginContainer
+	var vbox: VBoxContainer = get_node_or_null("UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox") as VBoxContainer
+	if margin == null or vbox == null:
+		return
+	if left_anchor != null:
+		left_anchor.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main_panel.custom_minimum_size.x = 540.0 if GameManager.is_mobile_ui() else 520.0
+	if GameManager.is_mobile_ui():
+		vbox.add_theme_constant_override("separation", 12)
+
+	var col_wrap: VBoxContainer = VBoxContainer.new()
+	col_wrap.name = "MenuScrollHost"
+	col_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col_wrap.add_theme_constant_override("separation", 4)
+
+	_menu_scroll = ScrollContainer.new()
+	_menu_scroll.name = "MenuScroll"
+	_menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_menu_scroll.follow_focus = true
+	_menu_scroll.clip_contents = true
+	_menu_scroll.scroll_deadzone = 12
+	_menu_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_menu_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	margin.remove_child(vbox)
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_menu_scroll.add_child(vbox)
+	col_wrap.add_child(_menu_scroll)
+
+	# Bottom auto-hiding scroll indicator (never intercepts clicks!)
+	_scroll_hint_bar = ColorRect.new()
+	_scroll_hint_bar.name = "ScrollHintBar"
+	_scroll_hint_bar.custom_minimum_size = Vector2(0.0, 28.0)
+	_scroll_hint_bar.color = Color(0.03, 0.04, 0.06, 0.85)
+	_scroll_hint_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scroll_hint_lbl = Label.new()
+	_scroll_hint_lbl.name = "ScrollHintLabel"
+	_scroll_hint_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scroll_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_scroll_hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_scroll_hint_lbl.add_theme_font_size_override("font_size", 13)
+	_scroll_hint_lbl.add_theme_color_override("font_color", Color("#f5c256"))
+	_scroll_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scroll_hint_lbl.text = LocalizationManager.t("menu_scroll_more")
+	_scroll_hint_bar.add_child(_scroll_hint_lbl)
+	col_wrap.add_child(_scroll_hint_bar)
+
+	margin.add_child(col_wrap)
+
+	if GameManager.is_mobile_ui():
+		for b: Button in [diff_easy_btn, diff_std_btn, diff_hard_btn, diff_night_btn, prev_shift_btn, next_shift_btn]:
+			if b != null:
+				b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 68.0)
+		for lb: Button in [ru_lang_btn, en_lang_btn]:
+			if lb != null:
+				lb.custom_minimum_size.y = maxf(lb.custom_minimum_size.y, 64.0)
+
+
+func _update_scroll_hint() -> void:
+	if _menu_scroll == null or _scroll_hint_bar == null:
+		return
+	var vb: VScrollBar = _menu_scroll.get_v_scroll_bar()
+	if vb == null:
+		_scroll_hint_bar.visible = false
+		return
+	var can_scroll: bool = vb.max_value > vb.page + 6.0
+	var at_bottom: bool = (vb.value + vb.page) >= (vb.max_value - 6.0)
+	_scroll_hint_bar.visible = can_scroll and not at_bottom
+	if _scroll_hint_bar.visible and _scroll_hint_lbl != null:
+		_scroll_hint_lbl.modulate.a = 0.62 + 0.38 * absf(sin(_sway_time * 3.0))
+
+
+func _enforce_overlay_mouse_filters() -> void:
+	if crt_rect != null:
+		crt_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for path: String in ["CctvOverlay/OverlayRoot", "ScreenAtmosphereLayer/AtmosphereRoot", "UI/Root/AchievementToast"]:
+		var n: Node = get_node_or_null(path)
+		if n != null:
+			_set_ignore_recursive(n)
+
+
+func _set_ignore_recursive(node: Node) -> void:
+	if node is Control:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for ch: Node in node.get_children():
+		_set_ignore_recursive(ch)
+
+
 func _build_screen_atmosphere() -> void:
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "ScreenAtmosphereLayer"
@@ -780,6 +880,8 @@ func refresh_texts() -> void:
 	if _touch_customizer_btn != null:
 		_touch_customizer_btn.text = LocalizationManager.t("set_touch_customizer_btn")
 		_touch_customizer_btn.visible = GameManager.is_mobile_ui()
+	if _scroll_hint_lbl != null:
+		_scroll_hint_lbl.text = LocalizationManager.t("menu_scroll_more")
 	if settings_btn is HorrorMenuButton:
 		(settings_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_settings"), LocalizationManager.t("menu_meta_settings"))
 	else:

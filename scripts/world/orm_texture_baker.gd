@@ -55,6 +55,7 @@ static func _make_noise(seed_val: int, freq: float, ntype: FastNoiseLite.NoiseTy
 
 
 static func _bake_pair(kind: String) -> Dictionary:
+	var tex_sz: int = 512 if kind == "biomech_flesh" else TEX_SIZE
 	var seed_base: int = 4401
 	var freq_a: float = 0.055
 	var freq_b: float = 0.12
@@ -115,14 +116,14 @@ static func _bake_pair(kind: String) -> Dictionary:
 	var na: FastNoiseLite = _make_noise(seed_base, freq_a, ntype_a, 4)
 	var nb: FastNoiseLite = _make_noise(seed_base + 313, freq_b, ntype_b, 3)
 
-	var img_a: Image = na.get_seamless_image(TEX_SIZE, TEX_SIZE, false, false, 0.15)
-	var img_b: Image = nb.get_seamless_image(TEX_SIZE, TEX_SIZE, false, false, 0.15)
+	var img_a: Image = na.get_seamless_image(tex_sz, tex_sz, false, false, 0.15)
+	var img_b: Image = nb.get_seamless_image(tex_sz, tex_sz, false, false, 0.15)
 
-	var orm_img: Image = Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8)
-	var height_img: Image = Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_L8)
+	var orm_img: Image = Image.create(tex_sz, tex_sz, false, Image.FORMAT_RGBA8)
+	var height_img: Image = Image.create(tex_sz, tex_sz, false, Image.FORMAT_L8)
 
-	for y: int in range(TEX_SIZE):
-		for x: int in range(TEX_SIZE):
+	for y: int in range(tex_sz):
+		for x: int in range(tex_sz):
 			var va: float = img_a.get_pixel(x, y).r
 			var vb: float = img_b.get_pixel(x, y).r
 			var pore: float = va * 0.62 + vb * 0.38

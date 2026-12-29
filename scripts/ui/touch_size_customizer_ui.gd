@@ -41,6 +41,13 @@ func _ready() -> void:
 	add_to_group("touch_size_customizer_ui")
 	visible = false
 	_apply_styles()
+	ctrl_slider.min_value = 0.70
+	ctrl_slider.max_value = 1.75
+	joy_slider.min_value = 0.70
+	joy_slider.max_value = 1.75
+	act_slider.min_value = 0.75
+	act_slider.max_value = 1.75
+	GameManager.apply_mobile_touch_sizing(self)
 
 	preset_compact_btn.pressed.connect(func() -> void: _on_preset("compact"))
 	preset_std_btn.pressed.connect(func() -> void: _on_preset("standard"))

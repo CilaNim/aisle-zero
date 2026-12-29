@@ -33,6 +33,7 @@ func _ready() -> void:
 	visible = false
 	_apply_styles()
 	_build_tabs()
+	GameManager.apply_mobile_touch_sizing(self)
 	prev_btn.pressed.connect(func() -> void: set_page(_current_page - 1, true))
 	next_btn.pressed.connect(func() -> void: set_page(_current_page + 1, true))
 	close_btn.pressed.connect(close_manual)

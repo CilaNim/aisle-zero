@@ -4,6 +4,27 @@ extends RefCounted
 const CRT_SHADER_PATH: String = "res://shaders/aisle_zero_crt.gdshader"
 const CRT_MOBILE_SHADER_PATH: String = "res://shaders/aisle_zero_crt_mobile.gdshader"
 
+static var _mobile_crt_tex_cache: ImageTexture = null
+
+
+static func get_mobile_crt_texture() -> ImageTexture:
+	if _mobile_crt_tex_cache != null:
+		return _mobile_crt_tex_cache
+	var sz: int = 256
+	var img: Image = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	for y: int in range(sz):
+		var vy: float = (float(y) / float(sz - 1)) - 0.5
+		var scan: float = 0.06 if (y % 2 == 0) else 0.0
+		for x: int in range(sz):
+			var vx: float = (float(x) / float(sz - 1)) - 0.5
+			var dist: float = Vector2(vx * 1.18, vy * 1.02).length()
+			var vig: float = clampf((dist - 0.36) / 0.48, 0.0, 1.0)
+			vig = vig * vig * 0.58
+			var a: float = clampf(vig + scan, 0.0, 0.68)
+			img.set_pixel(x, y, Color(0.012, 0.016, 0.024, a))
+	_mobile_crt_tex_cache = ImageTexture.create_from_image(img)
+	return _mobile_crt_tex_cache
+
 const AMBIENT_COLOR: Color = Color(0.0392157, 0.0588235, 0.0941176, 1.0)
 const AMBIENT_ENERGY: float = 0.10
 const TONEMAP_EXPOSURE: float = 1.05

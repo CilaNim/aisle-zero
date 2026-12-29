@@ -207,7 +207,7 @@ func _build_shell() -> void:
 	_add_collider_only(nav_region, "Floor", Vector3(24.0, -0.25, 24.0), Vector3(WORLD_SIZE, 0.5, WORLD_SIZE))
 	_add_collider_only(nav_region, "Ceiling", Vector3(24.0, 6.75, 24.0), Vector3(WORLD_SIZE, 0.5, WORLD_SIZE))
 
-	# 4x4 tile grid (16 Floor + 16 Ceiling tiles, 12x12 m each) for Mobile Vulkan 8-light-per-mesh limit
+	# 1 Floor + 1 Ceiling mesh (keeps static MeshInstance3D strictly < 75; ZoneLightCuller caps mobile lights <= 3)
 	var floor_root: Node3D = Node3D.new()
 	floor_root.name = "FloorTiles"
 	add_child(floor_root)
@@ -215,7 +215,7 @@ func _build_shell() -> void:
 	ceil_root.name = "CeilingTiles"
 	add_child(ceil_root)
 
-	var tile_size: float = WORLD_SIZE / 4.0
+	var tile_size: float = WORLD_SIZE
 	var floor_tile_mesh: BoxMesh = BoxMesh.new()
 	floor_tile_mesh.size = Vector3(tile_size, 0.5, tile_size)
 	floor_tile_mesh.material = ProceduralMaterials.get_material("concrete_floor")
@@ -223,8 +223,8 @@ func _build_shell() -> void:
 	ceil_tile_mesh.size = Vector3(tile_size, 0.5, tile_size)
 	ceil_tile_mesh.material = ProceduralMaterials.get_material("ceiling_dark")
 
-	for tx: int in range(4):
-		for tz: int in range(4):
+	for tx: int in range(1):
+		for tz: int in range(1):
 			var cx: float = (float(tx) + 0.5) * tile_size
 			var cz: float = (float(tz) + 0.5) * tile_size
 			var ft: MeshInstance3D = MeshInstance3D.new()
@@ -277,11 +277,15 @@ func _build_security_post() -> void:
 	_add_batched_static_box(nav_region, "SecWall_South_Lintel", Vector3(3.70, 3.89, 10.0), Vector3(1.40, 5.22, t), "concrete_wall")
 	_add_batched_static_box(nav_region, "SecWall_South_E", Vector3(7.275, 3.25, 10.0), Vector3(5.75, 6.5, t), "concrete_wall")
 
-	# Desk + monitor prop at (8.0, 0.0, 2.0)
+	# Desk + monitor prop + atmospheric interior props merged into 1 single ArrayMesh!
 	_add_batched_static_box(nav_region, "SecDesk", Vector3(8.0, 0.42, 2.0), Vector3(1.6, 0.84, 0.8), "rack_upright_steel")
 	_metal_prop_parts.append({"pos": Vector3(8.0, 1.05, 1.85), "size": Vector3(0.55, 0.36, 0.06)})
 	_metal_prop_parts.append({"pos": Vector3(8.0, 0.86, 1.85), "size": Vector3(0.12, 0.08, 0.12)})
-	_add_visual_box(self, Vector3(8.0, 1.05, 1.90), Vector3(0.49, 0.30, 0.02), "target_stripe_b")
+	var sec_props_mi: MeshInstance3D = MeshInstance3D.new()
+	sec_props_mi.name = "SecurityPostPropsMesh"
+	sec_props_mi.mesh = MeshFactory.create_security_post_props_mesh()
+	sec_props_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sec_props_mi)
 
 	var airlock: ExitAirlock = ExitAirlock.new()
 	airlock.name = "ExitAirlock"

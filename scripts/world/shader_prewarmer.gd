@@ -123,7 +123,24 @@ func _mount_prewarm_rig() -> void:
 	LightProjectors.get_fluorescent_tube_gobo()
 	LightProjectors.get_industrial_cage_gobo()
 
-	# Warm v4.5 horror button UI shader under curtain so hover never hitches
+	# Warm v4.5 horror button UI shader & v4.9 guide_line + VFX particles under curtain (0 mid-shift Vulkan PSO hitch)
+	var gl_sh: Shader = load("res://shaders/guide_line.gdshader") as Shader
+	if gl_sh != null:
+		var gl_mat: ShaderMaterial = ShaderMaterial.new()
+		gl_mat.shader = gl_sh
+		var gl_mi: MeshInstance3D = MeshInstance3D.new()
+		gl_mi.mesh = quad_mesh
+		gl_mi.position = Vector3(0.0, 0.24, -1.6)
+		gl_mi.material_override = gl_mat
+		gl_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_prewarm_rig.add_child(gl_mi)
+
+	var dust_p: GPUParticles3D = VFXFactory.create_ambient_dust_particles()
+	dust_p.position = Vector3(0.18, 0.22, -1.6)
+	dust_p.amount = 4
+	dust_p.scale = Vector3.ONE * 0.05
+	_prewarm_rig.add_child(dust_p)
+
 	var ui_sh: Shader = load("res://shaders/ui_horror_button.gdshader") as Shader
 	if ui_sh != null:
 		var warm_ui: ColorRect = ColorRect.new()

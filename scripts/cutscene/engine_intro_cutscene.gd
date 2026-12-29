@@ -22,6 +22,7 @@ const ENTITY_VISUALS_SCRIPT: Script = preload("res://scripts/entity/entity_visua
 @onready var unit_anchor: Node3D = $Unit00Anchor
 @onready var rumble_player: AudioStreamPlayer = $CutsceneAudio/ElevatorRumblePlayer
 @onready var fx_player: AudioStreamPlayer = $CutsceneAudio/ElevatorFxPlayer
+@onready var vo_player: AudioStreamPlayer = $CutsceneAudio/VoiceOverPlayer
 @onready var step_player_3d: AudioStreamPlayer3D = $Unit00Anchor/MonsterStepPlayer3D
 @onready var anim_player: AnimationPlayer = $AnimationPlayer
 @onready var crt_overlay: ColorRect = $CutsceneCanvas/CRTOverlay
@@ -333,6 +334,8 @@ func _notification(what: int) -> void:
 			anim_player.play()
 			if rumble_player != null:
 				rumble_player.stream_paused = false
+			if vo_player != null:
+				vo_player.stream_paused = false
 
 
 func _on_app_focus_lost() -> void:
@@ -345,6 +348,8 @@ func _on_app_focus_lost() -> void:
 	anim_player.pause()
 	if rumble_player != null:
 		rumble_player.stream_paused = true
+	if vo_player != null:
+		vo_player.stream_paused = true
 
 
 func _start_rumble() -> void:
@@ -423,13 +428,13 @@ func _apply_director_state(t: float, play_audio: bool, delta: float = 0.016) -> 
 		_last_floor_str = floor_txt
 		floor_display.text = floor_txt
 
-	# 2. Subtitles (exact 3 cues RU/EN)
+	# 2. Subtitles (aligned to ominous RU/EN warning voiceover cues)
 	var sub_key: String = ""
-	if t >= 0.60 and t <= 3.80:
+	if t >= 0.55 and t <= 4.30:
 		sub_key = "cutscene_sub_1"
-	elif t >= 4.80 and t <= 8.10:
+	elif t >= 4.75 and t <= 9.35:
 		sub_key = "cutscene_sub_2"
-	elif t >= 9.70 and t <= 12.00:
+	elif t >= 9.65 and t <= 12.60:
 		sub_key = "cutscene_sub_3"
 	if sub_key != _last_sub_key:
 		_last_sub_key = sub_key
@@ -491,16 +496,25 @@ func _apply_director_state(t: float, play_audio: bool, delta: float = 0.016) -> 
 		elif t >= 11.75:
 			ProceduralMaterials.set_entity_pulse_energy(0.22)
 
-	# 8. One-shot SFX cues & 3D footsteps through OccludedSFX every 0.78s
+	# 8. One-shot SFX cues, localized VO + auto-ducking (-7 dB), & 3D footsteps through OccludedSFX
 	if play_audio:
+		var lang: String = "en" if LocalizationManager.current_locale == "en" else "ru"
+		if t >= 0.55:
+			_play_vo_once(64, "vo_intro_01_" + lang)
+		if t >= 4.75:
+			_play_vo_once(128, "vo_intro_02_" + lang)
+		if t >= 9.65:
+			_play_vo_once(256, "vo_intro_03_" + lang)
+		var duck_db: float = -7.0 if (vo_player != null and vo_player.playing) else 0.0
+		if rumble_player != null and rumble_player.playing:
+			var base_rumble: float = -6.0 if t < 4.60 else lerpf(-6.0, -40.0, clampf((t - 4.60) / 1.20, 0.0, 1.0))
+			rumble_player.volume_db = base_rumble + duck_db
 		if t >= 0.80:
 			_play_fx_once(1, "elevator_cable_creak", -6.0)
 		if t >= 3.10:
 			_play_fx_once(2, "elevator_cable_creak", -5.0)
 		if t >= 4.60:
 			_play_fx_once(4, "elevator_brake_hiss", -3.0)
-			if rumble_player != null and rumble_player.playing:
-				rumble_player.volume_db = lerpf(-6.0, -40.0, clampf((t - 4.60) / 1.20, 0.0, 1.0))
 		if t >= 5.85:
 			_play_fx_once(8, "elevator_floor_chime", -5.0)
 		if t >= 6.10:
@@ -518,11 +532,24 @@ func _apply_director_state(t: float, play_audio: bool, delta: float = 0.016) -> 
 					step_player_3d.play()
 
 
+func _play_vo_once(bit: int, sound_name: String) -> void:
+	if (_fired_flags & bit) != 0:
+		return
+	_fired_flags |= bit
+	var st: AudioStream = AudioManager.get_stream(sound_name)
+	if st != null and vo_player != null:
+		vo_player.stream = st
+		vo_player.volume_db = 0.0
+		vo_player.play()
+
+
 func _finish_to_main_menu() -> void:
 	if _is_finishing:
 		return
 	_is_finishing = true
 	anim_player.pause()
+	if vo_player != null and vo_player.playing:
+		vo_player.stop()
 	GameManager.launch_cutscene_played_this_run = true
 	GameManager.intro_cutscene_replay_mode = false
 	ProceduralMaterials.set_entity_pulse_energy(0.22)

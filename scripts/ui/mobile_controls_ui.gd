@@ -332,30 +332,30 @@ func apply_button_sizes() -> void:
 	var avail_w: float = maxf(480.0, vp_size.x - m_l - m_r)
 	var avail_h: float = maxf(300.0, vp_size.y - m_t - m_b)
 
-	var raw_cs: float = clampf(GameManager.touch_controls_scale, 0.65, 1.55)
-	var raw_as: float = clampf(GameManager.touch_action_scale, 0.75, 1.60)
+	var raw_cs: float = clampf(GameManager.touch_controls_scale, 0.70, 1.75)
+	var raw_as: float = clampf(GameManager.touch_action_scale, 0.75, 1.75)
 	var op: float = clampf(GameManager.touch_buttons_opacity, 0.30, 0.95)
 
 	# Safe fit clamping so RightArc + CarryRow + BreathBtn never overlap or clip SafeArea
-	var max_arc_w: float = avail_w * 0.42
-	var max_arc_h: float = avail_h * 0.78
-	var raw_arc_w: float = (64.0 + 68.0 + 68.0) * raw_cs + 16.0
-	var raw_arc_h: float = 88.0 * raw_as + (56.0 + 68.0) * raw_cs + 24.0
+	var max_arc_w: float = avail_w * 0.46
+	var max_arc_h: float = avail_h * 0.84
+	var raw_arc_w: float = (76.0 + 76.0 + 76.0) * raw_cs + 16.0
+	var raw_arc_h: float = 104.0 * raw_as + (76.0 + 76.0) * raw_cs + 24.0
 	var fit: float = minf(1.0, minf(max_arc_w / maxf(1.0, raw_arc_w), max_arc_h / maxf(1.0, raw_arc_h)))
 	var cs: float = raw_cs * fit
 	var as_: float = raw_as * fit
 
-	crouch_btn.custom_minimum_size = Vector2(72.0 * cs, 68.0 * cs)
-	flash_btn.custom_minimum_size = Vector2(72.0 * cs, 68.0 * cs)
-	uv_btn.custom_minimum_size = Vector2(64.0 * cs, 56.0 * cs)
-	dynamo_btn.custom_minimum_size = Vector2(68.0 * cs, 56.0 * cs)
-	overload_btn.custom_minimum_size = Vector2(68.0 * cs, 56.0 * cs)
-	action_btn.custom_minimum_size = Vector2(128.0 * as_, 88.0 * as_)
-	drop_btn.custom_minimum_size = Vector2(108.0 * cs, 58.0 * cs)
-	throw_btn.custom_minimum_size = Vector2(108.0 * cs, 58.0 * cs)
-	pause_btn.custom_minimum_size = Vector2(64.0 * cs, 56.0 * cs)
-	tasks_btn.custom_minimum_size = Vector2(96.0 * cs, 56.0 * cs)
-	mic_ptt_btn.custom_minimum_size = Vector2(96.0 * cs, 56.0 * cs)
+	crouch_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
+	flash_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
+	uv_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
+	dynamo_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
+	overload_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
+	action_btn.custom_minimum_size = Vector2(maxf(148.0, 148.0 * as_), maxf(104.0, 104.0 * as_))
+	drop_btn.custom_minimum_size = Vector2(maxf(124.0, 124.0 * cs), maxf(80.0, 80.0 * cs))
+	throw_btn.custom_minimum_size = Vector2(maxf(124.0, 124.0 * cs), maxf(80.0, 80.0 * cs))
+	pause_btn.custom_minimum_size = Vector2(maxf(76.0, 76.0 * cs), maxf(76.0, 76.0 * cs))
+	tasks_btn.custom_minimum_size = Vector2(maxf(112.0, 112.0 * cs), maxf(76.0, 76.0 * cs))
+	mic_ptt_btn.custom_minimum_size = Vector2(maxf(112.0, 112.0 * cs), maxf(76.0, 76.0 * cs))
 
 	var gap: int = maxi(6, int(round(8.0 * fit)))
 	right_arc.add_theme_constant_override("separation", gap)
@@ -378,8 +378,8 @@ func apply_button_sizes() -> void:
 	carry_row.offset_bottom = -8.0
 	carry_row.offset_top = -(carry_h + 8.0)
 
-	var br_w: float = minf(avail_w * 0.44, 240.0 * as_)
-	var br_h: float = minf(avail_h * 0.18, 76.0 * as_)
+	var br_w: float = minf(avail_w * 0.48, maxf(290.0, 290.0 * as_))
+	var br_h: float = minf(avail_h * 0.22, maxf(92.0, 92.0 * as_))
 	breath_btn.offset_left = -br_w * 0.5
 	breath_btn.offset_right = br_w * 0.5
 	breath_btn.offset_bottom = -(carry_h + 22.0)
@@ -392,7 +392,9 @@ func apply_button_sizes() -> void:
 	top_left_row.offset_bottom = 4.0 + pause_btn.custom_minimum_size.y
 
 	for sb: Button in _spec_cam_buttons:
-		sb.custom_minimum_size = Vector2(72.0 * clampf(cs, 0.75, 1.3), 48.0 * clampf(cs, 0.75, 1.3))
+		sb.custom_minimum_size = Vector2(maxf(74.0, 74.0 * clampf(cs, 0.85, 1.35)), maxf(74.0, 74.0 * clampf(cs, 0.85, 1.35)))
+	for nb: Button in [spec_prev_btn, spec_next_btn, spec_team_btn, spec_ping_btn, spec_ic_btn]:
+		nb.custom_minimum_size.y = maxf(nb.custom_minimum_size.y, 74.0)
 
 	gameplay_root.modulate.a = op
 	spectator_bar.modulate.a = op

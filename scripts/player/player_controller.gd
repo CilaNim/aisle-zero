@@ -297,10 +297,15 @@ func _on_upgrades_changed() -> void:
 func apply_graphics_quality(quality: int) -> void:
 	var mobile: bool = GameManager.is_mobile_ui()
 	if camera != null:
-		camera.far = (28.0 if quality == 0 else 36.0) if mobile else 75.0
+		camera.far = (28.0 if quality == 0 else 32.0) if mobile else 75.0
 	if flashlight != null:
 		flashlight.shadow_enabled = not (mobile and quality == 0)
 		flashlight.shadow_contact_shadows_allow = (quality == 2 and not mobile)
+	if _floor_bounce_light != null:
+		var bounce_on: bool = not (mobile and quality <= 1)
+		_floor_bounce_light.visible = bounce_on
+		if not bounce_on:
+			_floor_bounce_light.light_energy = 0.0
 	if _dust_particles != null:
 		if quality <= 0:
 			_dust_particles.emitting = false
@@ -962,8 +967,8 @@ func _update_flashlight(delta: float) -> void:
 			if uvn.has_method("update_uv_beam"):
 				uvn.call("update_uv_beam", uv_beam_on, uv_orig, uv_dir)
 
-	# Throttled 20 Hz indirect floor/wall bounce light from flashlight beam
-	if _floor_bounce_light != null:
+	# Throttled 20 Hz indirect floor/wall bounce light (disabled on mobile LOW/MEDIUM to save fill-rate & raycast)
+	if _floor_bounce_light != null and _floor_bounce_light.visible:
 		_floor_bounce_light.light_color = Color("#5e24c4") if is_uv_mode else Color("#e8dac4")
 		if not flashlight_on or battery <= 0.0 or flashlight_pivot == null:
 			_floor_bounce_light.light_energy = 0.0

@@ -21,6 +21,7 @@ func _ready() -> void:
 	visible = false
 	SafeAreaMargin.wrap_control(self, $Center)
 	_apply_styles()
+	GameManager.apply_mobile_touch_sizing(self)
 	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
 	btn_sector_a.pressed.connect(_on_intercom_pressed.bind("sector_a"))
 	btn_packing.pressed.connect(_on_intercom_pressed.bind("packing_bay"))

@@ -22,12 +22,25 @@ var _built: bool = false
 
 func _ready() -> void:
 	_ensure_built()
+	_apply_platform_size()
 	mouse_entered.connect(_on_hover_in)
 	mouse_exited.connect(_on_hover_out)
 	button_down.connect(_on_press_down)
 	button_up.connect(_on_press_up)
 	focus_entered.connect(_on_hover_in)
 	focus_exited.connect(_on_hover_out)
+	if GameManager != null and GameManager.has_signal("mobile_ui_mode_changed"):
+		GameManager.connect("mobile_ui_mode_changed", func(_e: bool) -> void: _apply_platform_size())
+
+
+func _apply_platform_size() -> void:
+	var mob: bool = GameManager != null and GameManager.is_mobile_ui()
+	if mob:
+		custom_minimum_size.y = maxf(custom_minimum_size.y, 96.0 if _is_primary else 82.0)
+	else:
+		custom_minimum_size.y = 74.0 if _is_primary else 62.0
+	if _title_lbl != null:
+		_title_lbl.add_theme_font_size_override("font_size", (21 if mob else 18) if _is_primary else (18 if mob else 15))
 
 
 func _ensure_built() -> void:
@@ -36,12 +49,13 @@ func _ensure_built() -> void:
 	_built = true
 	flat = true
 	focus_mode = Control.FOCUS_NONE
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	text = ""
 	var empty_sb: StyleBoxEmpty = StyleBoxEmpty.new()
 	for st: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(st, empty_sb)
 	clip_contents = false
-	custom_minimum_size.y = 74.0 if _is_primary else 62.0
+	_apply_platform_size()
 
 	_bg_rect = ColorRect.new()
 	_bg_rect.name = "HorrorBg"
@@ -121,13 +135,12 @@ func configure_horror(code: String, title_txt: String, meta_txt: String = "", pr
 	_is_danger = danger
 	_seed_offset = seed_val
 	_ensure_built()
-	custom_minimum_size.y = 74.0 if _is_primary else 62.0
+	_apply_platform_size()
 	_shader_mat.set_shader_parameter("is_primary", 1.0 if _is_primary else 0.0)
 	_shader_mat.set_shader_parameter("is_danger", 1.0 if _is_danger else 0.0)
 	_shader_mat.set_shader_parameter("seed_offset", _seed_offset)
 	_code_lbl.text = code
 	_code_lbl.visible = code != ""
-	_title_lbl.add_theme_font_size_override("font_size", 18 if _is_primary else 15)
 	_title_lbl.add_theme_color_override("font_color", _get_idle_title_color())
 	_led_rect.color = _get_idle_led_color()
 	set_horror_texts(title_txt, meta_txt)

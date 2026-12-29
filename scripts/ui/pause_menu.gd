@@ -65,6 +65,7 @@ func _ready() -> void:
 	_apply_styles()
 	_build_mic_controls()
 	_build_mobile_controls()
+	GameManager.apply_mobile_touch_sizing(self)
 	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
 	refresh_texts()
 

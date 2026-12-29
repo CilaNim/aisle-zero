@@ -37,6 +37,7 @@ func _ready() -> void:
 	add_to_group("coop_lobby_ui")
 	visible = false
 	_apply_styles()
+	GameManager.apply_mobile_touch_sizing(self)
 	var mp_scene: PackedScene = load("res://scenes/ui/mutators_panel.tscn") as PackedScene
 	if mp_scene != null and active_box != null:
 		_mutators_panel = mp_scene.instantiate() as MutatorsPanel

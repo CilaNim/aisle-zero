@@ -20,6 +20,7 @@ func _ready() -> void:
 	visible = false
 	SafeAreaMargin.wrap_control(self, $Center)
 	_apply_styles()
+	GameManager.apply_mobile_touch_sizing(self)
 	GameManager.credits_changed.connect(func(_amt: int) -> void:
 		if _is_open:
 			refresh_ui()

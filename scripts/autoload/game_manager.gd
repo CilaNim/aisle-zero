@@ -220,7 +220,7 @@ func set_cursor_captured_safe(captured: bool) -> void:
 
 func set_mobile_settings(sens: float, ctrl_scale: float, gyro: bool, fps_cap: int) -> void:
 	touch_sensitivity = clampf(sens, 0.15, 1.40)
-	touch_controls_scale = clampf(ctrl_scale, 0.65, 1.55)
+	touch_controls_scale = clampf(ctrl_scale, 0.70, 1.75)
 	gyro_aim = gyro
 	mobile_fps_limit = 30 if fps_cap <= 30 else (120 if fps_cap >= 120 else 60)
 	if is_mobile_platform():
@@ -237,9 +237,9 @@ func set_detailed_perf_overlay(enabled: bool) -> void:
 
 
 func set_touch_layout(ctrl_scale: float, joy_scale: float, act_scale: float, opacity: float) -> void:
-	touch_controls_scale = clampf(ctrl_scale, 0.65, 1.55)
-	touch_joystick_scale = clampf(joy_scale, 0.70, 1.50)
-	touch_action_scale = clampf(act_scale, 0.75, 1.60)
+	touch_controls_scale = clampf(ctrl_scale, 0.70, 1.75)
+	touch_joystick_scale = clampf(joy_scale, 0.70, 1.75)
+	touch_action_scale = clampf(act_scale, 0.75, 1.75)
 	touch_buttons_opacity = clampf(opacity, 0.30, 0.95)
 	save_settings()
 	touch_layout_changed.emit()
@@ -248,13 +248,35 @@ func set_touch_layout(ctrl_scale: float, joy_scale: float, act_scale: float, opa
 func apply_touch_size_preset(preset_id: String) -> void:
 	match preset_id:
 		"compact":
-			set_touch_layout(0.80, 0.85, 0.85, 0.58)
+			set_touch_layout(0.85, 0.88, 0.90, 0.60)
 		"large":
-			set_touch_layout(1.25, 1.20, 1.30, 0.72)
+			set_touch_layout(1.38, 1.32, 1.42, 0.74)
 		"max":
-			set_touch_layout(1.45, 1.35, 1.50, 0.78)
+			set_touch_layout(1.65, 1.55, 1.68, 0.80)
 		_:
-			set_touch_layout(1.00, 1.00, 1.00, 0.65)
+			set_touch_layout(1.22, 1.18, 1.28, 0.68)
+
+
+func apply_mobile_touch_sizing(root_ctrl: Node) -> void:
+	if root_ctrl == null or not is_mobile_ui():
+		return
+	_apply_touch_sizing_recursive(root_ctrl, false)
+
+
+func _apply_touch_sizing_recursive(node: Node, inside_scroll: bool) -> void:
+	var next_scroll: bool = inside_scroll or (node is ScrollContainer)
+	if node is ScrollContainer:
+		(node as ScrollContainer).scroll_deadzone = maxi((node as ScrollContainer).scroll_deadzone, 12)
+	if node is Button:
+		var btn: Button = node as Button
+		btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, 72.0)
+		if inside_scroll:
+			btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	elif node is HSlider:
+		var sl: HSlider = node as HSlider
+		sl.custom_minimum_size.y = maxf(sl.custom_minimum_size.y, 48.0)
+	for ch: Node in node.get_children():
+		_apply_touch_sizing_recursive(ch, next_scroll)
 
 
 func reset_touch_layout() -> void:
@@ -386,10 +408,10 @@ func load_settings() -> void:
 			if aid != "" and not (aid in unlocked_achievements):
 				unlocked_achievements.append(aid)
 	touch_sensitivity = clampf(float(cfg.get_value("mobile", "touch_sensitivity", 0.45)), 0.15, 1.40)
-	touch_controls_scale = clampf(float(cfg.get_value("mobile", "touch_controls_scale", 1.0)), 0.65, 1.55)
-	touch_joystick_scale = clampf(float(cfg.get_value("mobile", "touch_joystick_scale", 1.0)), 0.70, 1.50)
-	touch_action_scale = clampf(float(cfg.get_value("mobile", "touch_action_scale", 1.0)), 0.75, 1.60)
-	touch_buttons_opacity = clampf(float(cfg.get_value("mobile", "touch_buttons_opacity", 0.65)), 0.30, 0.95)
+	touch_controls_scale = clampf(float(cfg.get_value("mobile", "touch_controls_scale", 1.22 if is_mobile_platform() else 1.0)), 0.70, 1.75)
+	touch_joystick_scale = clampf(float(cfg.get_value("mobile", "touch_joystick_scale", 1.18 if is_mobile_platform() else 1.0)), 0.70, 1.75)
+	touch_action_scale = clampf(float(cfg.get_value("mobile", "touch_action_scale", 1.28 if is_mobile_platform() else 1.0)), 0.75, 1.75)
+	touch_buttons_opacity = clampf(float(cfg.get_value("mobile", "touch_buttons_opacity", 0.68)), 0.30, 0.95)
 	gyro_aim = bool(cfg.get_value("mobile", "gyro_aim", false))
 	var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
 	mobile_fps_limit = 30 if m_fps <= 30 else (120 if m_fps >= 120 else 60)
@@ -662,6 +684,34 @@ func _set_reflection_probes_visible(node: Node, enabled: bool) -> void:
 		_set_reflection_probes_visible(ch, enabled)
 
 
+func _apply_zero_alu_mobile_crt(scene_root: Node, use_zero_alu: bool) -> void:
+	var crt_node: ColorRect = scene_root.get_node_or_null("CrtLayer/CrtRect") as ColorRect
+	if crt_node == null:
+		crt_node = scene_root.get_node_or_null("CutsceneCanvas/CRTOverlay") as ColorRect
+	if crt_node == null:
+		return
+	var host: Node = crt_node.get_parent()
+	if host == null:
+		return
+	var mob_tr: TextureRect = host.get_node_or_null("MobileCrtTextureRect") as TextureRect
+	if use_zero_alu:
+		if mob_tr == null:
+			mob_tr = TextureRect.new()
+			mob_tr.name = "MobileCrtTextureRect"
+			mob_tr.texture = SharedVisualProfile.get_mobile_crt_texture()
+			mob_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			mob_tr.stretch_mode = TextureRect.STRETCH_SCALE
+			mob_tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+			mob_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			host.add_child(mob_tr)
+		mob_tr.visible = true
+		crt_node.visible = false
+	else:
+		if mob_tr != null:
+			mob_tr.visible = false
+		crt_node.visible = true
+
+
 func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: Node = null, crt_mat: ShaderMaterial = null) -> void:
 	var q: int = clampi(int(settings.get("graphics_quality", 1)), 0, 2)
 	var mobile_profile: bool = is_mobile_ui()
@@ -734,6 +784,7 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 			probe_root = world_env.get_parent()
 		if probe_root != null:
 			_set_reflection_probes_visible(probe_root, q >= 1)
+			_apply_zero_alu_mobile_crt(probe_root, mobile_profile and q <= 1)
 		var max_particles: int = 8 if q == 0 else (12 if (mobile_profile and q == 1) else (16 if q == 1 else 24))
 		for n: Node in get_tree().get_nodes_in_group("decor_particles"):
 			if n is GPUParticles3D:

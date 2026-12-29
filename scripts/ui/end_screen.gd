@@ -29,6 +29,7 @@ func _ready() -> void:
 	visible = false
 	SafeAreaMargin.wrap_control(self, $Center)
 	_apply_styles()
+	GameManager.apply_mobile_touch_sizing(self)
 	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
 	refresh_texts()
 	GameManager.shift_ended.connect(_on_shift_ended)

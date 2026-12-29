@@ -85,6 +85,8 @@ static func merge_primitives_to_mesh(parts: Array[Dictionary], material: Materia
 			bx.size = p.get("size", Vector3.ONE) as Vector3
 			prim = bx
 		st.append_from(prim, 0, xform)
+	st.index()
+	st.optimize_indices_for_cache()
 	st.commit(out)
 	if material != null and out.get_surface_count() > 0:
 		out.surface_set_material(0, material)
@@ -141,6 +143,8 @@ static func build_multi_surface_mesh(groups: Array[Dictionary]) -> ArrayMesh:
 				bx.size = p.get("size", Vector3.ONE) as Vector3
 				prim = bx
 			st.append_from(prim, 0, xform)
+		st.index()
+		st.optimize_indices_for_cache()
 		st.commit(out)
 		var mat_name: String = str(g.get("mat", ""))
 		if mat_name != "":
@@ -264,10 +268,14 @@ static func get_rack_trim_mesh(length: float = 7.0) -> ArrayMesh:
 		# Paired industrial rusty-orange box beams
 		beam_parts.append({"pos": Vector3(0.0, sy - 0.03, half_d + 0.045), "size": Vector3(length + 0.04, 0.125, 0.068)})
 		beam_parts.append({"pos": Vector3(0.0, sy - 0.03, -half_d - 0.045), "size": Vector3(length + 0.04, 0.125, 0.068)})
-		# End hook connector plates
+		# End hook connector plates + longitudinal stiffening ribs + bay tag plates
 		for ex: float in [-half_l, half_l]:
 			beam_parts.append({"pos": Vector3(ex, sy - 0.03, half_d + 0.065), "size": Vector3(0.14, 0.19, 0.032)})
 			beam_parts.append({"pos": Vector3(ex, sy - 0.03, -half_d - 0.065), "size": Vector3(0.14, 0.19, 0.032)})
+		beam_parts.append({"pos": Vector3(0.0, sy - 0.088, half_d + 0.056), "size": Vector3(length * 0.96, 0.018, 0.024)})
+		beam_parts.append({"pos": Vector3(0.0, sy - 0.088, -half_d - 0.056), "size": Vector3(length * 0.96, 0.018, 0.024)})
+		deck_parts.append({"pos": Vector3(-half_l * 0.45, sy - 0.02, half_d + 0.082), "size": Vector3(0.28, 0.085, 0.010)})
+		deck_parts.append({"pos": Vector3(half_l * 0.45, sy - 0.02, half_d + 0.082), "size": Vector3(0.28, 0.085, 0.010)})
 		# Wire-mesh cross-decking slats between beams
 		for i: int in range(11):
 			var sx: float = -half_l + (float(i) + 0.5) * (length * 0.96 / 11.0)
@@ -316,6 +324,9 @@ static func get_decor_crate_mesh() -> ArrayMesh:
 	var label_parts: Array[Dictionary] = [
 		{"pos": Vector3(-0.22, 0.08, 0.316), "size": Vector3(0.16, 0.11, 0.008)},
 		{"pos": Vector3(-0.22, 0.08, -0.276), "size": Vector3(0.16, 0.11, 0.008)},
+		# Raised packing tape strip across top box flaps
+		{"pos": Vector3(-0.14, 0.274, 0.02), "size": Vector3(0.56, 0.008, 0.068)},
+		{"pos": Vector3(-0.08, 0.594, -0.02), "size": Vector3(0.42, 0.008, 0.056), "rot_deg": Vector3(0.0, 9.0, 0.0)},
 	]
 	_decor_crate_mesh_cache = build_multi_surface_mesh([
 		{"parts": box_parts, "mat": "cardboard_worn"},
@@ -1372,6 +1383,8 @@ static func create_unit_00_rig() -> Node3D:
 			{"parts": [
 				{"type": "cyl", "pos": Vector3(side * 0.048, -upper_len * 0.46, -0.026), "top_r": 0.014, "bot_r": 0.014, "height": upper_len * 0.86, "segs": 6},
 				{"type": "cyl", "pos": Vector3(side * 0.032, -upper_len * 0.52, 0.032), "top_r": 0.011, "bot_r": 0.011, "height": upper_len * 0.72, "segs": 6},
+				{"type": "cyl", "pos": Vector3(side * 0.048, -upper_len * 0.24, -0.026), "top_r": 0.022, "bot_r": 0.022, "height": 0.036, "segs": 6},
+				{"type": "cyl", "pos": Vector3(side * 0.048, -upper_len * 0.68, -0.026), "top_r": 0.022, "bot_r": 0.022, "height": 0.036, "segs": 6},
 			], "mat": "entity_chrome_piston"},
 			{"parts": [{"type": "cyl", "pos": Vector3(0.0, -upper_len, 0.0), "top_r": 0.062, "bot_r": 0.062, "height": 0.11, "rot_deg": Vector3(0.0, 0.0, 90.0), "segs": 8}], "mat": "dark_steel_trim"},
 		], str(info["arm"]) + "Mesh")
@@ -1417,6 +1430,7 @@ static func create_unit_00_rig() -> Node3D:
 			var p_tip: Vector3 = Vector3(cx * 1.08, -0.118 - len1 * 0.90 - len2 * 0.84, -0.152)
 			_append_segment_cyl(palm_cara, p_knuckle, p_mid, 0.012, 0.016, 6)
 			_append_segment_cyl(claw_parts, p_mid, p_tip, 0.002, 0.011, 5)
+			claw_parts.append({"type": "sphere", "pos": p_mid, "radius": 0.015})
 		# Opposing side thumb claw
 		var thumb_base: Vector3 = Vector3(-side * 0.058, -0.062, -0.022)
 		var thumb_mid: Vector3 = Vector3(-side * 0.125, -0.118, -0.056)
@@ -2328,3 +2342,41 @@ static func create_shaft_segment(label_text: String, open_front: bool) -> Node3D
 	seg_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(col_body)
 	return root
+
+
+static func create_security_post_props_mesh() -> ArrayMesh:
+	# Single multi-surface batched ArrayMesh for atmospheric SECURITY POST interior (0 extra draw calls)
+	var steel_parts: Array[Dictionary] = [
+		{"pos": Vector3(8.0, 0.855, 2.24), "size": Vector3(0.46, 0.028, 0.16)},
+		{"type": "cyl", "pos": Vector3(8.62, 0.895, 2.18), "top_r": 0.042, "bot_r": 0.038, "height": 0.10, "segs": 8},
+		{"pos": Vector3(7.38, 0.90, 2.16), "size": Vector3(0.11, 0.12, 0.09)},
+		{"type": "cyl", "pos": Vector3(7.38, 1.07, 2.14), "top_r": 0.007, "bot_r": 0.009, "height": 0.24, "segs": 6},
+		{"pos": Vector3(1.55, 0.95, 0.72), "size": Vector3(0.76, 1.90, 0.52)},
+		{"pos": Vector3(8.0, 0.012, 2.85), "size": Vector3(2.20, 0.024, 1.10)},
+		{"pos": Vector3(9.86, 1.80, 3.35), "size": Vector3(0.05, 1.42, 0.06)},
+		{"pos": Vector3(9.86, 1.80, 4.65), "size": Vector3(0.05, 1.42, 0.06)},
+		{"pos": Vector3(9.78, 1.38, 6.76), "size": Vector3(0.14, 0.26, 0.16)},
+	]
+	var wood_parts: Array[Dictionary] = [
+		{"pos": Vector3(8.0, 2.05, 0.36), "size": Vector3(1.75, 1.08, 0.05)},
+		{"pos": Vector3(7.62, 0.855, 2.26), "size": Vector3(0.24, 0.022, 0.32), "rot_deg": Vector3(0.0, 12.0, 0.0)},
+	]
+	var paper_parts: Array[Dictionary] = [
+		{"pos": Vector3(7.45, 2.15, 0.40), "size": Vector3(0.32, 0.40, 0.012)},
+		{"pos": Vector3(7.92, 2.08, 0.40), "size": Vector3(0.42, 0.34, 0.012)},
+		{"pos": Vector3(8.46, 2.16, 0.40), "size": Vector3(0.30, 0.38, 0.012)},
+		{"pos": Vector3(8.0, 1.05, 1.90), "size": Vector3(0.49, 0.30, 0.02)},
+	]
+	var red_parts: Array[Dictionary] = [
+		{"pos": Vector3(9.70, 1.40, 6.76), "size": Vector3(0.06, 0.11, 0.09)},
+	]
+	var key_parts: Array[Dictionary] = [
+		{"pos": Vector3(8.0, 0.872, 2.24), "size": Vector3(0.40, 0.008, 0.11)},
+	]
+	return build_multi_surface_mesh([
+		{"parts": steel_parts, "mat": "dark_steel_trim"},
+		{"parts": wood_parts, "mat": "wood_pallet"},
+		{"parts": paper_parts, "mat": "hazard_trim"},
+		{"parts": red_parts, "mat": "emissive_red"},
+		{"parts": key_parts, "mat": "emissive_amber"},
+	])

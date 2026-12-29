@@ -177,7 +177,7 @@ func apply_graphics_quality(quality: int) -> void:
 		_high_area_light.visible = (quality == 2)
 	for cone: MeshInstance3D in _volumetric_cones:
 		if cone != null:
-			cone.visible = quality >= 1
+			cone.visible = (quality >= 2) or (quality == 1 and not GameManager.is_mobile_ui())
 	if _cold_vapor_particles != null:
 		_cold_vapor_particles.emitting = quality >= 1
 

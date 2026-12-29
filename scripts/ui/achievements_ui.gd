@@ -11,6 +11,7 @@ signal closed()
 func _ready() -> void:
 	add_to_group("achievements_ui")
 	visible = false
+	GameManager.apply_mobile_touch_sizing(self)
 	var psb: StyleBoxFlat = StyleBoxFlat.new()
 	psb.bg_color = Color(0.025, 0.038, 0.056, 0.96)
 	psb.border_color = Color("#e6b83a")
