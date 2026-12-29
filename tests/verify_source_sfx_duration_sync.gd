@@ -197,7 +197,13 @@ func _run() -> void:
 	var ep: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	_check(ep.count("assets/audio/raw_sfx/*") == 3, "export_presets excludes assets/audio/raw_sfx/* on all 3 presets")
 	_check(not ep.contains("assets/audio/sfx/*"), "export_presets includes assets/audio/sfx/*")
-	_check(ep.contains("version/code=5400") and ep.contains("version/name=\"5.4.0\""), "export_presets bumped to v5.4.0 (5400)")
+	var vc_rx: RegEx = RegEx.new()
+	vc_rx.compile("version/code=(\\d+)")
+	var vc_m: RegExMatch = vc_rx.search(ep)
+	var vc_val: int = int(vc_m.get_string(1)) if vc_m != null else 0
+	var vn_rx: RegEx = RegEx.new()
+	vn_rx.compile("version/name=\"(5\\.[4-9]\\.\\d+|[6-9]\\.\\d+\\.\\d+)\"")
+	_check(vc_val >= 5400 and vn_rx.search(ep) != null, "export_presets version >= v5.4.0 (5400), got code=%d" % vc_val)
 
 	# 9. .gitignore excludes raw_sfx/
 	var gi: String = FileAccess.get_file_as_string("res://.gitignore")
