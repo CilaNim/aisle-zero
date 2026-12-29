@@ -1108,3 +1108,230 @@ func _build_occluders() -> void:
 		var rz: float = row_zs[rz_idx]
 		_add_box_occluder("Occ_Rack_A_%d" % rz_idx, Vector3(18.0, 2.8, rz), Vector3(6.6, 2.9, 1.1))
 		_add_box_occluder("Occ_Rack_B_%d" % rz_idx, Vector3(28.0, 2.8, rz), Vector3(6.6, 2.9, 1.1))
+
+
+static func _make_showcase_mmi(parent: Node3D, node_name: String, mesh: Mesh, transforms: Array[Transform3D], is_mobile: bool) -> MultiMeshInstance3D:
+	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	mmi.name = node_name
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i: int in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	if is_mobile:
+		mmi.visibility_range_end = 26.0
+	parent.add_child(mmi)
+	return mmi
+
+
+static func _disable_shadows_recursive(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)
+
+
+static func build_aisle_00_showcase(parent: Node3D, is_mobile: bool) -> Dictionary:
+	ORMTextureBaker.warm_up()
+	ProceduralMaterials.apply_shift_decay(0.0, 0.0)
+
+	# Concrete floor, ceiling & enclosing corridor walls (4 MI total, zero NavMesh bake)
+	var shell_specs: Array[Array] = [
+		["ShowcaseFloor", Vector3(0.0, -0.15, -14.5), Vector3(14.0, 0.30, 28.0), "concrete_floor"],
+		["ShowcaseCeiling", Vector3(0.0, 6.65, -14.5), Vector3(14.0, 0.30, 28.0), "ceiling_dark"],
+		["ShowcaseWallL", Vector3(-6.4, 3.25, -14.5), Vector3(0.40, 6.60, 28.0), "concrete_wall"],
+		["ShowcaseWallR", Vector3(6.4, 3.25, -14.5), Vector3(0.40, 6.60, 28.0), "concrete_wall"],
+		["ShowcaseBackWall", Vector3(0.0, 3.25, -27.2), Vector3(13.2, 6.60, 0.40), "concrete_wall"],
+	]
+	for sp: Array in shell_specs:
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = str(sp[0])
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = sp[2] as Vector3
+		mi.mesh = bm
+		mi.position = sp[1] as Vector3
+		mi.material_override = ProceduralMaterials.get_material(str(sp[3]))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+
+	# 8 real industrial racks (4 left X=-4.6, 4 right X=+4.6) batched into 2 MultiMeshInstance3D
+	var rack_xforms: Array[Transform3D] = []
+	var pallet_xforms: Array[Transform3D] = []
+	var crate_xforms: Array[Transform3D] = []
+	var plastic_xforms: Array[Transform3D] = []
+	var bollard_xforms: Array[Transform3D] = []
+	var rot_90: Basis = Basis(Vector3.UP, PI * 0.5)
+	for rz: float in [-5.0, -11.2, -17.4, -23.6]:
+		for side: float in [-1.0, 1.0]:
+			var rx: float = side * 4.6
+			rack_xforms.append(Transform3D(rot_90, Vector3(rx, 0.0, rz)))
+			pallet_xforms.append(Transform3D(Basis.IDENTITY, Vector3(rx, 0.08, rz - 1.2)))
+			pallet_xforms.append(Transform3D(Basis.IDENTITY, Vector3(rx, 1.72, rz + 1.2)))
+			crate_xforms.append(Transform3D(Basis.IDENTITY, Vector3(rx, 0.42, rz - 1.2)))
+			plastic_xforms.append(Transform3D(Basis.IDENTITY, Vector3(rx, 2.04, rz + 1.2)))
+			bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(side * 3.35, 0.0, rz - 2.6)))
+
+	_make_showcase_mmi(parent, "Showcase_RackMetal", MeshFactory.get_rack_metal_mesh(5.8), rack_xforms, false)
+	_make_showcase_mmi(parent, "Showcase_RackTrim", MeshFactory.get_rack_trim_mesh(5.8), rack_xforms, false)
+	_make_showcase_mmi(parent, "Showcase_Pallets", MeshFactory.get_pallet_mesh(), pallet_xforms, is_mobile)
+	_make_showcase_mmi(parent, "Showcase_DecorCrates", MeshFactory.get_decor_crate_mesh(), crate_xforms, is_mobile)
+	_make_showcase_mmi(parent, "Showcase_PlasticCrates", MeshFactory.get_plastic_crate_mesh(), plastic_xforms, is_mobile)
+	_make_showcase_mmi(parent, "Showcase_Bollards", MeshFactory.get_bollard_mesh(), bollard_xforms, is_mobile)
+
+	# Overhead ceiling trusses, pipes & cable trays batched in MultiMesh
+	var truss_xforms: Array[Transform3D] = []
+	for tz: float in [-4.5, -10.5, -16.5, -22.5]:
+		truss_xforms.append(Transform3D(Basis.IDENTITY, Vector3(0.0, 5.95, tz)))
+	_make_showcase_mmi(parent, "Showcase_Trusses", MeshFactory.get_ceiling_truss_mesh(12.8), truss_xforms, false)
+
+	var pipe_xforms: Array[Transform3D] = [
+		Transform3D(rot_90, Vector3(-5.95, 4.75, -14.2)),
+		Transform3D(rot_90, Vector3(5.95, 4.75, -14.2)),
+	]
+	_make_showcase_mmi(parent, "Showcase_Pipes", MeshFactory.get_flanged_pipe_mesh(25.0), pipe_xforms, is_mobile)
+	var tray_xforms: Array[Transform3D] = [
+		Transform3D(rot_90, Vector3(-2.6, 5.52, -14.2)),
+		Transform3D(rot_90, Vector3(2.6, 5.52, -14.2)),
+	]
+	_make_showcase_mmi(parent, "Showcase_CableTrays", MeshFactory.get_cable_tray_mesh(25.0), tray_xforms, is_mobile)
+
+	# Floor safety markings merged into 1 MI
+	var stripe_parts: Array[Dictionary] = [
+		{"pos": Vector3(-3.05, 0.006, -14.0), "size": Vector3(0.11, 0.012, 24.0)},
+		{"pos": Vector3(3.05, 0.006, -14.0), "size": Vector3(0.11, 0.012, 24.0)},
+		{"pos": Vector3(0.0, 0.006, -3.2), "size": Vector3(6.2, 0.012, 0.14)},
+	]
+	var stripe_mi: MeshInstance3D = MeshInstance3D.new()
+	stripe_mi.name = "ShowcaseSafetyMarkings"
+	stripe_mi.mesh = MeshFactory.merge_box_primitives_to_mesh(stripe_parts, ProceduralMaterials.get_material("safety_yellow"))
+	stripe_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(stripe_mi)
+
+	# Iconic target cargo crates [A-14] and [B-07] + 2 HidingLockers (all cast_shadow=OFF)
+	var crate_a: Node3D = MeshFactory.create_cargo_crate("target_a")
+	crate_a.position = Vector3(-3.2, 0.0, -5.2)
+	_disable_shadows_recursive(crate_a)
+	parent.add_child(crate_a)
+
+	var crate_b: Node3D = MeshFactory.create_cargo_crate("target_b")
+	crate_b.position = Vector3(3.2, 0.0, -8.8)
+	_disable_shadows_recursive(crate_b)
+	parent.add_child(crate_b)
+
+	var locker_l: Node3D = MeshFactory.create_hiding_locker()
+	locker_l.position = Vector3(-3.55, 0.0, -3.2)
+	locker_l.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	_disable_shadows_recursive(locker_l)
+	parent.add_child(locker_l)
+
+	var locker_r: Node3D = MeshFactory.create_hiding_locker()
+	locker_r.position = Vector3(3.55, 0.0, -10.8)
+	locker_r.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+	_disable_shadows_recursive(locker_r)
+	parent.add_child(locker_r)
+
+	# 2 real overhead fluorescent fixtures with gobo projection & soft volumetric shafts (0 shadows!)
+	var lamp_zs: Array[float] = [-6.4, -15.0]
+	var spots: Array[SpotLight3D] = []
+	var bounces: Array[OmniLight3D] = []
+	var tubes: Array[MeshInstance3D] = []
+	var cone_mats: Array[ShaderMaterial] = []
+	var cones: Array[MeshInstance3D] = []
+	var gobo: Texture2D = LightProjectors.get_fluorescent_tube_gobo()
+	for i: int in range(lamp_zs.size()):
+		var lz: float = lamp_zs[i]
+		var hood: MeshInstance3D = MeshInstance3D.new()
+		hood.name = "ShowcaseLampHood_%d" % i
+		hood.mesh = MeshFactory.get_lamp_fixture_mesh()
+		hood.position = Vector3(0.0, 6.18, lz)
+		hood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(hood)
+
+		var tube: MeshInstance3D = MeshInstance3D.new()
+		tube.name = "ShowcaseLampTube_%d" % i
+		var tbox: BoxMesh = BoxMesh.new()
+		tbox.size = Vector3(1.74, 0.048, 0.14)
+		tube.mesh = tbox
+		tube.position = Vector3(0.0, 6.10, lz)
+		tube.material_override = ProceduralMaterials.get_material("emissive_fluorescent")
+		tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(tube)
+		tubes.append(tube)
+
+		var sp: SpotLight3D = SpotLight3D.new()
+		sp.name = "ShowcaseSpot_%d" % i
+		sp.position = Vector3(0.0, 6.02, lz)
+		sp.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		sp.light_color = Color(0.76, 0.87, 0.84)
+		sp.light_energy = 4.6
+		sp.spot_range = 16.0
+		sp.spot_angle = 62.0
+		sp.spot_angle_attenuation = 1.35
+		sp.shadow_enabled = false
+		sp.light_projector = gobo
+		parent.add_child(sp)
+		spots.append(sp)
+
+		var bn: OmniLight3D = OmniLight3D.new()
+		bn.name = "ShowcaseBounce_%d" % i
+		bn.position = Vector3(0.0, 4.95, lz)
+		bn.light_color = Color(0.70, 0.84, 0.80)
+		bn.light_energy = 0.85
+		bn.omni_range = 11.0
+		bn.shadow_enabled = false
+		parent.add_child(bn)
+		bounces.append(bn)
+
+		var c_mi: MeshInstance3D = MeshInstance3D.new()
+		c_mi.name = "ShowcaseLightCone_%d" % i
+		var cyl: CylinderMesh = CylinderMesh.new()
+		cyl.top_radius = 0.42
+		cyl.bottom_radius = 3.0
+		cyl.height = 4.6
+		cyl.radial_segments = 14
+		cyl.cap_top = false
+		cyl.cap_bottom = false
+		c_mi.mesh = cyl
+		c_mi.position = Vector3(0.0, 3.72, lz)
+		var cmat: ShaderMaterial = ProceduralMaterials.make_light_shaft_material(Color(0.72, 0.85, 0.81, 0.036))
+		c_mi.material_override = cmat
+		c_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(c_mi)
+		cones.append(c_mi)
+		cone_mats.append(cmat)
+
+	# Portal & arch stencil labels
+	var portal_lbl: Label3D = Label3D.new()
+	portal_lbl.name = "PortalStencil"
+	portal_lbl.text = "SUB-LEVEL 09 // AISLE ZERO"
+	portal_lbl.font_size = 64
+	portal_lbl.pixel_size = 0.008
+	portal_lbl.position = Vector3(0.0, 3.15, -1.85)
+	portal_lbl.modulate = Color("#d99b26")
+	portal_lbl.outline_modulate = Color(0.03, 0.04, 0.06)
+	portal_lbl.outline_size = 10
+	parent.add_child(portal_lbl)
+
+	var arch_lbl: Label3D = Label3D.new()
+	arch_lbl.name = "ArchStencil"
+	arch_lbl.text = "AISLE 00"
+	arch_lbl.font_size = 92
+	arch_lbl.pixel_size = 0.011
+	arch_lbl.position = Vector3(0.0, 4.60, -11.5)
+	arch_lbl.modulate = Color("#d99b26")
+	arch_lbl.outline_modulate = Color(0.03, 0.04, 0.06)
+	arch_lbl.outline_size = 12
+	parent.add_child(arch_lbl)
+
+	return {
+		"near_spot": spots[0],
+		"near_bounce": bounces[0],
+		"near_tube": tubes[0],
+		"near_cone_mat": cone_mats[0],
+		"far_spot": spots[1],
+		"cones": cones,
+	}

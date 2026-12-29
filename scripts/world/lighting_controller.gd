@@ -542,6 +542,12 @@ func apply_shift_decay(decay_cfg: Dictionary, world_env: WorldEnvironment) -> vo
 		_flicker_lights[i]["base_bounce"] = fl_orig_b * energy_scale
 
 	if world_env != null and world_env.environment != null:
+		if decay <= 0.001:
+			SharedVisualProfile.apply_shift_01_environment(
+				world_env.environment,
+				GameManager.is_mobile_ui(),
+				int(GameManager.settings.get("graphics_quality", 1))
+			)
 		world_env.environment.fog_density = fog_d
 		world_env.environment.fog_light_color = Color("#0b1018").lerp(Color("#070a10"), decay)
 

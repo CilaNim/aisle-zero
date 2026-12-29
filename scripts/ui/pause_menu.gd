@@ -321,7 +321,15 @@ func _build_mobile_controls() -> void:
 		fps_limit_opt.clear()
 		fps_limit_opt.add_item("30 FPS", 0)
 		fps_limit_opt.add_item("60 FPS", 1)
-		fps_limit_opt.select(0 if GameManager.mobile_fps_limit == 30 else 1)
+		fps_limit_opt.add_item("120 FPS", 2)
+		fps_limit_opt.select(0 if GameManager.mobile_fps_limit <= 30 else (2 if GameManager.mobile_fps_limit >= 120 else 1))
+	if disp_tab != null:
+		var dp_cb: CheckButton = CheckButton.new()
+		dp_cb.name = "DetailedPerfCheck"
+		dp_cb.text = LocalizationManager.t("set_detailed_perf")
+		dp_cb.button_pressed = GameManager.detailed_perf_overlay
+		dp_cb.toggled.connect(func(on: bool) -> void: GameManager.set_detailed_perf_overlay(on))
+		disp_tab.add_child(dp_cb)
 	var game_tab: VBoxContainer = get_node_or_null("Center/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК") as VBoxContainer
 	if game_tab == null:
 		return
@@ -404,8 +412,10 @@ func _on_apply_display_pressed() -> void:
 	var ri: int = clampi(res_opt.selected, 0, GameManager.RESOLUTIONS.size() - 1)
 	GameManager.settings["resolution"] = GameManager.RESOLUTIONS[ri]
 	GameManager.settings["graphics_quality"] = clampi(gfx_quality_opt.selected, 0, 2)
-	var fps_vals: Array[int] = [60, 120, 0]
+	var fps_vals: Array[int] = [30, 60, 120] if GameManager.is_mobile_platform() else [60, 120, 0]
 	GameManager.settings["fps_limit"] = fps_vals[clampi(fps_limit_opt.selected, 0, 2)]
+	if GameManager.is_mobile_platform():
+		GameManager.mobile_fps_limit = int(GameManager.settings["fps_limit"])
 	GameManager.settings["show_fps"] = show_fps_check.button_pressed
 	var scales: Array[float] = [0.75, 0.85, 1.0]
 	GameManager.settings["render_scale"] = scales[clampi(render_scale_opt.selected, 0, 2)]

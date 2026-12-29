@@ -516,6 +516,13 @@ theme_override_font_sizes/font_size = 17
 text = "ДОСТИЖЕНИЯ (0/12)"
 script = ExtResource("8_hmb")
 
+[node name="IntroButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "ВСТУПЛЕНИЕ"
+script = ExtResource("8_hmb")
+
 [node name="QuitButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2

@@ -22,6 +22,10 @@ static func prebake_all() -> void:
 		get_pair(k)
 
 
+static func warm_up() -> void:
+	prebake_all()
+
+
 static func get_pair(kind: String) -> Dictionary:
 	var canonical: String = kind if (kind in KINDS) else "concrete"
 	if _cache.has(canonical):

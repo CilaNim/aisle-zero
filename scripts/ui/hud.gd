@@ -75,6 +75,7 @@ var _last_overload_sec: int = -1
 var _last_uv_state: int = -1
 var _last_carrying: int = -1
 var _mic_label: Label = null
+var _pelengator_retry_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -224,11 +225,19 @@ func _process(delta: float) -> void:
 		_max_ms_window = maxf(_max_ms_window, cur_ms)
 		_fps_timer -= delta
 		if _fps_timer <= 0.0:
-			_fps_timer = 0.25
+			_fps_timer = 0.50  # 2 Hz dirty-cached mini-profiler
 			_max_ms_display = _max_ms_window
 			_max_ms_window = cur_ms
 			var fps_int: int = Engine.get_frames_per_second()
-			var next_fps_str: String = LocalizationManager.t("hud_fps_fmt", [fps_int, _smooth_ms, _max_ms_display])
+			var build_tag: String = "DBG" if OS.is_debug_build() else "REL"
+			var next_fps_str: String = LocalizationManager.t("hud_perf_line1", [fps_int, _smooth_ms, build_tag])
+			if GameManager.detailed_perf_overlay or GameManager.is_mobile_ui():
+				var dc: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+				var tris_k: float = float(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000.0
+				var vp_cur: Viewport = get_viewport()
+				var sc: float = vp_cur.scaling_3d_scale if vp_cur != null else 1.0
+				var crt_tag: String = "MOB" if (GameManager.is_mobile_ui() and int(GameManager.settings.get("graphics_quality", 1)) <= 1) else "FULL"
+				next_fps_str += "\n" + LocalizationManager.t("hud_perf_line2", [dc, tris_k, sc, crt_tag])
 			if next_fps_str != _last_fps_str:
 				_last_fps_str = next_fps_str
 				fps_label.text = next_fps_str
@@ -402,13 +411,16 @@ func _update_pelengator() -> void:
 			_pelengator_alpha = 0.0
 			pelengator_arc.queue_redraw()
 		return
-	if _pelengator_player == null or _pelengator_entity == null:
-		var pls: Array[Node] = get_tree().get_nodes_in_group("player")
-		var ents: Array[Node] = get_tree().get_nodes_in_group("entity")
-		if not pls.is_empty() and pls[0] is Node3D:
-			_pelengator_player = pls[0] as Node3D
-		if not ents.is_empty() and ents[0] is Node3D:
-			_pelengator_entity = ents[0] as Node3D
+	if _pelengator_player == null or not is_instance_valid(_pelengator_player) or _pelengator_entity == null or not is_instance_valid(_pelengator_entity):
+		_pelengator_retry_timer -= 0.016
+		if _pelengator_retry_timer <= 0.0:
+			_pelengator_retry_timer = 1.0
+			var pls: Array[Node] = get_tree().get_nodes_in_group("player")
+			var ents: Array[Node] = get_tree().get_nodes_in_group("entity")
+			if not pls.is_empty() and pls[0] is Node3D:
+				_pelengator_player = pls[0] as Node3D
+			if not ents.is_empty() and ents[0] is Node3D:
+				_pelengator_entity = ents[0] as Node3D
 	if _pelengator_player == null or _pelengator_entity == null:
 		return
 	var diff: Vector3 = _pelengator_entity.global_position - _pelengator_player.global_position

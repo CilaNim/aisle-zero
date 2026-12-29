@@ -37,6 +37,7 @@ extends Node3D
 @onready var dossier_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DossierButton
 @onready var mutators_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/MutatorsButton
 @onready var achievements_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/AchievementsButton
+@onready var intro_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/IntroButton
 @onready var achievements_ui: AchievementsUI = $UI/Root/SafeMargin/Layout/RightArea/AchievementsUI
 @onready var mutators_panel: MutatorsPanel = $UI/Root/SafeMargin/Layout/RightArea/MutatorsPanel
 @onready var quit_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/QuitButton
@@ -118,6 +119,7 @@ var _term_status_lbl: Label = null
 var _build_tag_lbl: Label = null
 var _oscilloscope: MenuOscilloscope = null
 var _touch_customizer_btn: Button = null
+var _skip_intro_check: CheckButton = null
 var _selected_shift: int = 1
 var _mic_mode_opt: OptionButton = null
 var _mic_mode_lbl: Label = null
@@ -183,6 +185,8 @@ func _ready() -> void:
 	dossier_btn.pressed.connect(_on_dossier_pressed)
 	mutators_btn.pressed.connect(_on_mutators_pressed)
 	achievements_btn.pressed.connect(_on_achievements_pressed)
+	if intro_btn != null:
+		intro_btn.pressed.connect(func() -> void: GameManager.replay_launch_cutscene())
 	quit_btn.pressed.connect(_on_quit_pressed)
 	_build_mic_controls()
 	_build_mobile_controls()
@@ -713,9 +717,12 @@ func _configure_horror_buttons() -> void:
 	var h_set: HorrorMenuButton = settings_btn as HorrorMenuButton
 	if h_set != null:
 		h_set.configure_horror("07", LocalizationManager.t("menu_settings"), LocalizationManager.t("menu_meta_settings"), false, false, 7.6)
+	var h_intro: HorrorMenuButton = intro_btn as HorrorMenuButton
+	if h_intro != null:
+		h_intro.configure_horror("08", LocalizationManager.t("btn_watch_intro"), LocalizationManager.t("menu_meta_intro"), false, false, 8.2)
 	var h_quit: HorrorMenuButton = quit_btn as HorrorMenuButton
 	if h_quit != null:
-		h_quit.configure_horror("08", LocalizationManager.t("menu_quit"), LocalizationManager.t("menu_meta_quit"), false, true, 8.7)
+		h_quit.configure_horror("09", LocalizationManager.t("menu_quit"), LocalizationManager.t("menu_meta_quit"), false, true, 8.7)
 
 
 func _populate_display_options() -> void:
@@ -781,6 +788,14 @@ func refresh_texts() -> void:
 		(briefing_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_briefing"), LocalizationManager.t("menu_meta_briefing"))
 	else:
 		briefing_btn.text = LocalizationManager.t("menu_briefing")
+	if intro_btn != null:
+		if intro_btn is HorrorMenuButton:
+			(intro_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("btn_watch_intro"), LocalizationManager.t("menu_meta_intro"))
+		else:
+			intro_btn.text = LocalizationManager.t("btn_watch_intro")
+	if _skip_intro_check != null:
+		_skip_intro_check.text = LocalizationManager.t("setting_skip_launch_cutscene")
+		_skip_intro_check.button_pressed = GameManager.skip_launch_cutscene
 	if quit_btn is HorrorMenuButton:
 		(quit_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_quit"), LocalizationManager.t("menu_meta_quit"))
 	else:
@@ -1208,7 +1223,8 @@ func _build_mobile_controls() -> void:
 		fps_limit_opt.clear()
 		fps_limit_opt.add_item("30 FPS", 0)
 		fps_limit_opt.add_item("60 FPS", 1)
-		fps_limit_opt.select(0 if GameManager.mobile_fps_limit == 30 else 1)
+		fps_limit_opt.add_item("120 FPS", 2)
+		fps_limit_opt.select(0 if GameManager.mobile_fps_limit <= 30 else (2 if GameManager.mobile_fps_limit >= 120 else 1))
 		render_scale_opt.clear()
 		render_scale_opt.add_item("65%", 0)
 		render_scale_opt.add_item("75%", 1)
@@ -1217,9 +1233,23 @@ func _build_mobile_controls() -> void:
 		var rs: float = float(GameManager.settings.get("render_scale", 0.75))
 		render_scale_opt.select(0 if rs <= 0.68 else (1 if rs <= 0.78 else (2 if rs <= 0.90 else 3)))
 
+	if disp_vbox != null:
+		var dp_cb: CheckButton = CheckButton.new()
+		dp_cb.name = "DetailedPerfCheck"
+		dp_cb.text = LocalizationManager.t("set_detailed_perf")
+		dp_cb.button_pressed = GameManager.detailed_perf_overlay
+		dp_cb.toggled.connect(func(on: bool) -> void: GameManager.set_detailed_perf_overlay(on))
+		disp_vbox.add_child(dp_cb)
+
 	var game_vbox: VBoxContainer = get_node_or_null("UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Tabs/ИГРА И ЗВУК/VBox") as VBoxContainer
 	if game_vbox == null:
 		return
+	_skip_intro_check = CheckButton.new()
+	_skip_intro_check.name = "SkipIntroCheck"
+	_skip_intro_check.text = LocalizationManager.t("setting_skip_launch_cutscene")
+	_skip_intro_check.button_pressed = GameManager.skip_launch_cutscene
+	_skip_intro_check.toggled.connect(func(on: bool) -> void: GameManager.set_skip_launch_cutscene(on))
+	game_vbox.add_child(_skip_intro_check)
 	if not GameManager.is_mobile_platform():
 		var prev_cb: CheckButton = CheckButton.new()
 		prev_cb.name = "MobilePreviewCheck"
@@ -1359,8 +1389,8 @@ func _on_apply_display_pressed() -> void:
 	GameManager.settings["resolution"] = GameManager.RESOLUTIONS[r_idx]
 	GameManager.settings["graphics_quality"] = clampi(gfx_quality_opt.selected, 0, 2)
 	if GameManager.is_mobile_platform():
-		var m_fps_vals: Array[int] = [30, 60]
-		GameManager.mobile_fps_limit = m_fps_vals[clampi(fps_limit_opt.selected, 0, 1)]
+		var m_fps_vals: Array[int] = [30, 60, 120]
+		GameManager.mobile_fps_limit = m_fps_vals[clampi(fps_limit_opt.selected, 0, 2)]
 		GameManager.settings["fps_limit"] = GameManager.mobile_fps_limit
 		var m_scales: Array[float] = [0.65, 0.75, 0.85, 1.0]
 		GameManager.settings["render_scale"] = m_scales[clampi(render_scale_opt.selected, 0, 3)]

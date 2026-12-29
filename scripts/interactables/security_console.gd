@@ -20,6 +20,14 @@ var _radar_timer: float = 0.0
 var _sample_delay_timer: float = 0.0
 var _delayed_entity_pos: Vector3 = Vector3(42.0, 0.0, 42.0)
 var _delayed_entity_stalk: bool = false
+var _cached_player: Node3D = null
+var _cached_entity: Node3D = null
+var _resolve_timer: float = 0.0
+var last_radar_updated: bool = false
+
+
+func is_player_in_security_post(pos: Vector3) -> bool:
+	return pos.x < 11.5 and pos.z < 11.5
 
 
 class _RadarDraw2D extends Control:
@@ -129,22 +137,36 @@ func _process(delta: float) -> void:
 	if intercom_cooldown > 0.0:
 		intercom_cooldown = maxf(0.0, intercom_cooldown - delta)
 
+	_resolve_timer -= delta
+	if _resolve_timer <= 0.0:
+		_resolve_timer = 1.0
+		if _cached_player == null or not is_instance_valid(_cached_player):
+			var pls: Array[Node] = get_tree().get_nodes_in_group("player")
+			if not pls.is_empty() and pls[0] is Node3D:
+				_cached_player = pls[0] as Node3D
+		if _cached_entity == null or not is_instance_valid(_cached_entity):
+			var ents: Array[Node] = get_tree().get_nodes_in_group("entity")
+			if not ents.is_empty() and ents[0] is Node3D:
+				_cached_entity = ents[0] as Node3D
+
 	_sample_delay_timer += delta
 	if _sample_delay_timer >= 0.40:
 		_sample_delay_timer = 0.0
-		var ents: Array[Node] = get_tree().get_nodes_in_group("entity")
-		if not ents.is_empty() and ents[0] is Node3D:
-			var e3: Node3D = ents[0] as Node3D
-			_delayed_entity_pos = e3.global_position
-			_delayed_entity_stalk = (e3.has_method("_get_state_name") and str(e3.call("_get_state_name")) == "STALK")
+		if _cached_entity != null and is_instance_valid(_cached_entity):
+			_delayed_entity_pos = _cached_entity.global_position
+			_delayed_entity_stalk = (_cached_entity.has_method("_get_state_name") and str(_cached_entity.call("_get_state_name")) == "STALK")
 
 	_radar_timer += delta
 	if _radar_timer >= RADAR_INTERVAL:
 		_radar_timer -= RADAR_INTERVAL
+		# Only update SubViewport when player is inside SECURITY POST (0 wasted GPU cost elsewhere)
+		var p_pos: Vector3 = _cached_player.global_position if (_cached_player != null and is_instance_valid(_cached_player)) else Vector3(42.0, 0.0, 42.0)
+		if not is_player_in_security_post(p_pos):
+			last_radar_updated = false
+			return
+		last_radar_updated = true
 		if _radar_drawer != null:
-			var pls: Array[Node] = get_tree().get_nodes_in_group("player")
-			if not pls.is_empty() and pls[0] is Node3D:
-				_radar_drawer.set("player_pos", (pls[0] as Node3D).global_position)
+			_radar_drawer.set("player_pos", p_pos)
 			_radar_drawer.set("entity_pos", _delayed_entity_pos)
 			_radar_drawer.set("entity_stalk", _delayed_entity_stalk)
 			_radar_drawer.set("blink_phase", float(_radar_drawer.get("blink_phase")) + RADAR_INTERVAL)

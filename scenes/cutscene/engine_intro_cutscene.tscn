@@ -1,0 +1,269 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cutscene/engine_intro_cutscene.gd" id="1_eic"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area_margin.gd" id="2_sam"]
+
+[sub_resource type="Environment" id="Environment_cutscene"]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.0392157, 0.0588235, 0.0941176, 1)
+ambient_light_energy = 0.1
+tonemap_mode = 4
+tonemap_exposure = 1.05
+tonemap_agx_contrast = 1.24
+ssao_enabled = false
+glow_enabled = true
+glow_intensity = 0.48
+glow_bloom = 0.14
+glow_hdr_threshold = 1.05
+fog_enabled = true
+fog_light_color = Color(0.0431373, 0.0627451, 0.0941176, 1)
+fog_density = 0.026
+volumetric_fog_enabled = false
+
+[node name="EngineIntroCutscene" type="Node3D"]
+script = ExtResource("1_eic")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_cutscene")
+
+[node name="ReflectionProbe" type="ReflectionProbe" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -9)
+update_mode = 0
+intensity = 0.85
+max_distance = 36.0
+size = Vector3(18, 8, 28)
+interior = true
+enable_shadows = false
+
+[node name="Aisle00ShowcaseRoot" type="Node3D" parent="."]
+
+[node name="ShaftRoot" type="Node3D" parent="."]
+
+[node name="FreightElevatorCab" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 14.4, 0)
+
+[node name="FloorDisplay" type="Label3D" parent="FreightElevatorCab"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.42, -1.28)
+modulate = Color(0.94, 0.22, 0.19, 1)
+outline_modulate = Color(0.05, 0.02, 0.02, 1)
+text = "06"
+font_size = 64
+outline_size = 8
+pixel_size = 0.0042
+
+[node name="CabAmberLight" type="OmniLight3D" parent="FreightElevatorCab"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.55, 0)
+light_color = Color(1, 0.701961, 0.360784, 1)
+light_energy = 1.15
+shadow_enabled = false
+omni_range = 4.2
+
+[node name="CameraRig" type="Node3D" parent="FreightElevatorCab"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0.35)
+
+[node name="CutsceneCamera" type="Camera3D" parent="FreightElevatorCab/CameraRig"]
+transform = Transform3D(1, 0, 0, 0, 0.999048, 0.0436194, 0, -0.0436194, 0.999048, 0, 0, 0)
+current = true
+fov = 75.0
+far = 75.0
+
+[node name="CabFlashlight" type="SpotLight3D" parent="FreightElevatorCab/CameraRig"]
+light_color = Color(0.96, 0.94, 0.88, 1)
+light_energy = 0.0
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 1.4
+shadow_blur = 1.2
+spot_range = 24.0
+spot_angle = 40.0
+spot_angle_attenuation = 1.15
+
+[node name="Unit00Anchor" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.6, 0, -6.4)
+
+[node name="CutsceneAudio" type="Node" parent="."]
+
+[node name="ElevatorRumblePlayer" type="AudioStreamPlayer" parent="CutsceneAudio"]
+bus = &"WarehouseSFX"
+volume_db = -6.0
+
+[node name="ElevatorFxPlayer" type="AudioStreamPlayer" parent="CutsceneAudio"]
+bus = &"WarehouseSFX"
+volume_db = -3.0
+
+[node name="MonsterStepPlayer3D" type="AudioStreamPlayer3D" parent="Unit00Anchor"]
+bus = &"OccludedSFX"
+volume_db = -4.0
+unit_size = 4.0
+max_distance = 24.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+
+[node name="CutsceneCanvas" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="CRTOverlay" type="ColorRect" parent="CutsceneCanvas"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SafeAreaMargin" type="MarginContainer" parent="CutsceneCanvas"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 28
+script = ExtResource("2_sam")
+
+[node name="UIRoot" type="Control" parent="CutsceneCanvas/SafeAreaMargin"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TopLeftStatus" type="HBoxContainer" parent="CutsceneCanvas/SafeAreaMargin/UIRoot"]
+layout_mode = 1
+anchors_preset = 0
+offset_right = 460.0
+offset_bottom = 32.0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="RecDot" type="Label" parent="CutsceneCanvas/SafeAreaMargin/UIRoot/TopLeftStatus"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.18, 0.14, 1)
+theme_override_font_sizes/font_size = 18
+text = "●"
+
+[node name="StatusLabel" type="Label" parent="CutsceneCanvas/SafeAreaMargin/UIRoot/TopLeftStatus"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.84, 0.88, 0.92, 0.88)
+theme_override_font_sizes/font_size = 16
+text = "SUB-LEVEL 09 // FREIGHT LIFT"
+
+[node name="SubtitlePanel" type="PanelContainer" parent="CutsceneCanvas/SafeAreaMargin/UIRoot"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -460.0
+offset_top = -126.0
+offset_right = 460.0
+offset_bottom = -52.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="SubMargin" type="MarginContainer" parent="CutsceneCanvas/SafeAreaMargin/UIRoot/SubtitlePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 12
+
+[node name="SubtitleLabel" type="Label" parent="CutsceneCanvas/SafeAreaMargin/UIRoot/SubtitlePanel/SubMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.92, 0.94, 0.96, 0.96)
+theme_override_font_sizes/font_size = 20
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="TitleOverlay" type="VBoxContainer" parent="CutsceneCanvas/SafeAreaMargin/UIRoot"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -80.0
+offset_right = 360.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="TitleMain" type="Label" parent="CutsceneCanvas/SafeAreaMargin/UIRoot/TitleOverlay"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.78, 0.36, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.9)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 4
+theme_override_font_sizes/font_size = 72
+text = "AISLE ZERO"
+horizontal_alignment = 1
+
+[node name="TitleSub" type="Label" parent="CutsceneCanvas/SafeAreaMargin/UIRoot/TitleOverlay"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.84, 0.24, 0.20, 0.94)
+theme_override_font_sizes/font_size = 20
+text = "SUB-LEVEL 09 // AISLE ZERO"
+horizontal_alignment = 1
+
+[node name="SkipContainer" type="VBoxContainer" parent="CutsceneCanvas/SafeAreaMargin/UIRoot"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -280.0
+offset_top = -98.0
+offset_right = 0.0
+offset_bottom = 0.0
+grow_horizontal = 0
+grow_vertical = 0
+alignment = 2
+theme_override_constants/separation = 6
+
+[node name="SkipProgressBar" type="ProgressBar" parent="CutsceneCanvas/SafeAreaMargin/UIRoot/SkipContainer"]
+custom_minimum_size = Vector2(240, 8)
+layout_mode = 2
+mouse_filter = 2
+max_value = 1.0
+show_percentage = false
+
+[node name="SkipHintLabel" type="Label" parent="CutsceneCanvas/SafeAreaMargin/UIRoot/SkipContainer"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.76, 0.80, 0.86, 0.82)
+theme_override_font_sizes/font_size = 14
+text = "HOLD [SPACE / ESC / ENTER] TO SKIP"
+horizontal_alignment = 2
+
+[node name="SkipMobileBtn" type="Button" parent="CutsceneCanvas/SafeAreaMargin/UIRoot/SkipContainer"]
+visible = false
+custom_minimum_size = Vector2(240, 68)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "HOLD TO SKIP"
+
+[node name="FadeRect" type="ColorRect" parent="CutsceneCanvas"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.027, 0.039, 1)

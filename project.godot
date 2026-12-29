@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="AISLE ZERO"
-run/main_scene="res://scenes/main_menu.tscn"
+run/main_scene="res://scenes/cutscene/engine_intro_cutscene.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://assets/branding/aisle_zero_icon.png"
 config/windows_native_icon="res://assets/branding/aisle_zero.ico"
@@ -183,7 +183,7 @@ common/max_physics_steps_per_frame=4
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 rendering_device/pipeline_cache/enable=true
-rendering_device/vsync/swapchain_image_count=2
+rendering_device/vsync/swapchain_image_count=3
 occlusion_culling/use_occlusion_culling=true
 lights_and_shadows/positional_shadow/atlas_size=2048
 lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=2
@@ -191,5 +191,8 @@ lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv=2
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
 lights_and_shadows/multi_bounce_occlusion/enabled=false
 anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/use_taa=false
+anti_aliasing/quality/use_debanding=false
+viewport/hdr_2d=false
 environment/volumetric_fog/volume_size=32
 environment/volumetric_fog/volume_depth=32

@@ -864,6 +864,85 @@ def gen_ui_horror_press() -> list[float]:
     return out
 
 
+def gen_elevator_shaft_rumble() -> list[float]:
+    dur = 2.5
+    n = int(SAMPLE_RATE * dur)
+    xf = int(SAMPLE_RATE * 0.25)
+    rng = random.Random(470101)
+    lp = 0.0
+    raw: list[float] = []
+    for i in range(n + xf):
+        t = i / SAMPLE_RATE
+        winch = (
+            math.sin(2.0 * math.pi * 46.0 * t) * 0.52
+            + math.sin(2.0 * math.pi * 92.0 * t) * 0.24
+            + math.sin(2.0 * math.pi * 138.0 * t) * 0.08
+        )
+        mod = 0.82 + 0.18 * math.sin(2.0 * math.pi * 1.6 * t)
+        lp = lp * 0.91 + rng.uniform(-1.0, 1.0) * 0.09
+        raw.append(math.tanh((winch * mod + lp * 0.55) * 1.15))
+    out: list[float] = []
+    for i in range(n):
+        if i < xf:
+            a = i / xf
+            out.append(raw[n + i] * (1.0 - a) + raw[i] * a)
+        else:
+            out.append(raw[i])
+    return out
+
+
+def gen_elevator_cable_creak() -> list[float]:
+    dur = 0.55
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(470201)
+    phase = 0.0
+    out: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        f = 340.0 + 185.0 * math.sin(2.0 * math.pi * 3.8 * t) + 60.0 * math.sin(2.0 * math.pi * 11.0 * t)
+        phase += 2.0 * math.pi * f / SAMPLE_RATE
+        env = math.sin(math.pi * min(1.0, t / dur)) ** 0.7
+        stick = 0.55 + 0.45 * math.sin(2.0 * math.pi * 23.0 * t)
+        scrape = (math.sin(phase) * 0.62 + math.sin(phase * 2.4) * 0.28 + rng.uniform(-1.0, 1.0) * 0.22) * env * stick
+        out.append(math.tanh(scrape * 1.35))
+    return out
+
+
+def gen_elevator_brake_hiss() -> list[float]:
+    dur = 1.10
+    n = int(SAMPLE_RATE * dur)
+    rng = random.Random(470301)
+    prev = 0.0
+    out: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        thud = math.exp(-t * 18.0) * (math.sin(2.0 * math.pi * 64.0 * t) * 0.90 + math.sin(2.0 * math.pi * 135.0 * t) * 0.35)
+        w = rng.uniform(-1.0, 1.0)
+        hp = w - prev * 0.82
+        prev = w
+        hiss_env = min(1.0, max(0.0, t - 0.03) / 0.05) * math.exp(-max(0.0, t - 0.08) * 3.2) if t >= 0.03 else 0.0
+        out.append(math.tanh((thud + hp * hiss_env * 0.68) * 1.4))
+    return out
+
+
+def gen_elevator_floor_chime() -> list[float]:
+    dur = 0.38
+    n = int(SAMPLE_RATE * dur)
+    out: list[float] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        s = 0.0
+        if t < 0.19:
+            e = min(1.0, t / 0.008) * math.exp(-t * 11.0)
+            s += (math.sin(2.0 * math.pi * 640.0 * t) * 0.78 + math.sin(2.0 * math.pi * 1280.0 * t) * 0.20) * e
+        else:
+            dt = t - 0.19
+            e = min(1.0, dt / 0.008) * math.exp(-dt * 12.0)
+            s += (math.sin(2.0 * math.pi * 480.0 * dt) * 0.80 + math.sin(2.0 * math.pi * 960.0 * dt) * 0.18) * e
+        out.append(math.tanh(s * 1.15))
+    return out
+
+
 def main() -> None:
     assets: dict[str, list[float]] = {
         "ambient_hum.wav": gen_ambient_hum(),
@@ -913,6 +992,10 @@ def main() -> None:
         "vent_crawl_grate.wav": gen_vent_crawl_grate(),
         "ui_horror_hover.wav": gen_ui_horror_hover(),
         "ui_horror_press.wav": gen_ui_horror_press(),
+        "elevator_shaft_rumble.wav": gen_elevator_shaft_rumble(),
+        "elevator_cable_creak.wav": gen_elevator_cable_creak(),
+        "elevator_brake_hiss.wav": gen_elevator_brake_hiss(),
+        "elevator_floor_chime.wav": gen_elevator_floor_chime(),
     }
     for name, samples in assets.items():
         write_wav(name, samples)

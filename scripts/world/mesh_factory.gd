@@ -2177,3 +2177,154 @@ static func create_sentinel_drone() -> Node3D:
 	root.add_child(spot)
 
 	return root
+
+
+static func create_freight_elevator_cab() -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.name = "CabGeometry"
+
+	# Interior: 2.80 m (X:-1.4..+1.4) x 2.70 m (Y:0.0..2.70) x 2.80 m (Z:-1.4..+1.4)
+	# Front wall Z=-1.35 has clear window opening X=-1.10..+1.10, Y=0.90..2.30
+	# Two thin mullions strictly at X=±0.88 leaving X=-0.85..+0.85 unobstructed!
+	var steel_parts: Array[Dictionary] = [
+		# Floor slab & ceiling slab
+		{"pos": Vector3(0.0, -0.05, 0.0), "size": Vector3(2.90, 0.10, 2.90)},
+		{"pos": Vector3(0.0, 2.75, 0.0), "size": Vector3(2.90, 0.10, 2.90)},
+		# Back, left, right solid walls
+		{"pos": Vector3(0.0, 1.35, 1.39), "size": Vector3(2.90, 2.70, 0.08)},
+		{"pos": Vector3(-1.39, 1.35, 0.0), "size": Vector3(0.08, 2.70, 2.86)},
+		{"pos": Vector3(1.39, 1.35, 0.0), "size": Vector3(0.08, 2.70, 2.86)},
+		# Front wall framing around window X=-1.10..+1.10, Y=0.90..2.30
+		{"pos": Vector3(0.0, 0.45, -1.35), "size": Vector3(2.86, 0.90, 0.08)},
+		{"pos": Vector3(0.0, 2.50, -1.35), "size": Vector3(2.86, 0.40, 0.08)},
+		{"pos": Vector3(-1.25, 1.60, -1.35), "size": Vector3(0.30, 1.40, 0.08)},
+		{"pos": Vector3(1.25, 1.60, -1.35), "size": Vector3(0.30, 1.40, 0.08)},
+		# Side window mullions at X = -0.88 and +0.88 (center 1.76 m open!)
+		{"pos": Vector3(-0.88, 1.60, -1.33), "size": Vector3(0.045, 1.42, 0.05)},
+		{"pos": Vector3(0.88, 1.60, -1.33), "size": Vector3(0.045, 1.42, 0.05)},
+		# Window horizontal sill & header trim + button panel + lamp cage
+		{"pos": Vector3(0.0, 0.91, -1.32), "size": Vector3(2.24, 0.05, 0.11)},
+		{"pos": Vector3(0.0, 2.29, -1.32), "size": Vector3(2.24, 0.05, 0.11)},
+		{"pos": Vector3(1.08, 1.32, -1.26), "size": Vector3(0.22, 0.42, 0.08)},
+		{"pos": Vector3(0.0, 2.66, 0.0), "size": Vector3(0.68, 0.08, 0.34)},
+	]
+	var hazard_parts: Array[Dictionary] = [
+		{"pos": Vector3(0.0, 0.06, -1.30), "size": Vector3(2.74, 0.12, 0.04)},
+		{"pos": Vector3(-1.33, 0.06, 0.0), "size": Vector3(0.04, 0.12, 2.74)},
+		{"pos": Vector3(1.33, 0.06, 0.0), "size": Vector3(0.04, 0.12, 2.74)},
+	]
+	var amber_parts: Array[Dictionary] = [
+		{"pos": Vector3(1.08, 1.43, -1.215), "size": Vector3(0.06, 0.03, 0.02)},
+		{"pos": Vector3(0.0, 2.61, 0.0), "size": Vector3(0.56, 0.03, 0.20)},
+	]
+	var shell_mi: MeshInstance3D = _make_multi_mi(root, [
+		{"parts": steel_parts, "mat": "dark_steel_trim"},
+		{"parts": hazard_parts, "mat": "hazard_yellow_black"},
+		{"parts": amber_parts, "mat": "emissive_amber"},
+	], "CabShellMesh")
+	shell_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Thin smudged glass pane (alpha 0.12, never blurs/blocks view, no shadows)
+	var glass_mi: MeshInstance3D = MeshInstance3D.new()
+	glass_mi.name = "CabGlass"
+	var gbox: BoxMesh = BoxMesh.new()
+	gbox.size = Vector3(2.20, 1.40, 0.015)
+	glass_mi.mesh = gbox
+	glass_mi.position = Vector3(0.0, 1.60, -1.35)
+	var gmat: StandardMaterial3D = StandardMaterial3D.new()
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.albedo_color = Color(0.62, 0.72, 0.78, 0.12)
+	gmat.roughness = 0.18
+	gmat.metallic = 0.12
+	gmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass_mi.material_override = gmat
+	glass_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(glass_mi)
+
+	# Layer 1 colliders ONLY on solid front framing & side mullions (window center X=-0.85..+0.85 is OPEN for RayCast!)
+	var col_body: StaticBody3D = StaticBody3D.new()
+	col_body.name = "CabSolidCollider"
+	col_body.collision_layer = 1
+	col_body.collision_mask = 0
+	var col_defs: Array[Array] = [
+		[Vector3(0.0, 0.45, -1.35), Vector3(2.86, 0.90, 0.08)],
+		[Vector3(0.0, 2.50, -1.35), Vector3(2.86, 0.40, 0.08)],
+		[Vector3(-1.25, 1.60, -1.35), Vector3(0.30, 1.40, 0.08)],
+		[Vector3(1.25, 1.60, -1.35), Vector3(0.30, 1.40, 0.08)],
+		[Vector3(-0.88, 1.60, -1.33), Vector3(0.045, 1.42, 0.05)],
+		[Vector3(0.88, 1.60, -1.33), Vector3(0.045, 1.42, 0.05)],
+	]
+	for cd: Array in col_defs:
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		var bs: BoxShape3D = BoxShape3D.new()
+		bs.size = cd[1] as Vector3
+		cs.shape = bs
+		cs.position = cd[0] as Vector3
+		col_body.add_child(cs)
+	root.add_child(col_body)
+	return root
+
+
+static func create_shaft_segment(label_text: String, open_front: bool) -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.name = "ShaftSegment_" + label_text.replace(" ", "_")
+
+	var wall_parts: Array[Dictionary] = [
+		# Left, right, back concrete shaft walls (3.30 x 4.80 x 3.30)
+		{"pos": Vector3(-1.65, 2.40, 0.0), "size": Vector3(0.24, 4.80, 3.30)},
+		{"pos": Vector3(1.65, 2.40, 0.0), "size": Vector3(0.24, 4.80, 3.30)},
+		{"pos": Vector3(0.0, 2.40, 1.65), "size": Vector3(3.54, 4.80, 0.24)},
+	]
+	var rail_parts: Array[Dictionary] = [
+		# Vertical steel guide rails + horizontal crossbeams
+		{"pos": Vector3(-1.50, 2.40, -0.45), "size": Vector3(0.09, 4.80, 0.12)},
+		{"pos": Vector3(1.50, 2.40, -0.45), "size": Vector3(0.09, 4.80, 0.12)},
+		{"pos": Vector3(0.0, 0.18, -1.56), "size": Vector3(3.30, 0.14, 0.14)},
+		{"pos": Vector3(0.0, 4.62, -1.56), "size": Vector3(3.30, 0.14, 0.14)},
+	]
+
+	var col_body: StaticBody3D = StaticBody3D.new()
+	col_body.name = "ShaftCollider"
+	col_body.collision_layer = 1
+	col_body.collision_mask = 0
+
+	if open_front:
+		# SUB-LEVEL 09: open viewing portal X = -2.20..+2.20, Y = 0.0..3.60 on Z = -1.65
+		wall_parts.append({"pos": Vector3(0.0, 4.20, -1.65), "size": Vector3(4.80, 1.20, 0.24)})
+		wall_parts.append({"pos": Vector3(-2.45, 2.40, -1.65), "size": Vector3(0.50, 4.80, 0.24)})
+		wall_parts.append({"pos": Vector3(2.45, 2.40, -1.65), "size": Vector3(0.50, 4.80, 0.24)})
+		var lintel_cs: CollisionShape3D = CollisionShape3D.new()
+		var lintel_bs: BoxShape3D = BoxShape3D.new()
+		lintel_bs.size = Vector3(4.80, 1.20, 0.24)
+		lintel_cs.shape = lintel_bs
+		lintel_cs.position = Vector3(0.0, 4.20, -1.65)
+		col_body.add_child(lintel_cs)
+	else:
+		# Solid front concrete wall with floor stencil label
+		wall_parts.append({"pos": Vector3(0.0, 2.40, -1.65), "size": Vector3(3.54, 4.80, 0.24)})
+		rail_parts.append({"pos": Vector3(0.0, 2.40, -1.54), "size": Vector3(3.16, 0.12, 0.08)})
+		var fw_cs: CollisionShape3D = CollisionShape3D.new()
+		var fw_bs: BoxShape3D = BoxShape3D.new()
+		fw_bs.size = Vector3(3.54, 4.80, 0.24)
+		fw_cs.shape = fw_bs
+		fw_cs.position = Vector3(0.0, 2.40, -1.65)
+		col_body.add_child(fw_cs)
+
+		var lbl: Label3D = Label3D.new()
+		lbl.name = "FloorStencil"
+		lbl.text = label_text
+		lbl.font_size = 76
+		lbl.pixel_size = 0.0085
+		lbl.position = Vector3(0.0, 2.05, -1.51)
+		lbl.modulate = Color("#d99b26")
+		lbl.outline_modulate = Color(0.03, 0.04, 0.06)
+		lbl.outline_size = 10
+		root.add_child(lbl)
+
+	var seg_mi: MeshInstance3D = _make_multi_mi(root, [
+		{"parts": wall_parts, "mat": "concrete_wall"},
+		{"parts": rail_parts, "mat": "dark_steel_trim"},
+	], "ShaftMesh")
+	seg_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(col_body)
+	return root

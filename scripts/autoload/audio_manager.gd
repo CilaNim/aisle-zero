@@ -48,6 +48,10 @@ const SOUND_NAMES: Array[String] = [
 	"vent_crawl_grate",
 	"ui_horror_hover",
 	"ui_horror_press",
+	"elevator_shaft_rumble",
+	"elevator_cable_creak",
+	"elevator_brake_hiss",
+	"elevator_floor_chime",
 ]
 
 const OCCLUDED_SFX_NAMES: Array[String] = [
@@ -151,7 +155,7 @@ func _build_pools() -> void:
 func _load_all_streams() -> void:
 	for sound_name: String in SOUND_NAMES:
 		var path: String = "res://assets/audio/%s.wav" % sound_name
-		var should_loop: bool = (sound_name == "ambient_hum" or sound_name == "drone_hum")
+		var should_loop: bool = (sound_name == "ambient_hum" or sound_name == "drone_hum" or sound_name == "elevator_shaft_rumble")
 		var stream: AudioStream = _load_wav_stream(path, should_loop)
 		if stream != null:
 			_streams[sound_name] = stream
@@ -319,3 +323,12 @@ func set_master_volume(linear_val: float) -> void:
 	else:
 		AudioServer.set_bus_mute(bus_idx, false)
 		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(clamped))
+
+
+func set_mobile_reverb_enabled(enabled: bool) -> void:
+	var wh_idx: int = AudioServer.get_bus_index("WarehouseSFX")
+	if wh_idx >= 0 and AudioServer.get_bus_effect_count(wh_idx) > 0:
+		AudioServer.set_bus_effect_enabled(wh_idx, 0, enabled)
+	var occ_idx: int = AudioServer.get_bus_index("OccludedSFX")
+	if occ_idx >= 0 and AudioServer.get_bus_effect_count(occ_idx) > 1:
+		AudioServer.set_bus_effect_enabled(occ_idx, 1, enabled)

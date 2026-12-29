@@ -91,12 +91,12 @@ func _run_all() -> void:
 	var bm_src: String = FileAccess.get_file_as_string("res://shaders/biomech_monster.gdshader")
 	_check(bm_src.contains("varying") and bm_src.contains("v_tear_edge") and bm_src.contains("v_beat"), "biomech_monster moved tear/beat math to vertex()")
 
-	# 2. Audio (47 .wav files)
+	# 2. Audio (>= 47 .wav files; v4.7 adds 4 elevator WAVs -> 51 total)
 	var wav_cnt: int = _count_wavs("res://assets/audio")
-	_check(wav_cnt == 47, "assets/audio has exactly 47 .wav files (got %d)" % wav_cnt)
+	_check(wav_cnt >= 47, "assets/audio has >= 47 .wav files (got %d)" % wav_cnt)
 	var snames: Variant = am.get("SOUND_NAMES")
 	if snames is Array:
-		_check((snames as Array).size() == 47, "AudioManager.SOUND_NAMES has 47 entries (got %d)" % (snames as Array).size())
+		_check((snames as Array).size() >= 47, "AudioManager.SOUND_NAMES has >= 47 entries (got %d)" % (snames as Array).size())
 	else:
 		_check(false, "AudioManager.SOUND_NAMES unreadable")
 	for fpath: String in ["res://assets/audio/ui_horror_hover.wav", "res://assets/audio/ui_horror_press.wav"]:

@@ -123,6 +123,9 @@ signal back_button_pressed()
 signal touch_layout_changed()
 
 var current_state: GameState = GameState.MENU
+var skip_launch_cutscene: bool = false
+var launch_cutscene_played_this_run: bool = false
+var intro_cutscene_replay_mode: bool = false
 var mobile_preview_mode: bool = false
 var touch_sensitivity: float = 0.45
 var touch_controls_scale: float = 1.0
@@ -132,6 +135,7 @@ var touch_buttons_opacity: float = 0.65
 var gyro_aim: bool = false
 var mobile_fps_limit: int = 60
 var dynamic_res_enabled: bool = true
+var detailed_perf_overlay: bool = false
 var first_launch_mobile_init: bool = false
 var current_difficulty: DifficultyPreset = DifficultyPreset.STANDARD
 var shift_level: int = 1
@@ -218,13 +222,18 @@ func set_mobile_settings(sens: float, ctrl_scale: float, gyro: bool, fps_cap: in
 	touch_sensitivity = clampf(sens, 0.15, 1.40)
 	touch_controls_scale = clampf(ctrl_scale, 0.65, 1.55)
 	gyro_aim = gyro
-	mobile_fps_limit = 30 if fps_cap == 30 else 60
+	mobile_fps_limit = 30 if fps_cap <= 30 else (120 if fps_cap >= 120 else 60)
 	if is_mobile_platform():
 		settings["fps_limit"] = mobile_fps_limit
 		Engine.max_fps = mobile_fps_limit
 	save_settings()
 	touch_layout_changed.emit()
 	mobile_ui_mode_changed.emit(is_mobile_ui())
+
+
+func set_detailed_perf_overlay(enabled: bool) -> void:
+	detailed_perf_overlay = enabled
+	save_settings()
 
 
 func set_touch_layout(ctrl_scale: float, joy_scale: float, act_scale: float, opacity: float) -> void:
@@ -329,6 +338,7 @@ func load_settings() -> void:
 	settings["fov"] = clampf(float(cfg.get_value("settings", "fov", 78.0)), 70.0, 95.0)
 	settings["crt_enabled"] = bool(cfg.get_value("settings", "crt_enabled", true))
 	settings["assist_enabled"] = bool(cfg.get_value("settings", "assist_enabled", false))
+	skip_launch_cutscene = bool(cfg.get_value("settings", "skip_launch_cutscene", false))
 	settings["window_mode"] = clampi(int(cfg.get_value("display", "window_mode", 0)), 0, 2)
 	var saved_res: String = str(cfg.get_value("display", "resolution", "1920x1080"))
 	settings["resolution"] = saved_res if (saved_res in RESOLUTIONS) else "1920x1080"
@@ -339,6 +349,7 @@ func load_settings() -> void:
 	var saved_fps: int = int(cfg.get_value("display", "fps_limit", 60))
 	settings["fps_limit"] = saved_fps if (saved_fps == 60 or saved_fps == 120 or saved_fps == 0) else 60
 	settings["show_fps"] = bool(cfg.get_value("display", "show_fps", false))
+	detailed_perf_overlay = bool(cfg.get_value("display", "detailed_perf_overlay", false))
 	var saved_diff: int = int(cfg.get_value("settings", "difficulty_preset", int(DifficultyPreset.STANDARD)))
 	current_difficulty = clampi(saved_diff, int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
 	first_shift_completed = bool(cfg.get_value("progress", "first_shift_completed", false))
@@ -381,7 +392,7 @@ func load_settings() -> void:
 	touch_buttons_opacity = clampf(float(cfg.get_value("mobile", "touch_buttons_opacity", 0.65)), 0.30, 0.95)
 	gyro_aim = bool(cfg.get_value("mobile", "gyro_aim", false))
 	var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
-	mobile_fps_limit = 30 if m_fps == 30 else 60
+	mobile_fps_limit = 30 if m_fps <= 30 else (120 if m_fps >= 120 else 60)
 	dynamic_res_enabled = bool(cfg.get_value("mobile", "dynamic_res_enabled", true))
 
 
@@ -392,6 +403,7 @@ func save_settings() -> void:
 	cfg.set_value("settings", "fov", float(settings.get("fov", 78.0)))
 	cfg.set_value("settings", "crt_enabled", bool(settings.get("crt_enabled", true)))
 	cfg.set_value("settings", "assist_enabled", bool(settings.get("assist_enabled", false)))
+	cfg.set_value("settings", "skip_launch_cutscene", skip_launch_cutscene)
 	cfg.set_value("settings", "difficulty_preset", int(current_difficulty))
 	cfg.set_value("display", "window_mode", int(settings.get("window_mode", 0)))
 	cfg.set_value("display", "resolution", str(settings.get("resolution", "1920x1080")))
@@ -401,6 +413,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "graphics_quality", int(settings.get("graphics_quality", 1)))
 	cfg.set_value("display", "fps_limit", int(settings.get("fps_limit", 60)))
 	cfg.set_value("display", "show_fps", bool(settings.get("show_fps", false)))
+	cfg.set_value("display", "detailed_perf_overlay", detailed_perf_overlay)
 	cfg.set_value("progress", "first_shift_completed", first_shift_completed)
 	cfg.set_value("progress", "best_shift_completed", best_shift_completed)
 	cfg.set_value("progress", "max_unlocked_shift", max_unlocked_shift)
@@ -656,7 +669,7 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 	Engine.max_fps = fps_cap
 
 	var desktop_scales: Array[float] = [0.75, 0.85, 1.0]
-	var mobile_scales: Array[float] = [0.65, 0.78, 0.90]
+	var mobile_scales: Array[float] = [0.60, 0.72, 0.88]
 	var r_scale: float = mobile_scales[q] if mobile_profile else clampf(float(settings.get("render_scale", desktop_scales[q])), 0.75, 1.0)
 	var renderer: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "mobile"))
 	var is_forward_plus: bool = (renderer == "forward_plus")
@@ -667,19 +680,26 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 		else:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (q == 2 and not is_mobile_platform()) else Viewport.SCREEN_SPACE_AA_DISABLED
 		if mobile_profile:
-			vp.positional_shadow_atlas_size = 2048 if q == 2 else 1024
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			vp.use_taa = false
+			vp.use_debanding = false
+			vp.use_hdr_2d = false
+			vp.positional_shadow_atlas_size = 1024 if q == 2 else 512
 		else:
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (q == 2 and not is_mobile_platform()) else Viewport.SCREEN_SPACE_AA_DISABLED
 			vp.positional_shadow_atlas_size = 1024 if q == 0 else 2048
 
-	# Mobile PCF5 shadow filter on MEDIUM (nearly 2x faster than PCF13 on Adreno/Mali/Apple)
+	# Mobile LOW disables shadows completely; MEDIUM uses fast HARD/PCF5 shadows
 	if q == 0:
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 	elif mobile_profile and q == 1:
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
 	else:
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+
+	AudioManager.set_mobile_reverb_enabled(not (mobile_profile and q == 0))
 
 	ProceduralMaterials.set_normal_maps_enabled(q != 0)
 	ProceduralMaterials.set_high_detail(q >= 1)
@@ -705,11 +725,15 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 		lighting_ctrl.call("apply_graphics_quality", q)
 
 	if crt_mat != null:
+		crt_mat.shader = SharedVisualProfile.get_crt_shader(mobile_profile, q)
 		crt_mat.set_shader_parameter("fast_mode", (q == 0) or (mobile_profile and q <= 1))
 
 	if get_tree() != null:
-		if get_tree().current_scene != null:
-			_set_reflection_probes_visible(get_tree().current_scene, q >= 1)
+		var probe_root: Node = get_tree().current_scene
+		if probe_root == null and world_env != null:
+			probe_root = world_env.get_parent()
+		if probe_root != null:
+			_set_reflection_probes_visible(probe_root, q >= 1)
 		var max_particles: int = 8 if q == 0 else (12 if (mobile_profile and q == 1) else (16 if q == 1 else 24))
 		for n: Node in get_tree().get_nodes_in_group("decor_particles"):
 			if n is GPUParticles3D:
@@ -740,6 +764,13 @@ func apply_display_settings() -> void:
 	Engine.max_fps = int(settings.get("fps_limit", 60))
 
 	if DisplayServer.get_name() == "headless":
+		display_settings_applied.emit()
+		return
+
+	if is_mobile_platform():
+		# Disable Vulkan FIFO VSync on 120 Hz mobile displays to prevent 120/3 = 40 FPS lock; pace via Engine.max_fps
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = mobile_fps_limit
 		display_settings_applied.emit()
 		return
 
@@ -892,6 +923,25 @@ func set_assist_enabled(enabled: bool) -> void:
 	settings["assist_enabled"] = enabled
 	save_settings()
 	assist_setting_changed.emit(is_assist_active())
+
+
+func has_cli_skip_intro() -> bool:
+	return ("--skip-intro" in OS.get_cmdline_args()) or ("--skip-intro" in OS.get_cmdline_user_args())
+
+
+func should_auto_play_launch_cutscene() -> bool:
+	return intro_cutscene_replay_mode or (not launch_cutscene_played_this_run and not skip_launch_cutscene and not has_cli_skip_intro())
+
+
+func set_skip_launch_cutscene(enabled: bool) -> void:
+	skip_launch_cutscene = enabled
+	save_settings()
+
+
+func replay_launch_cutscene() -> void:
+	intro_cutscene_replay_mode = true
+	set_cursor_captured_safe(false)
+	get_tree().change_scene_to_file("res://scenes/cutscene/engine_intro_cutscene.tscn")
 
 
 func start_shift(target_shift: int) -> void:

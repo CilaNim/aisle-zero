@@ -105,6 +105,16 @@ func get_mic_threshold() -> float:
 func _process(delta: float) -> void:
 	if _voice_noise_cd > 0.0:
 		_voice_noise_cd = maxf(0.0, _voice_noise_cd - delta)
+	if get_mic_mode() == MODE_OFF:
+		if _mic_player != null and not _mic_player.stream_paused:
+			_mic_player.stream_paused = true
+		if current_mic_level > 0.0 or is_transmitting:
+			current_mic_level = 0.0
+			is_transmitting = false
+			mic_level_updated.emit(0.0, false)
+		return
+	elif _mic_player != null and _mic_player.stream_paused:
+		_mic_player.stream_paused = false
 	_poll_timer -= delta
 	if _poll_timer > 0.0:
 		return

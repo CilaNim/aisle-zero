@@ -92,7 +92,8 @@ if (Test-Path $BuildDir) {
 }
 New-Item -ItemType Directory -Force -Path $BuildDir | Out-Null
 
-$ExportFlag = if ($DebugBuild) { "--export-debug" } else { "--export-release" }
+$ExportFlag = "--export-release"
+Write-Output "BUILD_MODE=RELEASE ($ExportFlag)"
 $p = Start-Process -FilePath $GodotExe -ArgumentList "--headless", "--path", "`"$ProjectDir`"", $ExportFlag, "`"Android`"", "`"build/android/AISLE_ZERO_arm64.apk`"" -Wait -PassThru -NoNewWindow
 if ($p.ExitCode -ne 0 -or -not (Test-Path $OutApk)) {
     Write-Output "ANDROID_EXPORT_FAILED: ExitCode=$($p.ExitCode)"

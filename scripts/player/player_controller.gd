@@ -297,9 +297,10 @@ func _on_upgrades_changed() -> void:
 func apply_graphics_quality(quality: int) -> void:
 	var mobile: bool = GameManager.is_mobile_ui()
 	if camera != null:
-		camera.far = (30.0 if quality == 0 else 36.0) if mobile else 75.0
+		camera.far = (28.0 if quality == 0 else 36.0) if mobile else 75.0
 	if flashlight != null:
-		flashlight.shadow_contact_shadows_allow = (quality == 2)
+		flashlight.shadow_enabled = not (mobile and quality == 0)
+		flashlight.shadow_contact_shadows_allow = (quality == 2 and not mobile)
 	if _dust_particles != null:
 		if quality <= 0:
 			_dust_particles.emitting = false
