@@ -86,11 +86,11 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.6, 0, -6.4)
 [node name="CutsceneAudio" type="Node" parent="."]
 
 [node name="ElevatorRumblePlayer" type="AudioStreamPlayer" parent="CutsceneAudio"]
-bus = &"WarehouseSFX"
-volume_db = -6.0
+bus = &"SFXClean"
+volume_db = -5.5
 
 [node name="ElevatorFxPlayer" type="AudioStreamPlayer" parent="CutsceneAudio"]
-bus = &"WarehouseSFX"
+bus = &"SFXClean"
 volume_db = -3.0
 
 [node name="VoiceOverPlayer" type="AudioStreamPlayer" parent="CutsceneAudio"]
@@ -98,9 +98,9 @@ bus = &"VoiceClean"
 volume_db = 0.0
 
 [node name="MonsterStepPlayer3D" type="AudioStreamPlayer3D" parent="Unit00Anchor"]
-bus = &"OccludedSFX"
+bus = &"SFXClean"
 volume_db = -4.0
-unit_size = 4.0
+unit_size = 4.5
 max_distance = 24.0
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]

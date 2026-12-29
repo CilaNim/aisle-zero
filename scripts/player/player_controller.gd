@@ -77,7 +77,18 @@ var _heat_beep_timer: float = 0.0
 var _heat_hb_timer: float = 0.0
 var _last_temp_warn: int = -1
 var _last_temp_emit: float = -1.0
-var _pant_player: AudioStreamPlayer = null
+var _fl_toggle_cd: float = 0.0
+var _uv_sfx_handle: int = -1
+var _uv_color_blend: float = 0.0
+var _strobe_sfx_handle: int = -1
+var _strobe_duration: float = 1.8
+var _crank_sfx_handle: int = -1
+var _flicker_sfx_timer: float = 0.0
+var _footstep_sfx_handle: int = -1
+var _footstep_sfx_slot: String = ""
+var _pant_sfx_handle: int = -1
+var _capture_duration: float = 1.35
+var _kill_sfx_handle: int = -1
 
 # Multiplayer synchronized state
 var peer_id: int = 1
@@ -291,12 +302,6 @@ func _ready() -> void:
 	_floor_bounce_light.distance_fade_length = 6.0
 	add_child(_floor_bounce_light)
 	_create_dust_particles()
-	_pant_player = AudioStreamPlayer.new()
-	_pant_player.name = "PantPlayer"
-	_pant_player.bus = "Master"
-	_pant_player.volume_db = -14.0
-	_pant_player.stream = AudioManager.get_stream("player_sprint_pant_loop")
-	add_child(_pant_player)
 	_beam_ray_query.collision_mask = 1
 	_beam_ray_query.exclude = [get_rid()]
 	_bounce_ray_query.collision_mask = 1
@@ -361,12 +366,40 @@ func is_holding_interaction() -> bool:
 	return _active_hold_target != null
 
 
+func _exit_tree() -> void:
+	_stop_all_player_sfx(true)
+
+
+func _stop_all_player_sfx(include_kill: bool = false) -> void:
+	if _footstep_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_footstep_sfx_handle, 0.04)
+		_footstep_sfx_handle = -1
+		_footstep_sfx_slot = ""
+	if _pant_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_pant_sfx_handle, 0.08)
+		_pant_sfx_handle = -1
+	if _crank_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_crank_sfx_handle, 0.04)
+		_crank_sfx_handle = -1
+	if _uv_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_uv_sfx_handle, 0.04)
+		_uv_sfx_handle = -1
+	if _strobe_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_strobe_sfx_handle, 0.04)
+		_strobe_sfx_handle = -1
+	if include_kill and _kill_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_kill_sfx_handle, 0.04)
+		_kill_sfx_handle = -1
+
+
 func _on_state_changed(_new_state: GameManager.GameState) -> void:
-	if _new_state != GameManager.GameState.PLAYING and _active_hold_target != null:
-		if _active_hold_target.has_method("interact_release"):
-			_active_hold_target.call("interact_release", self)
-		_active_hold_target = null
-		_emit_hold_progress(-1.0)
+	if _new_state != GameManager.GameState.PLAYING:
+		_stop_all_player_sfx(_new_state != GameManager.GameState.JUMPSCARE)
+		if _active_hold_target != null:
+			if _active_hold_target.has_method("interact_release"):
+				_active_hold_target.call("interact_release", self)
+			_active_hold_target = null
+			_emit_hold_progress(-1.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -442,6 +475,8 @@ func _process(delta: float) -> void:
 		return
 	if not net_is_alive and not _capture_active:
 		return
+	if _fl_toggle_cd > 0.0:
+		_fl_toggle_cd = maxf(0.0, _fl_toggle_cd - delta)
 	if _eye_contact_cooldown > 0.0:
 		_eye_contact_cooldown = maxf(0.0, _eye_contact_cooldown - delta)
 	if _chill_timer > 0.0:
@@ -735,6 +770,7 @@ func _update_crouch_shape(delta: float, crouch: bool) -> void:
 
 func _update_locomotion_camera(delta: float) -> void:
 	if _current_locker != null or GameManager.current_state != GameManager.GameState.PLAYING:
+		_stop_continuous_footsteps()
 		camera.position = camera.position.lerp(Vector3.ZERO, minf(1.0, delta * 14.0))
 		_cam_roll = lerpf(_cam_roll, 0.0, minf(1.0, delta * 14.0))
 		_crouch_nod = lerpf(_crouch_nod, 0.0, minf(1.0, delta * 14.0))
@@ -753,6 +789,7 @@ func _update_locomotion_camera(delta: float) -> void:
 	var target_bob_y: float = 0.0
 	var forward_lean: float = 0.0
 	if _is_moving_now and _horiz_speed > 0.25 and is_on_floor():
+		_update_continuous_footsteps(_is_sprinting_now)
 		var freq: float = 6.2 if _is_sprinting_now else (3.6 if is_crouching else (4.1 if _carried_crate != null else 4.9))
 		var amp: float = 0.068 if _is_sprinting_now else (0.018 if is_crouching else (0.046 if _carried_crate != null else 0.036))
 		_bob_phase += delta * freq * clampf(_horiz_speed / (SPEED_WALK if not _is_sprinting_now else SPEED_SPRINT), 0.45, 1.25)
@@ -763,13 +800,19 @@ func _update_locomotion_camera(delta: float) -> void:
 		target_bob_x = cos(_bob_phase) * amp * 0.48
 		if _is_sprinting_now:
 			forward_lean = deg_to_rad(-1.6)
-		# Sync footstep strictly at downward heel-strike trough
+		# Sync footstep noise strictly at downward heel-strike trough
 		if _bob_prev_sin >= -0.78 and v_wave < -0.78 and _bob_step_cooldown <= 0.0:
-			_bob_step_cooldown = 0.18
+			var surf_cd: String = _get_surface_footstep_slot(StealthVisibility.get_floor_surface(global_position))
+			if AudioManager.is_sfx_continuous(surf_cd):
+				_bob_step_cooldown = 0.24 if _is_sprinting_now else (0.48 if is_crouching else 0.36)
+			else:
+				var d_step: float = AudioManager.get_sfx_duration(surf_cd, 0.24)
+				_bob_step_cooldown = maxf(0.18, d_step * (0.72 if _is_sprinting_now else 1.0))
 			_emit_footstep(_is_sprinting_now)
 		_bob_prev_sin = v_wave
 		_fl_bob_offset = Vector3(cos(_bob_phase - 0.35) * amp * 0.55, sin((_bob_phase - 0.35) * 2.0) * amp * 0.60, 0.0)
 	else:
+		_stop_continuous_footsteps()
 		# Subtle idle breathing (0.28 Hz) + fatigued heavy sway when stamina < 30
 		var fatigued: float = clampf((30.0 - stamina) / 30.0, 0.0, 1.0)
 		var breath_hz: float = lerpf(0.28, 0.92, fatigued)
@@ -917,47 +960,92 @@ func apply_cryo_cooling(duration: float = 25.0) -> void:
 	temperature_updated.emit(player_temp_c, 0)
 
 
-func _tick_pant_audio() -> void:
-	if _pant_player == null or _pant_player.stream == null or DisplayServer.get_name() == "headless":
+func _get_surface_footstep_slot(surf: String) -> String:
+	if surf == "metal_grate":
+		return "player_run_grate"
+	if surf == "rubber_mat":
+		return "player_run_rubber"
+	return "player_run_concrete"
+
+
+func _stop_continuous_footsteps() -> void:
+	if _footstep_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_footstep_sfx_handle, 0.06)
+		_footstep_sfx_handle = -1
+		_footstep_sfx_slot = ""
+
+
+func _update_continuous_footsteps(sprinting: bool) -> void:
+	var surf: String = StealthVisibility.get_floor_surface(global_position)
+	var slot: String = _get_surface_footstep_slot(surf)
+	if not AudioManager.is_sfx_continuous(slot):
+		_stop_continuous_footsteps()
 		return
-	var should_pant: bool = (stamina < 30.0 or player_temp_c >= 39.8) and GameManager.current_state == GameManager.GameState.PLAYING and _current_locker == null
+	var surf_db: float = 1.5 if surf == "metal_grate" else (-3.0 if surf == "rubber_mat" else 0.0)
+	var target_db: float = (-14.0 if is_crouching else (-1.5 if sprinting else -7.5)) + surf_db
+	if _footstep_sfx_slot != slot or _footstep_sfx_handle == -1 or not AudioManager.is_managed_sfx_playing(_footstep_sfx_handle):
+		if _footstep_sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_footstep_sfx_handle, 0.04)
+		_footstep_sfx_slot = slot
+		_footstep_sfx_handle = AudioManager.play_managed_sfx(slot, Vector3.ZERO, true, true, target_db)
+	else:
+		AudioManager.set_managed_sfx_volume(_footstep_sfx_handle, target_db)
+
+
+func _tick_pant_audio() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var should_pant: bool = (stamina < 35.0 or player_temp_c >= 39.8) and GameManager.current_state == GameManager.GameState.PLAYING and _current_locker == null
 	if should_pant:
-		if not _pant_player.playing:
-			_pant_player.play()
-		_pant_player.volume_db = -8.0 if player_temp_c >= 41.2 else -14.0
-	elif _pant_player.playing:
-		_pant_player.stop()
+		var target_db: float = -7.5 if player_temp_c >= 41.2 else -13.0
+		if _pant_sfx_handle == -1 or not AudioManager.is_managed_sfx_playing(_pant_sfx_handle):
+			_pant_sfx_handle = AudioManager.play_managed_sfx("player_sprint_pant", Vector3.ZERO, true, true, target_db)
+		else:
+			AudioManager.set_managed_sfx_volume(_pant_sfx_handle, target_db)
+	elif _pant_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_pant_sfx_handle, 0.15)
+		_pant_sfx_handle = -1
 
 
 func _emit_footstep(sprinting: bool) -> void:
 	var surf: String = StealthVisibility.get_floor_surface(global_position)
-	var prefix: String = "player_run_grate" if surf == "metal_grate" else ("player_run_rubber" if surf == "rubber_mat" else "player_run_concrete")
-	var vcount: int = 2 if (surf == "metal_grate" or surf == "rubber_mat") else 3
+	var slot: String = _get_surface_footstep_slot(surf)
 	var surf_mult: float = 1.35 if surf == "metal_grate" else (0.70 if surf == "rubber_mat" else 1.00)
 	var surf_db: float = 1.5 if surf == "metal_grate" else (-3.0 if surf == "rubber_mat" else 0.0)
+	var play_discrete: bool = not AudioManager.is_sfx_continuous(slot)
+	var vcount: int = 2 if (surf == "metal_grate" or surf == "rubber_mat") else 3
 	if is_crouching:
-		AudioManager.play_sfx_variant_2d(prefix, vcount, 0.07, -15.0 + surf_db)
+		if play_discrete:
+			AudioManager.play_sfx_variant_2d(slot, vcount, 0.07, -15.0 + surf_db)
 		NoiseBus.emit_noise(global_position, 1.5 * surf_mult, 12.0 * surf_mult, "player_crouch")
 	elif sprinting:
-		AudioManager.play_sfx_variant_2d(prefix, vcount, 0.09, -1.5 + surf_db)
+		if play_discrete:
+			AudioManager.play_sfx_variant_2d(slot, vcount, 0.09, -1.5 + surf_db)
 		NoiseBus.emit_noise(global_position, 16.0 * surf_mult, 75.0 * surf_mult, "player_sprint")
 	else:
 		var walk_mult: float = 0.80 if GameManager.has_upgrade("soft_insoles") else 1.0
-		AudioManager.play_sfx_variant_2d(prefix, vcount, 0.08, -7.5 + surf_db)
+		if play_discrete:
+			AudioManager.play_sfx_variant_2d(slot, vcount, 0.08, -7.5 + surf_db)
 		NoiseBus.emit_noise(global_position, 7.0 * walk_mult * surf_mult, 35.0 * surf_mult, "player_walk")
 
 
 func _toggle_flashlight() -> void:
+	if _fl_toggle_cd > 0.0:
+		return
+	_fl_toggle_cd = clampf(AudioManager.get_sfx_duration("flashlight_toggle", 0.2), 0.12, 0.40)
 	flashlight_on = not flashlight_on
 	if battery <= 0.01:
 		flashlight_on = false
-	AudioManager.play_sfx_2d("flashlight_click", -2.0, 1.0 if flashlight_on else 0.92)
+	# Single shared sound for BOTH ON and OFF at original pitch (1.0) on SFXClean
+	AudioManager.play_sfx_2d("flashlight_toggle", -2.0, 1.0)
 	NoiseBus.emit_noise(global_position, 5.0, 25.0, "flashlight")
 
 
 func toggle_uv_mode() -> void:
 	is_uv_mode = not is_uv_mode
-	AudioManager.play_sfx_2d("flashlight_click", -3.0, 1.25 if is_uv_mode else 0.90)
+	if _uv_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_uv_sfx_handle, 0.04)
+	_uv_sfx_handle = AudioManager.play_managed_sfx("flashlight_uv_toggle", Vector3.ZERO, true, false, -2.5)
 
 
 func try_flashlight_overload() -> bool:
@@ -967,9 +1055,13 @@ func try_flashlight_overload() -> bool:
 		return false
 	battery = maxf(0.0, battery - FLASH_OVERLOAD_COST)
 	overload_cooldown = FLASH_OVERLOAD_COOLDOWN
-	_overload_strobe_timer = 0.22
+	var strobe_dur: float = AudioManager.get_sfx_duration("flashlight_strobe_burst", 1.8)
+	_strobe_duration = maxf(0.22, strobe_dur)
+	_overload_strobe_timer = _strobe_duration
 	flashlight_on = true
-	AudioManager.play_sfx_2d("flash_overload", 0.5, 1.0)
+	if _strobe_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_strobe_sfx_handle, 0.04)
+	_strobe_sfx_handle = AudioManager.play_managed_sfx("flashlight_strobe_burst", Vector3.ZERO, true, false, 0.5)
 	add_camera_trauma(0.35)
 	NoiseBus.emit_noise(global_position, 16.0, 75.0, "flash_overload")
 
@@ -1003,7 +1095,7 @@ func try_flashlight_overload() -> bool:
 			_beam_ray_query.to = target_pt
 			clear = space.intersect_ray(_beam_ray_query).is_empty()
 		if clear and e3.has_method("apply_flash_stun"):
-			e3.call("apply_flash_stun", 1.8)
+			e3.call("apply_flash_stun", _strobe_duration)
 	for dr: Node in get_tree().get_nodes_in_group("sentinel_drone"):
 		if not (dr is Node3D):
 			continue
@@ -1057,18 +1149,25 @@ func _update_flashlight(delta: float) -> void:
 		_overload_strobe_timer = maxf(0.0, _overload_strobe_timer - delta)
 
 	if GameManager.current_state == GameManager.GameState.PLAYING:
-		if Input.is_action_pressed("flashlight_crank") or mobile_hold_dynamo:
+		var cranking_now: bool = (Input.is_action_pressed("flashlight_crank") or mobile_hold_dynamo) and battery < max_battery
+		if cranking_now:
 			_crank_active = true
 			_crank_phase += delta * 24.0
-			battery = minf(max_battery, battery + CRANK_RATE * delta)
+			var crank_dur: float = maxf(1.0, AudioManager.get_sfx_duration("flashlight_dynamo_crank", 3.5))
+			var eff_crank_rate: float = maxf(15.0, max_battery / crank_dur)
+			battery = minf(max_battery, battery + eff_crank_rate * delta)
+			if _crank_sfx_handle == -1 or not AudioManager.is_managed_sfx_playing(_crank_sfx_handle):
+				_crank_sfx_handle = AudioManager.play_managed_sfx("flashlight_dynamo_crank", Vector3.ZERO, true, true, -2.0)
 			_crank_noise_timer += delta
 			if _crank_noise_timer >= CRANK_NOISE_INTERVAL:
 				_crank_noise_timer -= CRANK_NOISE_INTERVAL
 				var dynamo_r: float = 9.0 if GameManager.has_upgrade("quiet_dynamo") else 14.0
-				AudioManager.play_sfx_2d("crank_charge", -3.0, _rng.randf_range(0.94, 1.06))
 				NoiseBus.emit_noise(global_position, dynamo_r, 60.0, "crank")
 		else:
 			_crank_active = false
+			if _crank_sfx_handle != -1:
+				AudioManager.stop_managed_sfx(_crank_sfx_handle, 0.06)
+				_crank_sfx_handle = -1
 			_crank_noise_timer = CRANK_NOISE_INTERVAL * 0.8
 
 		if flashlight_on and battery > 0.0:
@@ -1077,6 +1176,9 @@ func _update_flashlight(delta: float) -> void:
 				flashlight_on = false
 	else:
 		_crank_active = false
+		if _crank_sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_crank_sfx_handle, 0.06)
+			_crank_sfx_handle = -1
 
 	# Smoothly follow head look with phase-delayed bob, strafe tilt & dynamo crank recoil
 	if flashlight_pivot != null:
@@ -1087,17 +1189,22 @@ func _update_flashlight(delta: float) -> void:
 		_fl_pitch = lerp_angle(_fl_pitch, _pitch, minf(1.0, 12.0 * delta))
 		flashlight_pivot.rotation = Vector3(_fl_pitch, _fl_yaw, _cam_roll * 1.4 + crank_roll)
 
+	var uv_switch_dur: float = clampf(AudioManager.get_sfx_duration("flashlight_uv_toggle", 0.5), 0.18, 1.25)
+	_uv_color_blend = move_toward(_uv_color_blend, 1.0 if is_uv_mode else 0.0, delta / uv_switch_dur)
+
 	var uv_beam_on: bool = false
 	if flashlight != null:
 		if _overload_strobe_timer > 0.0:
+			var strobe_t: float = clampf(_overload_strobe_timer / maxf(0.1, _strobe_duration), 0.0, 1.0)
+			var pulse_e: float = lerpf(FLASHLIGHT_BASE_ENERGY, 16.0, strobe_t * strobe_t)
 			flashlight.visible = true
 			flashlight.light_color = Color("#dceeff")
-			flashlight.light_energy = 16.0
+			flashlight.light_energy = pulse_e
 			flashlight.spot_range = 22.0
 			if flashlight_spill != null:
 				flashlight_spill.visible = true
 				flashlight_spill.light_color = Color("#dceeff")
-				flashlight_spill.light_energy = 1.6
+				flashlight_spill.light_energy = lerpf(FLASHLIGHT_SPILL_ENERGY, 1.6, strobe_t)
 		elif not flashlight_on or battery <= 0.0:
 			flashlight.visible = false
 			if flashlight_spill != null:
@@ -1106,19 +1213,13 @@ func _update_flashlight(delta: float) -> void:
 			flashlight.visible = true
 			if flashlight_spill != null:
 				flashlight_spill.visible = true
-			if is_uv_mode:
-				uv_beam_on = true
-				flashlight.light_color = Color("#7b38ff")
-				flashlight.spot_range = FLASHLIGHT_UV_RANGE
-				if flashlight_spill != null:
-					flashlight_spill.light_color = Color("#4b1d9e")
-			else:
-				flashlight.light_color = Color("#fff2dc")
-				flashlight.spot_range = 22.0
-				if flashlight_spill != null:
-					flashlight_spill.light_color = Color("#ffe8c2")
-			var base_e: float = FLASHLIGHT_UV_ENERGY if is_uv_mode else FLASHLIGHT_BASE_ENERGY
-			var spill_e: float = FLASHLIGHT_UV_SPILL_ENERGY if is_uv_mode else FLASHLIGHT_SPILL_ENERGY
+			uv_beam_on = is_uv_mode
+			flashlight.light_color = Color("#fff2dc").lerp(Color("#7b38ff"), _uv_color_blend)
+			flashlight.spot_range = lerpf(22.0, FLASHLIGHT_UV_RANGE, _uv_color_blend)
+			if flashlight_spill != null:
+				flashlight_spill.light_color = Color("#ffe8c2").lerp(Color("#4b1d9e"), _uv_color_blend)
+			var base_e: float = lerpf(FLASHLIGHT_BASE_ENERGY, FLASHLIGHT_UV_ENERGY, _uv_color_blend)
+			var spill_e: float = lerpf(FLASHLIGHT_SPILL_ENERGY, FLASHLIGHT_UV_SPILL_ENERGY, _uv_color_blend)
 			if battery < 15.0:
 				_flicker_timer -= delta
 				if _flicker_timer <= 0.0:
@@ -1127,7 +1228,12 @@ func _update_flashlight(delta: float) -> void:
 					flashlight.light_energy = base_e * mult
 					if flashlight_spill != null:
 						flashlight_spill.light_energy = spill_e * mult
+				_flicker_sfx_timer -= delta
+				if _flicker_sfx_timer <= 0.0 and GameManager.current_state == GameManager.GameState.PLAYING:
+					_flicker_sfx_timer = AudioManager.get_sfx_duration("flashlight_low_flicker", 1.5) + 1.0
+					AudioManager.play_sfx_2d("flashlight_low_flicker", -10.0, 1.0)
 			else:
+				_flicker_sfx_timer = 0.0
 				flashlight.light_energy = base_e
 				if flashlight_spill != null:
 					flashlight_spill.light_energy = spill_e
@@ -1637,14 +1743,20 @@ func on_eye_contact_horror(monster_head_pos: Vector3) -> void:
 	_emit_dread_vfx()
 
 
+func get_capture_sequence_duration() -> float:
+	return maxf(1.35, AudioManager.get_sfx_duration("robot_kill_impact", 1.35))
+
+
 func start_capture_sequence(entity_node: Node3D) -> void:
 	if _capture_active:
 		return
+	_stop_all_player_sfx(true)
 	_capture_active = true
 	_jumpscare_active = true
 	_capture_timer = 0.0
 	_capture_phase = 1
 	_capture_crunch_played = false
+	_capture_duration = get_capture_sequence_duration()
 	_capture_entity = entity_node
 	_capture_base_head_y = head.position.y
 	_jumpscare_base_cam_pos = camera.position
@@ -1658,7 +1770,7 @@ func start_capture_sequence(entity_node: Node3D) -> void:
 		_drop_canister_gentle()
 
 	GameManager.set_state(GameManager.GameState.JUMPSCARE)
-	AudioManager.play_sfx_2d("jumpscare", 0.0)
+	_kill_sfx_handle = AudioManager.play_managed_sfx("robot_kill_impact", Vector3.ZERO, true, false, 0.5)
 
 	var fwd: Vector3 = -transform.basis.z.normalized()
 	fwd.y = 0.0
@@ -1697,6 +1809,7 @@ func _update_capture_sequence(delta: float) -> void:
 		if vis != null and vis.has_method("get_eye_world_position"):
 			eye_target = vis.call("get_eye_world_position")
 
+	var phase2_end: float = _capture_duration * 0.55
 	# Phase 1: 0.00..0.18 s — lunge snap to 0.82 m ahead
 	if _capture_timer < 0.18:
 		var t: float = clampf(_capture_timer / 0.18, 0.0, 1.0)
@@ -1704,8 +1817,8 @@ func _update_capture_sequence(delta: float) -> void:
 			_capture_entity.global_position = _capture_entity_start_pos.lerp(_capture_target_pos, t)
 			var look_p: Vector3 = Vector3(global_position.x, _capture_entity.global_position.y, global_position.z)
 			_capture_entity.look_at(look_p, Vector3.UP)
-	# Phase 2: 0.18..0.88 s — violent grab, claws, jaw 42 deg, crunch SFX at 0.28 s
-	elif _capture_timer < 0.88:
+	# Phase 2: 0.18..phase2_end — violent grab, claws, jaw 42 deg
+	elif _capture_timer < phase2_end:
 		if _capture_phase < 2:
 			_capture_phase = 2
 			if _capture_entity != null:
@@ -1714,11 +1827,10 @@ func _update_capture_sequence(delta: float) -> void:
 					vis.call("play_capture_animation", 2)
 		if not _capture_crunch_played and _capture_timer >= 0.28:
 			_capture_crunch_played = true
-			AudioManager.play_sfx_2d("capture_crunch", 0.0)
 		_trauma = 1.0
 		_dread_aberration = 1.0
-		_signal_lost = clampf((_capture_timer - 0.60) * 0.65, 0.0, 0.22)
-	# Phase 3: 0.88..1.35 s — camera fall/tilt + VHS signal loss blackout -> GAME_OVER
+		_signal_lost = clampf((_capture_timer - phase2_end * 0.6) * 0.35, 0.0, 0.22)
+	# Phase 3: phase2_end.._capture_duration — camera fall/tilt + VHS signal loss blackout -> GAME_OVER
 	else:
 		if _capture_phase < 3:
 			_capture_phase = 3
@@ -1726,12 +1838,13 @@ func _update_capture_sequence(delta: float) -> void:
 				var vis: Node = _capture_entity.get_node_or_null("Visuals")
 				if vis != null and vis.has_method("play_capture_animation"):
 					vis.call("play_capture_animation", 3)
-		var fall_t: float = clampf((_capture_timer - 0.88) / 0.47, 0.0, 1.0)
+		var fall_span: float = maxf(0.45, _capture_duration - phase2_end)
+		var fall_t: float = clampf((_capture_timer - phase2_end) / fall_span, 0.0, 1.0)
 		camera.rotation.z = lerpf(camera.rotation.z, 0.58, minf(1.0, delta * 9.0))
 		head.position.y = lerpf(_capture_base_head_y, 0.65, fall_t)
 		_dread_aberration = 1.0
 		_signal_lost = fall_t
-		if _capture_timer >= 1.35:
+		if _capture_timer >= _capture_duration:
 			_capture_active = false
 			_jumpscare_active = false
 			if NetworkManager.is_online() and not NetworkManager.get_alive_peer_ids().is_empty():

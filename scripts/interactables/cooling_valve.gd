@@ -14,7 +14,8 @@ var _progress: float = 0.0
 var _noise_timer: float = 0.0
 var _decay_delay_timer: float = 0.0
 var _is_holding: bool = false
-var _cryo_loop_player: AudioStreamPlayer3D = null
+var _cryo_sfx_handle: int = -1
+var _hold_duration: float = 2.5
 
 var _wheel_pivot: Node3D
 var _status_mesh: MeshInstance3D
@@ -24,7 +25,18 @@ var _steam_burst_timer: float = 0.0
 
 
 func _ready() -> void:
+	_hold_duration = get_effective_cryo_duration()
 	_build_visuals()
+
+
+func _exit_tree() -> void:
+	if _cryo_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_cryo_sfx_handle, 0.0)
+		_cryo_sfx_handle = -1
+
+
+func get_effective_cryo_duration() -> float:
+	return AudioManager.get_sfx_duration("cryo_air_blast", 2.5)
 
 
 func _build_visuals() -> void:
@@ -36,12 +48,6 @@ func _build_visuals() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_wheel_pivot = mi
-		_cryo_loop_player = AudioStreamPlayer3D.new()
-		_cryo_loop_player.bus = &"SFX"
-		_cryo_loop_player.max_distance = 18.0
-		if AudioManager._streams.has("cryo_air_blast_loop"):
-			_cryo_loop_player.stream = AudioManager._streams["cryo_air_blast_loop"]
-		add_child(_cryo_loop_player)
 	else:
 		visual = MeshFactory.create_cooling_valve()
 		add_child(visual)
@@ -122,13 +128,14 @@ func interact_hold(player: Node, delta: float) -> float:
 	_is_holding = true
 	_decay_delay_timer = HOLD_DECAY_DELAY
 	var mods: Dictionary = GameManager.get_effective_modifiers()
-	var base_dur: float = 2.5 if is_cooling_station else HOLD_DURATION
+	var base_dur: float = get_effective_cryo_duration() if is_cooling_station else HOLD_DURATION
 	var effective_duration: float = maxf(0.8, base_dur * float(mods["task_time_mult"]) * float(mods.get("valve_time_mult", 1.0)))
+	_hold_duration = effective_duration
 	_progress = minf(1.0, _progress + delta / effective_duration)
 	if _wheel_pivot != null and not is_cooling_station:
 		_wheel_pivot.rotation.z -= delta * 3.8
-	if _cryo_loop_player != null and not _cryo_loop_player.playing and _cryo_loop_player.stream != null:
-		_cryo_loop_player.play()
+	if is_cooling_station and (_cryo_sfx_handle == -1 or not AudioManager.is_managed_sfx_playing(_cryo_sfx_handle)):
+		_cryo_sfx_handle = AudioManager.play_managed_sfx("cryo_air_blast", global_position + Vector3(0.0, 1.1, 0.0), false, true, -2.0, 20.0)
 
 	_noise_timer += delta
 	if _noise_timer >= NOISE_INTERVAL:
@@ -149,15 +156,17 @@ func interact_hold(player: Node, delta: float) -> float:
 func interact_release(_player: Node) -> void:
 	_is_holding = false
 	_decay_delay_timer = HOLD_DECAY_DELAY
-	if _cryo_loop_player != null and _cryo_loop_player.playing:
-		_cryo_loop_player.stop()
+	if _cryo_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_cryo_sfx_handle, 0.08)
+		_cryo_sfx_handle = -1
 
 
 func _trigger_cryo_burst(player: Node) -> void:
 	_progress = 0.0
-	_steam_burst_timer = 2.2
-	if _cryo_loop_player != null and _cryo_loop_player.playing:
-		_cryo_loop_player.stop()
+	_steam_burst_timer = maxf(1.2, get_effective_cryo_duration())
+	if _cryo_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_cryo_sfx_handle, 0.08)
+		_cryo_sfx_handle = -1
 	if _steam_particles != null:
 		_steam_particles.emitting = true
 	if player != null and player.has_method("apply_cryo_cooling"):

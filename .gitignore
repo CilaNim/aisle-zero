@@ -18,5 +18,7 @@ assets/references/
 assets/video/raw/
 assets/audio/raw_vo/
 assets/audio/raw_dispatch/
+assets/audio/raw_sfx/
+assets/audio/raw_sfx/*.import
 ElevenLabs_*.mp3
 ElevenLabs_*.mp3.import

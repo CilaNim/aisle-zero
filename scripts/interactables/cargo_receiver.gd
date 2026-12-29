@@ -4,11 +4,23 @@ extends InteractableBase
 var _delivered_count: int = 0
 var _led_light: OmniLight3D = null
 var _flash_timer: float = 0.0
+var _deposit_lock_timer: float = 0.0
+var _deposit_sfx_handle: int = -1
 
 
 func _ready() -> void:
 	add_to_group("cargo_receiver")
 	_build_visuals()
+
+
+func _exit_tree() -> void:
+	if _deposit_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_deposit_sfx_handle, 0.0)
+		_deposit_sfx_handle = -1
+
+
+func get_effective_deposit_duration() -> float:
+	return AudioManager.get_sfx_duration("receiver_chute_deposit", 1.5)
 
 
 func _build_visuals() -> void:
@@ -62,6 +74,8 @@ func _build_visuals() -> void:
 
 
 func _process(delta: float) -> void:
+	if _deposit_lock_timer > 0.0:
+		_deposit_lock_timer = maxf(0.0, _deposit_lock_timer - delta)
 	if _flash_timer > 0.0:
 		_flash_timer -= delta
 		if _led_light != null:
@@ -132,6 +146,10 @@ func accept_crate(crate: CargoCrate, player: Node = null) -> void:
 
 
 func _play_accept_fx() -> void:
-	_flash_timer = 1.4
-	AudioManager.play_sfx_3d("receiver_chute_deposit", global_position + Vector3(0.0, 1.0, 0.0), 22.0, 0.0, 1.0)
+	var dep_dur: float = get_effective_deposit_duration()
+	_flash_timer = dep_dur
+	_deposit_lock_timer = dep_dur
+	if _deposit_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_deposit_sfx_handle, 0.04)
+	_deposit_sfx_handle = AudioManager.play_managed_sfx("receiver_chute_deposit", global_position + Vector3(0.0, 1.0, 0.0), false, false, 1.0, 24.0)
 	NoiseBus.emit_noise(global_position, 14.0, 62.0, "cargo_receiver")

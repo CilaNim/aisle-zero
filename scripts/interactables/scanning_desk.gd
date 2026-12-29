@@ -5,9 +5,12 @@ signal scan_math_requested(desk: ScanningDesk, crate: CargoCrate)
 
 const SCAN_DURATION: float = 2.0
 
+var scan_duration: float = 5.0
 var _placed_crate: CargoCrate = null
 var _scan_progress: float = 0.0
 var _green_flash_timer: float = 0.0
+var _scan_sfx_handle: int = -1
+var _laser_scan_timer: float = 0.0
 
 var _slot_marker: Marker3D
 var _indicator_mesh: MeshInstance3D
@@ -19,7 +22,18 @@ var _beam_phase: float = 0.0
 
 
 func _ready() -> void:
+	scan_duration = get_effective_scan_duration()
 	_build_visuals()
+
+
+func _exit_tree() -> void:
+	if _scan_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.0)
+		_scan_sfx_handle = -1
+
+
+func get_effective_scan_duration() -> float:
+	return maxf(5.0, AudioManager.get_sfx_duration("scanner_laser_sweep", 5.0))
 
 
 func _build_visuals() -> void:
@@ -65,6 +79,15 @@ func _build_visuals() -> void:
 
 
 func _process(delta: float) -> void:
+	if _laser_scan_timer > 0.0:
+		if _placed_crate == null or not is_instance_valid(_placed_crate):
+			cancel_scan()
+		else:
+			_laser_scan_timer = maxf(0.0, _laser_scan_timer - delta)
+			_scan_progress = clampf(1.0 - (_laser_scan_timer / maxf(0.1, scan_duration)), 0.0, 1.0)
+			_is_scanning_now = true
+			if _laser_scan_timer <= 0.0:
+				_complete_scan()
 	if _green_flash_timer > 0.0:
 		_green_flash_timer -= delta
 		if _green_flash_timer <= 0.0 and _placed_crate == null:
@@ -72,11 +95,13 @@ func _process(delta: float) -> void:
 	if _scan_beam != null:
 		_scan_beam.visible = _is_scanning_now and _placed_crate != null
 		if _scan_beam.visible:
-			_beam_phase += delta * 6.0
+			var sweep_speed: float = TAU / maxf(1.0, scan_duration * 0.5)
+			_beam_phase += delta * sweep_speed
 			_scan_beam.position.z = sin(_beam_phase) * 0.24
 	if _scan_spot != null:
 		_scan_spot.light_energy = 1.65 if (_is_scanning_now and _placed_crate != null) else 0.0
-	_is_scanning_now = false
+	if _laser_scan_timer <= 0.0:
+		_is_scanning_now = false
 
 
 func _set_indicator(col: Color, mat_name: String, energy: float) -> void:
@@ -158,6 +183,33 @@ func interact_release(_player: Node) -> void:
 	return
 
 
+func start_laser_scan() -> void:
+	if _placed_crate == null or _placed_crate.is_scanned:
+		return
+	scan_duration = get_effective_scan_duration()
+	_laser_scan_timer = scan_duration
+	_scan_progress = 0.0
+	_is_scanning_now = true
+	if _scan_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.04)
+	_scan_sfx_handle = AudioManager.play_managed_sfx("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), false, false, -1.0, 22.0)
+
+
+func cancel_scan() -> void:
+	_laser_scan_timer = 0.0
+	_scan_progress = 0.0
+	_is_scanning_now = false
+	if _scan_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.08)
+		_scan_sfx_handle = -1
+	if _placed_crate == null:
+		_set_indicator(Color("#ff3b2f"), "emissive_red", 0.9)
+
+
+func complete_math_scan() -> void:
+	_complete_scan()
+
+
 func on_math_solved() -> void:
 	_complete_scan()
 
@@ -168,16 +220,21 @@ func _complete_scan() -> void:
 	var crate: CargoCrate = _placed_crate
 	_placed_crate = null
 	_scan_progress = 0.0
+	_laser_scan_timer = 0.0
+	_is_scanning_now = false
 	crate.is_scanned = true
 	crate.is_placed_on_desk = false
 	var mods: Dictionary = GameManager.get_effective_modifiers()
 	var n_rad: float = 18.0 * float(mods.get("task_noise_mult", 1.0))
+	if _scan_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.08)
+		_scan_sfx_handle = -1
+	_scan_sfx_handle = AudioManager.play_managed_sfx("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), false, false, -1.5, 22.0)
 	AudioManager.play_sfx_3d("scanner_conveyor_roll", global_position + Vector3(0.0, 1.1, 0.0), 18.0, -3.0, 1.0)
-	AudioManager.play_sfx_3d("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), 18.0, -2.0, 1.0)
 	AudioManager.play_sfx_3d("math_accept_chime", global_position + Vector3(0.0, 1.5, 0.0), 22.0, 0.0, 1.0)
 	NoiseBus.emit_noise(global_position, n_rad, 80.0, "scanner")
 	_set_indicator(Color("#26e06a"), "emissive_green", 2.1)
-	_green_flash_timer = 4.0
+	_green_flash_timer = maxf(4.0, get_effective_scan_duration())
 	# Keep scanned crate visible & pickupable on the output edge of the scanner desk for CargoReceiver delivery
 	crate.position = Vector3(0.75, 1.13, 0.0)
 	crate.visible = true

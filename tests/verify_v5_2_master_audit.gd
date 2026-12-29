@@ -26,16 +26,18 @@ func _run() -> void:
 	_check(gm != null and am != null and tm != null and lm != null, "Core autoloads present")
 
 	# 1. Audio asset count & v5.2 variant API
-	var dir: DirAccess = DirAccess.open("res://assets/audio")
 	var wav_count: int = 0
-	if dir != null:
-		dir.list_dir_begin()
-		var fn: String = dir.get_next()
-		while fn != "":
-			if fn.ends_with(".wav") or fn.ends_with(".mp3"):
-				wav_count += 1
-			fn = dir.get_next()
-	_check(wav_count >= 90, "Audio .wav count >= 90 (got %d)" % wav_count)
+	for adir: String in ["res://assets/audio", "res://assets/audio/sfx"]:
+		var dir: DirAccess = DirAccess.open(adir)
+		if dir != null:
+			dir.list_dir_begin()
+			var fn: String = dir.get_next()
+			while fn != "":
+				if not dir.current_is_dir() and (fn.ends_with(".wav") or fn.ends_with(".mp3")):
+					wav_count += 1
+				fn = dir.get_next()
+			dir.list_dir_end()
+	_check(wav_count >= 85 and int(am.call("get_loaded_count")) >= 90, "Audio asset count >= 85 (got %d, loaded=%d)" % [wav_count, int(am.call("get_loaded_count"))])
 	_check(am.has_method("play_sfx_variant_2d") and am.has_method("play_sfx_variant_3d"), "AudioManager zero-alloc variant SFX API")
 
 	# 2. 14 Custom Graphics Settings & ORM quality

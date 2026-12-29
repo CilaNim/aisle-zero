@@ -84,6 +84,10 @@ var _punish_speed_mult: float = 1.0
 var _lethal_punish_target: Node3D = null
 var _lethal_punish_timer: float = 0.0
 var _claw_drag_timer: float = 8.0
+var _move_sfx_handle: int = -1
+var _servo_sfx_timer: float = 0.0
+var _claw_sfx_handle: int = -1
+var _lunge_sfx_handle: int = -1
 
 var _vision_timer: float = 0.0
 var _can_see_player: bool = false
@@ -207,6 +211,22 @@ func adjust_patrol_points_for_obstacles(obstacles: Array[Dictionary]) -> void:
 		_set_nav_target(_patrol_points[_patrol_index])
 
 
+func _exit_tree() -> void:
+	_stop_entity_sfx()
+
+
+func _stop_entity_sfx() -> void:
+	if _move_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_move_sfx_handle, 0.08)
+		_move_sfx_handle = -1
+	if _claw_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_claw_sfx_handle, 0.08)
+		_claw_sfx_handle = -1
+	if _lunge_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_lunge_sfx_handle, 0.04)
+		_lunge_sfx_handle = -1
+
+
 func _on_task_updated(_task_id: String, completed: bool) -> void:
 	if completed:
 		var mods: Dictionary = GameManager.get_effective_modifiers()
@@ -255,18 +275,33 @@ func _physics_process(delta: float) -> void:
 
 	if GameManager.current_state == GameManager.GameState.JUMPSCARE:
 		velocity = Vector3.ZERO
+		if _move_sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_move_sfx_handle, 0.06)
+			_move_sfx_handle = -1
+		if _claw_sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_claw_sfx_handle, 0.06)
+			_claw_sfx_handle = -1
 		if _jumpscare_triggered:
 			_jumpscare_timer += delta
 			visuals.update_animation_state(delta, 0.0, "CHASE", 0.0)
-			if _jumpscare_timer >= 1.5:
+			if _jumpscare_timer >= maxf(1.5, AudioManager.get_sfx_duration("robot_kill_impact", 1.5)):
 				GameManager.trigger_game_over()
 		return
 
 	if GameManager.current_state != GameManager.GameState.PLAYING and GameManager.current_state != GameManager.GameState.MINIGAME:
+		if _move_sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_move_sfx_handle, 0.08)
+			_move_sfx_handle = -1
+		if _claw_sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_claw_sfx_handle, 0.08)
+			_claw_sfx_handle = -1
 		return
 
 	if current_state == State.INTRO_SCARE:
 		velocity = Vector3.ZERO
+		if _move_sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_move_sfx_handle, 0.08)
+			_move_sfx_handle = -1
 		visuals.update_animation_state(delta, 5.2 if _intro_retreat_active else 0.0, "CHASE" if _intro_retreat_active else "PATROL", 0.0)
 		return
 
@@ -325,21 +360,36 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
-	if horiz_speed > 0.3:
+	var is_moving_active: bool = horiz_speed > 0.3 and current_state != State.STUNNED and current_state != State.INTRO_SCARE
+	if _servo_sfx_timer > 0.0:
+		_servo_sfx_timer = maxf(0.0, _servo_sfx_timer - delta)
+	if is_moving_active:
 		var target_yaw: float = atan2(-velocity.x, -velocity.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 7.5))
+		var step_vol: float = -7.5 if current_state == State.STALK else 0.5
+		if AudioManager.is_sfx_continuous("robot_move_step"):
+			if _move_sfx_handle == -1 or not AudioManager.is_managed_sfx_playing(_move_sfx_handle):
+				_move_sfx_handle = AudioManager.play_managed_sfx("robot_move_step", global_position, false, true, step_vol, 26.0)
+			else:
+				AudioManager.update_managed_sfx_pos(_move_sfx_handle, global_position)
+				AudioManager.set_managed_sfx_volume(_move_sfx_handle, step_vol)
+		if _servo_sfx_timer <= 0.0:
+			_servo_sfx_timer = maxf(1.2, AudioManager.get_sfx_duration("robot_servo_whir", 3.0) + 0.4)
+			AudioManager.play_sfx_3d("robot_servo_whir", global_position + Vector3(0.0, 1.4, 0.0), 20.0, step_vol - 5.0, 1.0)
 		_step_timer -= delta
 		if _step_timer <= 0.0:
 			var step_mult: float = 0.65 if current_state == State.CHASE else (1.25 if current_state == State.STALK else 1.0)
 			_step_timer = STEP_INTERVAL * step_mult
-			var step_vol: float = -7.5 if current_state == State.STALK else 0.5
-			var chase_jit: float = 0.14 if (current_state == State.CHASE or _punish_speed_timer > 0.0) else 0.08
-			AudioManager.play_sfx_variant_3d("robot_move_step", 3, global_position, chase_jit, step_vol, true, 26.0)
-			AudioManager.play_sfx_variant_3d("robot_servo_whir", 2, global_position + Vector3(0.0, 1.4, 0.0), chase_jit, step_vol - 6.0, true, 20.0)
+			if not AudioManager.is_sfx_continuous("robot_move_step"):
+				AudioManager.play_sfx_3d("robot_move_step", global_position, 26.0, step_vol, 1.0)
 			var fwd_dir: Vector3 = -global_transform.basis.z
 			for uvn: Node in get_tree().get_nodes_in_group("uv_reveal"):
 				if uvn.has_method("record_monster_step"):
 					uvn.call("record_monster_step", global_position, fwd_dir)
+	else:
+		if _move_sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_move_sfx_handle, 0.10)
+			_move_sfx_handle = -1
 
 	visuals.update_animation_state(
 		delta,
@@ -991,8 +1041,13 @@ func _tick_horror_audio_and_aura(delta: float) -> void:
 	if dist <= 24.0 and (current_state == State.STALK or current_state == State.SEARCH):
 		_claw_drag_timer -= delta
 		if _claw_drag_timer <= 0.0:
-			_claw_drag_timer = _rng.randf_range(7.0, 12.0)
-			AudioManager.play_sfx_3d("robot_claw_drag", global_position + Vector3(0.0, 0.6, 0.0), 22.0, -5.5, _rng.randf_range(0.92, 1.08))
+			_claw_drag_timer = AudioManager.get_sfx_duration("robot_claw_drag", 8.0) + _rng.randf_range(1.5, 4.0)
+			if _claw_sfx_handle != -1:
+				AudioManager.stop_managed_sfx(_claw_sfx_handle, 0.04)
+			_claw_sfx_handle = AudioManager.play_managed_sfx("robot_claw_drag", global_position + Vector3(0.0, 0.6, 0.0), false, false, -4.5, 22.0)
+	elif _claw_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_claw_sfx_handle, 0.10)
+		_claw_sfx_handle = -1
 
 
 func is_punishment_active() -> bool:
@@ -1031,7 +1086,9 @@ func _apply_mistake_punishment(p3: Node3D, _reason: String) -> void:
 	memory.add_aggression(25.0, float(mods.get("aggression_gain_mult", 1.0)))
 	_target_player = p3
 	_last_known_player_pos = p3.global_position
-	AudioManager.play_sfx_3d("robot_attack_lunge", p3.global_position + Vector3(0.0, 1.6, 0.0), 34.0, 2.0, 1.0)
+	if _lunge_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_lunge_sfx_handle, 0.04)
+	_lunge_sfx_handle = AudioManager.play_managed_sfx("robot_attack_lunge", p3.global_position + Vector3(0.0, 1.6, 0.0), false, false, 2.0, 34.0)
 	if diff_i >= 2:
 		# HARD / NIGHTMARE: Lethal interception lunge behind player
 		current_state = State.LETHAL_PUNISH
@@ -1045,8 +1102,8 @@ func _apply_mistake_punishment(p3: Node3D, _reason: String) -> void:
 		reset_physics_interpolation()
 		_set_nav_target(p3.global_position)
 	else:
-		# EASY / STANDARD: Enraged 1.45x speed chase straight toward player for 9s
-		_punish_speed_timer = 9.0
+		# EASY / STANDARD: Enraged 1.45x speed chase straight toward player synced to lunge audio
+		_punish_speed_timer = maxf(5.5, AudioManager.get_sfx_duration("robot_attack_lunge", 5.5))
 		_punish_speed_mult = 1.45
 		current_state = State.CHASE
 		_lost_sight_timer = 0.0
@@ -1062,7 +1119,6 @@ func _tick_lethal_punish(delta: float) -> void:
 	_set_nav_target(target_p.global_position)
 	_move_along_nav(9.5)
 	if _lethal_punish_timer <= 0.0 or global_position.distance_to(target_p.global_position) <= 1.85:
-		AudioManager.play_sfx_3d("robot_kill_impact", target_p.global_position + Vector3(0.0, 1.5, 0.0), 34.0, 2.5, 1.0)
 		_trigger_jumpscare(target_p)
 
 
@@ -1131,11 +1187,10 @@ func _trigger_jumpscare(player: Node3D) -> void:
 			_post_capture_pause_timer = 1.5
 		return
 	if player.has_method("start_capture_sequence"):
-		AudioManager.play_sfx_3d("robot_kill_impact", global_position + Vector3(0.0, 1.8, 0.0), 30.0, 1.5, 1.0)
 		player.call("start_capture_sequence", self)
 	else:
 		GameManager.set_state(GameManager.GameState.JUMPSCARE)
-		AudioManager.play_sfx_2d("jumpscare", 2.0, 1.0)
+		AudioManager.play_sfx_2d("robot_kill_impact", 1.5, 1.0)
 		if player.has_method("trigger_jumpscare_camera"):
 			player.call("trigger_jumpscare_camera", visuals.get_eye_world_position())
 

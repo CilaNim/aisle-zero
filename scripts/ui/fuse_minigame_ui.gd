@@ -24,6 +24,21 @@ var _left_btns: Array[Button] = []
 var _right_btns: Array[Button] = []
 var _board_area: Control = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _sfx_handle: int = -1
+var _feedback_timer: float = 0.0
+
+
+func get_cut_feedback_duration() -> float:
+	return AudioManager.get_sfx_duration("wire_snip_cut", 0.45)
+
+
+func get_zap_feedback_duration() -> float:
+	return AudioManager.get_sfx_duration("wire_short_zap", 0.9)
+
+
+func _process(delta: float) -> void:
+	if _feedback_timer > 0.0:
+		_feedback_timer = maxf(0.0, _feedback_timer - delta)
 
 
 func _ready() -> void:
@@ -148,6 +163,10 @@ func open_for_fuse_box(fuse_box: FuseBox) -> void:
 
 
 func close_minigame() -> void:
+	if _sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_sfx_handle, 0.06)
+		_sfx_handle = -1
+	_feedback_timer = 0.0
 	visible = false
 	_active_fuse_box = null
 	_selected_left = -1
@@ -189,7 +208,10 @@ func connect_pair(left_idx: int, right_idx: int) -> bool:
 		_matched[left_idx] = right_idx
 		_left_btns[left_idx].disabled = true
 		_right_btns[right_idx].disabled = true
-		AudioManager.play_sfx_2d("wire_snip_cut", -4.0, 1.15)
+		if _sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_sfx_handle, 0.04)
+		_sfx_handle = AudioManager.play_managed_sfx("wire_snip_cut", Vector3.ZERO, true, false, -3.5)
+		_feedback_timer = get_cut_feedback_duration()
 		if _active_fuse_box != null:
 			_active_fuse_box.on_switch_flipped()
 		status_label.text = LocalizationManager.t("fuse_match_progress", [_matched.size(), 4])
@@ -198,11 +220,18 @@ func connect_pair(left_idx: int, right_idx: int) -> bool:
 			_board_area.queue_redraw()
 		if _matched.size() >= 4:
 			var solved_box: FuseBox = _active_fuse_box
-			close_minigame()
+			visible = false
+			_active_fuse_box = null
+			_selected_left = -1
+			if GameManager.current_state == GameManager.GameState.MINIGAME:
+				GameManager.set_state(GameManager.GameState.PLAYING)
 			if solved_box != null:
 				solved_box.on_minigame_solved()
 		return true
-	AudioManager.play_sfx_2d("wire_short_zap", 0.0)
+	if _sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_sfx_handle, 0.04)
+	_sfx_handle = AudioManager.play_managed_sfx("wire_short_zap", Vector3.ZERO, true, false, 0.0)
+	_feedback_timer = get_zap_feedback_duration()
 	if _active_fuse_box != null:
 		_active_fuse_box.on_wrong_switch()
 	status_label.text = LocalizationManager.t("fuse_err")

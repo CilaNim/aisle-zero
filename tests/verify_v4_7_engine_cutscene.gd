@@ -90,7 +90,7 @@ func _run_all() -> void:
 	var wav_cnt: int = _count_wavs("res://assets/audio")
 	_check(wav_cnt >= 49, "assets/audio has >= 49 .wav files (got %d)" % wav_cnt)
 	for sname: String in ["elevator_shaft_rumble", "elevator_cable_creak", "elevator_brake_hiss", "elevator_floor_chime"]:
-		var path: String = "res://assets/audio/%s.wav" % sname
+		var path: String = str(am.call("get_sfx_path", sname))
 		var f: FileAccess = FileAccess.open(path, FileAccess.READ)
 		var fsz: int = f.get_length() if f != null else 0
 		if f != null:

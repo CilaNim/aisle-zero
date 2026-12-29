@@ -355,10 +355,12 @@ func _on_app_focus_lost() -> void:
 func _start_rumble() -> void:
 	if rumble_player == null:
 		return
-	var st: AudioStream = AudioManager.get_stream("elevator_shaft_rumble")
+	var st: AudioStream = AudioManager.get_stream_loop("elevator_creak_loop")
 	if st != null:
+		rumble_player.bus = &"SFXClean"
+		rumble_player.pitch_scale = 1.0
 		rumble_player.stream = st
-		rumble_player.volume_db = -6.0
+		rumble_player.volume_db = -5.5
 		rumble_player.play()
 
 
@@ -368,6 +370,8 @@ func _play_fx_once(bit: int, sound_name: String, vol_db: float = -3.0) -> void:
 	_fired_flags |= bit
 	var st: AudioStream = AudioManager.get_stream(sound_name)
 	if st != null and fx_player != null:
+		fx_player.bus = &"SFXClean"
+		fx_player.pitch_scale = 1.0
 		fx_player.stream = st
 		fx_player.volume_db = vol_db
 		fx_player.play()
@@ -496,7 +500,7 @@ func _apply_director_state(t: float, play_audio: bool, delta: float = 0.016) -> 
 		elif t >= 25.10:
 			ProceduralMaterials.set_entity_pulse_energy(0.22)
 
-	# 8. One-shot SFX cues, localized studio VO + auto-ducking (-7 dB), & 3D footsteps through OccludedSFX
+	# 8. One-shot SFX cues, localized studio VO + auto-ducking (-9.5 dB lines 1-2, -12.0 dB whisper line 3), & clean UNIT-00 movement
 	if play_audio:
 		var lang: String = "en" if LocalizationManager.current_locale == "en" else "ru"
 		if t >= 0.40:
@@ -505,31 +509,32 @@ func _apply_director_state(t: float, play_audio: bool, delta: float = 0.016) -> 
 			_play_vo_once(128, "vo_intro_02_" + lang)
 		if t >= 21.45:
 			_play_vo_once(256, "vo_intro_03_" + lang)
-		var duck_db: float = -7.0 if (vo_player != null and vo_player.playing) else 0.0
+		var duck_db: float = 0.0
+		if vo_player != null and vo_player.playing:
+			duck_db = -12.0 if t >= 21.45 else -9.5
 		if rumble_player != null and rumble_player.playing:
-			var base_rumble: float = -6.0 if t < 6.80 else lerpf(-6.0, -40.0, clampf((t - 6.80) / 1.40, 0.0, 1.0))
+			var base_rumble: float = -5.5 if t < 6.80 else lerpf(-5.5, -24.0, clampf((t - 6.80) / 1.40, 0.0, 1.0))
 			rumble_player.volume_db = base_rumble + duck_db
-		if t >= 1.20:
-			_play_fx_once(1, "elevator_cable_creak", -6.0)
-		if t >= 4.40:
-			_play_fx_once(2, "elevator_cable_creak", -5.0)
 		if t >= 6.80:
 			_play_fx_once(4, "elevator_brake_hiss", -3.0)
 		if t >= 8.05:
 			_play_fx_once(8, "elevator_floor_chime", -5.0)
 		if t >= 8.30:
-			_play_fx_once(16, "flashlight_click", -2.0)
+			_play_fx_once(16, "flashlight_toggle", -2.0)
 		if t >= 22.00:
 			_play_fx_once(32, "eye_contact_sting", -4.0)
-		if (t >= 8.2 and t < 20.8) or (t >= 25.1 and t < 27.2):
-			_step_accum += delta
-			if _step_accum >= 0.78:
-				_step_accum = 0.0
-				var step_st: AudioStream = AudioManager.get_stream("entity_step")
-				if step_st != null and step_player_3d != null:
-					step_player_3d.stream = step_st
-					step_player_3d.pitch_scale = randf_range(0.84, 0.96)
-					step_player_3d.play()
+		var unit_walking: bool = (t >= 8.2 and t < 20.8) or (t >= 25.1 and t < 27.2)
+		if step_player_3d != null:
+			if unit_walking:
+				if not step_player_3d.playing:
+					var step_st: AudioStream = AudioManager.get_stream_loop("robot_move_step")
+					if step_st != null:
+						step_player_3d.bus = &"SFXClean"
+						step_player_3d.pitch_scale = 1.0
+						step_player_3d.stream = step_st
+						step_player_3d.play()
+			elif step_player_3d.playing:
+				step_player_3d.stop()
 
 
 func _play_vo_once(bit: int, sound_name: String) -> void:
@@ -567,6 +572,8 @@ func _finish_to_main_menu() -> void:
 	tw.chain().tween_callback(func() -> void:
 		if rumble_player != null:
 			rumble_player.stop()
+		if step_player_3d != null:
+			step_player_3d.stop()
 		get_tree().change_scene_to_file(MAIN_MENU_PATH)
 	)
 

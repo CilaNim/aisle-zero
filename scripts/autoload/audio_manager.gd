@@ -142,14 +142,67 @@ const DISPATCH_VO_IDS: Array[String] = [
 	"vo_shift_end_10_true",
 ]
 
+const SOURCE_SFX_SLOTS: Array[String] = [
+	"player_run_concrete",
+	"player_run_grate",
+	"player_sprint_pant",
+	"robot_move_step",
+	"robot_servo_whir",
+	"robot_claw_drag",
+	"robot_attack_lunge",
+	"robot_kill_impact",
+	"flashlight_toggle",
+	"flashlight_uv_toggle",
+	"flashlight_strobe_burst",
+	"flashlight_dynamo_crank",
+	"scanner_laser_sweep",
+	"receiver_chute_deposit",
+	"wire_snip_cut",
+	"wire_short_zap",
+	"elevator_creak_loop",
+]
+
+const SOURCE_SFX_ALIASES: Dictionary = {
+	"flashlight_click": "flashlight_toggle",
+	"flash_overload": "flashlight_strobe_burst",
+	"crank_charge": "flashlight_dynamo_crank",
+	"player_sprint_pant_loop": "player_sprint_pant",
+	"elevator_shaft_rumble": "elevator_creak_loop",
+	"elevator_cable_creak": "elevator_creak_loop",
+	"player_run_concrete_01": "player_run_concrete",
+	"player_run_concrete_02": "player_run_concrete",
+	"player_run_concrete_03": "player_run_concrete",
+	"player_run_grate_01": "player_run_grate",
+	"player_run_grate_02": "player_run_grate",
+	"robot_move_step_01": "robot_move_step",
+	"robot_move_step_02": "robot_move_step",
+	"robot_move_step_03": "robot_move_step",
+	"robot_servo_whir_01": "robot_servo_whir",
+	"robot_servo_whir_02": "robot_servo_whir",
+	"cryo_air_blast": "cryo_air_blast_loop",
+	"flashlight_low_flicker": "wire_short_zap",
+	"elevator_brake_stop": "elevator_brake_hiss",
+}
+
 const POOL_SIZE_2D: int = 12
 const POOL_SIZE_3D: int = 16
+const MANAGED_POOL_2D: int = 10
+const MANAGED_POOL_3D: int = 12
 
 var _streams: Dictionary = {}
+var _source_streams_oneshot: Dictionary = {}
+var _source_streams_loop: Dictionary = {}
 var _dispatch_vo_cache: Dictionary = {}
 var _dispatch_cached_lang: String = ""
 var _pool_2d: Array[AudioStreamPlayer] = []
 var _pool_3d: Array[AudioStreamPlayer3D] = []
+var _managed_pool_2d: Array[AudioStreamPlayer] = []
+var _managed_pool_3d: Array[AudioStreamPlayer3D] = []
+var _managed_handles: Dictionary = {}
+var _player_to_handle: Dictionary = {}
+var _next_managed_handle: int = 1
+var _next_managed_2d: int = 0
+var _next_managed_3d: int = 0
 var _ambient_player: AudioStreamPlayer
 var _ambient_base_db: float = -12.0
 var _ambient_duck_db: float = 0.0
@@ -270,6 +323,11 @@ func _setup_audio_buses() -> void:
 	while AudioServer.get_bus_effect_count(vc_idx) > 0:
 		AudioServer.remove_bus_effect(vc_idx, 0)
 
+	var sc_idx: int = _ensure_bus("SFXClean", "Master")
+	AudioServer.set_bus_volume_db(sc_idx, 0.0)
+	while AudioServer.get_bus_effect_count(sc_idx) > 0:
+		AudioServer.remove_bus_effect(sc_idx, 0)
+
 
 func _build_pools() -> void:
 	for i: int in range(POOL_SIZE_2D):
@@ -288,6 +346,22 @@ func _build_pools() -> void:
 		add_child(p3)
 		_pool_3d.append(p3)
 
+	for i: int in range(MANAGED_POOL_2D):
+		var mp: AudioStreamPlayer = AudioStreamPlayer.new()
+		mp.name = "ManagedSfx2D_%d" % i
+		mp.bus = "SFXClean"
+		add_child(mp)
+		_managed_pool_2d.append(mp)
+
+	for i: int in range(MANAGED_POOL_3D):
+		var mp3: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		mp3.name = "ManagedSfx3D_%d" % i
+		mp3.bus = "SFXClean"
+		mp3.unit_size = 4.5
+		mp3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		add_child(mp3)
+		_managed_pool_3d.append(mp3)
+
 	_ambient_player = AudioStreamPlayer.new()
 	_ambient_player.name = "AmbientPlayer"
 	_ambient_player.bus = "Master"
@@ -295,23 +369,271 @@ func _build_pools() -> void:
 	add_child(_ambient_player)
 
 
+func resolve_slot(slot_id: String) -> String:
+	var cur: String = slot_id
+	if SOURCE_SFX_ALIASES.has(cur):
+		return str(SOURCE_SFX_ALIASES[cur])
+	return cur
+
+
+func is_source_sfx(slot_id: String) -> bool:
+	var canon: String = resolve_slot(slot_id)
+	return canon in SOURCE_SFX_SLOTS
+
+
+func get_sfx_path(slot_id: String) -> String:
+	var canon: String = resolve_slot(slot_id)
+	if canon in SOURCE_SFX_SLOTS:
+		return "res://assets/audio/sfx/%s.mp3" % canon
+	var mp3_path: String = "res://assets/audio/%s.mp3" % canon
+	if ResourceLoader.exists(mp3_path) or FileAccess.file_exists(mp3_path):
+		return mp3_path
+	return "res://assets/audio/%s.wav" % canon
+
+
 func _load_all_streams() -> void:
+	# 1. Load all 17 byte-identical user source MP3 SFX from res://assets/audio/sfx/
+	for slot: String in SOURCE_SFX_SLOTS:
+		var path: String = "res://assets/audio/sfx/%s.mp3" % slot
+		var base_stream: AudioStream = _load_wav_stream(path, false)
+		if base_stream != null:
+			var oneshot: AudioStream = base_stream.duplicate() as AudioStream
+			var looped: AudioStream = base_stream.duplicate() as AudioStream
+			if oneshot is AudioStreamMP3:
+				(oneshot as AudioStreamMP3).loop = false
+			if looped is AudioStreamMP3:
+				(looped as AudioStreamMP3).loop = true
+			_source_streams_oneshot[slot] = oneshot
+			_source_streams_loop[slot] = looped
+			_streams[slot] = oneshot
+		else:
+			push_warning("AudioManager: failed to load source SFX %s" % path)
+
+	# 2. Load remaining unreplaced audio files from res://assets/audio/
 	for sound_name: String in SOUND_NAMES:
+		if _streams.has(sound_name):
+			continue
+		if SOURCE_SFX_ALIASES.has(sound_name):
+			var target: String = str(SOURCE_SFX_ALIASES[sound_name])
+			if _streams.has(target):
+				_streams[sound_name] = _streams[target]
+				continue
 		var path: String = "res://assets/audio/%s.mp3" % sound_name
 		if not ResourceLoader.exists(path):
 			path = "res://assets/audio/%s.wav" % sound_name
-		var should_loop: bool = (sound_name == "ambient_hum" or sound_name == "drone_hum" or sound_name == "elevator_shaft_rumble" or sound_name == "player_sprint_pant_loop" or sound_name == "cryo_air_blast_loop")
+		var should_loop: bool = (sound_name == "ambient_hum" or sound_name == "drone_hum" or sound_name == "cryo_air_blast_loop")
 		var stream: AudioStream = _load_wav_stream(path, should_loop)
 		if stream != null:
 			_streams[sound_name] = stream
 		else:
 			push_warning("AudioManager: failed to load %s" % path)
 
+	# 3. Bind any remaining aliases pointing to legacy unreplaced streams
+	for alias_k: Variant in SOURCE_SFX_ALIASES.keys():
+		var alias_name: String = str(alias_k)
+		var canon: String = str(SOURCE_SFX_ALIASES[alias_k])
+		if not _streams.has(alias_name) and _streams.has(canon):
+			_streams[alias_name] = _streams[canon]
+
 
 func get_stream(sound_name: String) -> AudioStream:
+	var canon: String = resolve_slot(sound_name)
 	if _streams.has(sound_name):
 		return _streams[sound_name] as AudioStream
+	if _streams.has(canon):
+		return _streams[canon] as AudioStream
 	return null
+
+
+func get_stream_loop(sound_name: String) -> AudioStream:
+	var canon: String = resolve_slot(sound_name)
+	if _source_streams_loop.has(canon):
+		return _source_streams_loop[canon] as AudioStream
+	return get_stream(canon)
+
+
+func get_sfx_duration(slot_id: String, fallback_sec: float = 1.0) -> float:
+	var canon: String = resolve_slot(slot_id)
+	var st: AudioStream = null
+	if _source_streams_oneshot.has(canon):
+		st = _source_streams_oneshot[canon] as AudioStream
+	else:
+		st = get_stream(canon)
+	if st != null:
+		var len_s: float = st.get_length()
+		if len_s > 0.01:
+			return len_s
+	return fallback_sec
+
+
+func is_sfx_continuous(slot_id: String) -> bool:
+	return is_source_sfx(slot_id) and get_sfx_duration(slot_id, 0.0) > 1.25
+
+
+func _release_handle_record(handle: int) -> void:
+	if not _managed_handles.has(handle):
+		return
+	var rec: Dictionary = _managed_handles[handle] as Dictionary
+	var tw: Variant = rec.get("tween")
+	if tw is Tween and (tw as Tween).is_valid():
+		(tw as Tween).kill()
+	var pl: Node = rec.get("player") as Node
+	if pl != null and _player_to_handle.get(pl.get_instance_id(), -1) == handle:
+		_player_to_handle.erase(pl.get_instance_id())
+	_managed_handles.erase(handle)
+
+
+func _pick_managed_player_2d() -> AudioStreamPlayer:
+	if _managed_pool_2d.is_empty():
+		return null
+	for p: AudioStreamPlayer in _managed_pool_2d:
+		if not p.playing:
+			return p
+	var idx: int = _next_managed_2d % _managed_pool_2d.size()
+	_next_managed_2d = (idx + 1) % _managed_pool_2d.size()
+	return _managed_pool_2d[idx]
+
+
+func _pick_managed_player_3d() -> AudioStreamPlayer3D:
+	if _managed_pool_3d.is_empty():
+		return null
+	for p: AudioStreamPlayer3D in _managed_pool_3d:
+		if not p.playing:
+			return p
+	var idx: int = _next_managed_3d % _managed_pool_3d.size()
+	_next_managed_3d = (idx + 1) % _managed_pool_3d.size()
+	return _managed_pool_3d[idx]
+
+
+func play_managed_sfx(slot_id: String, pos: Vector3 = Vector3.ZERO, is_2d: bool = false, loop_mode: bool = false, volume_db: float = 0.0, max_distance: float = 28.0) -> int:
+	var canon: String = resolve_slot(slot_id)
+	var st: AudioStream = null
+	if _source_streams_oneshot.has(canon):
+		st = (_source_streams_loop[canon] if loop_mode else _source_streams_oneshot[canon]) as AudioStream
+	else:
+		st = get_stream(canon)
+		if st is AudioStreamMP3:
+			(st as AudioStreamMP3).loop = loop_mode
+	if st == null:
+		return -1
+
+	var handle: int = _next_managed_handle
+	_next_managed_handle += 1
+
+	if is_2d:
+		var p2: AudioStreamPlayer = _pick_managed_player_2d()
+		if p2 == null:
+			return -1
+		var prev_h2: int = int(_player_to_handle.get(p2.get_instance_id(), -1))
+		if prev_h2 != -1:
+			_release_handle_record(prev_h2)
+		if p2.playing:
+			p2.stop()
+		p2.bus = &"SFXClean"
+		p2.pitch_scale = 1.0
+		p2.volume_db = volume_db
+		p2.stream = st
+		p2.play()
+		_player_to_handle[p2.get_instance_id()] = handle
+		_managed_handles[handle] = {"player": p2, "is_2d": true, "slot": canon, "tween": null}
+	else:
+		var p3: AudioStreamPlayer3D = _pick_managed_player_3d()
+		if p3 == null:
+			return -1
+		var prev_h3: int = int(_player_to_handle.get(p3.get_instance_id(), -1))
+		if prev_h3 != -1:
+			_release_handle_record(prev_h3)
+		if p3.playing:
+			p3.stop()
+		p3.bus = &"SFXClean"
+		p3.pitch_scale = 1.0
+		p3.volume_db = volume_db
+		p3.max_distance = max_distance
+		p3.unit_size = 4.5
+		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p3.global_position = pos
+		p3.stream = st
+		p3.play()
+		_player_to_handle[p3.get_instance_id()] = handle
+		_managed_handles[handle] = {"player": p3, "is_2d": false, "slot": canon, "tween": null}
+	return handle
+
+
+func update_managed_sfx_pos(handle: int, pos: Vector3) -> void:
+	if not _managed_handles.has(handle):
+		return
+	var rec: Dictionary = _managed_handles[handle] as Dictionary
+	if bool(rec.get("is_2d", false)):
+		return
+	var p3: AudioStreamPlayer3D = rec.get("player") as AudioStreamPlayer3D
+	if p3 != null and is_instance_valid(p3):
+		p3.global_position = pos
+
+
+func set_managed_sfx_volume(handle: int, volume_db: float) -> void:
+	if not _managed_handles.has(handle):
+		return
+	var rec: Dictionary = _managed_handles[handle] as Dictionary
+	var pl: Node = rec.get("player") as Node
+	if pl is AudioStreamPlayer:
+		(pl as AudioStreamPlayer).volume_db = volume_db
+	elif pl is AudioStreamPlayer3D:
+		(pl as AudioStreamPlayer3D).volume_db = volume_db
+
+
+func is_managed_sfx_playing(handle: int) -> bool:
+	if not _managed_handles.has(handle):
+		return false
+	var rec: Dictionary = _managed_handles[handle] as Dictionary
+	var pl: Node = rec.get("player") as Node
+	if pl is AudioStreamPlayer:
+		return (pl as AudioStreamPlayer).playing
+	if pl is AudioStreamPlayer3D:
+		return (pl as AudioStreamPlayer3D).playing
+	return false
+
+
+func stop_managed_sfx(handle: int, fade_out: float = 0.08) -> void:
+	if not _managed_handles.has(handle):
+		return
+	var rec: Dictionary = _managed_handles[handle] as Dictionary
+	var old_tw: Variant = rec.get("tween")
+	if old_tw is Tween and (old_tw as Tween).is_valid():
+		(old_tw as Tween).kill()
+	var pl: Node = rec.get("player") as Node
+	if pl == null or not is_instance_valid(pl):
+		_release_handle_record(handle)
+		return
+	if fade_out <= 0.005 or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		if pl is AudioStreamPlayer:
+			(pl as AudioStreamPlayer).stop()
+		elif pl is AudioStreamPlayer3D:
+			(pl as AudioStreamPlayer3D).stop()
+		_release_handle_record(handle)
+		return
+	var tw: Tween = create_tween()
+	rec["tween"] = tw
+	tw.tween_property(pl, "volume_db", -52.0, fade_out)
+	tw.tween_callback(func() -> void:
+		if _managed_handles.has(handle):
+			var r2: Dictionary = _managed_handles[handle] as Dictionary
+			var p2: Node = r2.get("player") as Node
+			if p2 is AudioStreamPlayer:
+				(p2 as AudioStreamPlayer).stop()
+			elif p2 is AudioStreamPlayer3D:
+				(p2 as AudioStreamPlayer3D).stop()
+			_release_handle_record(handle)
+	)
+
+
+func stop_all_managed_sfx() -> void:
+	var keys: Array = _managed_handles.keys().duplicate()
+	for k: Variant in keys:
+		stop_managed_sfx(int(k), 0.0)
+
+
+func get_managed_pool_count() -> int:
+	return _managed_pool_2d.size() + _managed_pool_3d.size()
 
 
 func _load_wav_stream(res_path: String, loop_enabled: bool) -> AudioStream:
@@ -387,7 +709,7 @@ func _parse_wav_raw(res_path: String, loop_enabled: bool) -> AudioStreamWAV:
 
 
 func has_sound(sound_name: String) -> bool:
-	return _streams.has(sound_name)
+	return _streams.has(sound_name) or _streams.has(resolve_slot(sound_name))
 
 
 func get_loaded_count() -> int:
@@ -403,6 +725,8 @@ func get_pool_2d_count() -> int:
 
 
 func _pick_variant_name(prefix: String, count: int) -> String:
+	if is_source_sfx(prefix):
+		return resolve_slot(prefix)
 	var n: int = maxi(1, count)
 	var prev: int = int(_last_variant_idx.get(prefix, -1))
 	var idx: int = randi_range(1, n)
@@ -413,6 +737,9 @@ func _pick_variant_name(prefix: String, count: int) -> String:
 
 
 func play_sfx_variant_2d(prefix: String, count: int, pitch_jitter: float = 0.08, vol_db: float = 0.0) -> void:
+	if is_source_sfx(prefix):
+		play_sfx_2d(resolve_slot(prefix), vol_db, 1.0)
+		return
 	var sname: String = _pick_variant_name(prefix, count)
 	var p: float = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
 	var v: float = vol_db + randf_range(-1.2, 0.8)
@@ -420,6 +747,9 @@ func play_sfx_variant_2d(prefix: String, count: int, pitch_jitter: float = 0.08,
 
 
 func play_sfx_variant_3d(prefix: String, count: int, pos: Vector3, pitch_jitter: float = 0.08, vol_db: float = 0.0, check_occlusion: bool = true, max_distance: float = 28.0) -> void:
+	if is_source_sfx(prefix):
+		play_sfx_3d(resolve_slot(prefix), pos, max_distance, vol_db, 1.0, "SFXClean")
+		return
 	var sname: String = _pick_variant_name(prefix, count)
 	var p: float = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
 	var v: float = vol_db + randf_range(-1.2, 0.8)
@@ -442,22 +772,30 @@ func play_sfx_variant_3d(prefix: String, count: int, pos: Vector3, pitch_jitter:
 
 
 func play_sfx_2d(sound_name: String, volume_db: float = 0.0, pitch_scale: float = 1.0) -> void:
-	if not _streams.has(sound_name) or _pool_2d.is_empty():
+	var canon: String = resolve_slot(sound_name)
+	var is_src: bool = is_source_sfx(canon)
+	var st: AudioStream = (_source_streams_oneshot[canon] as AudioStream) if is_src and _source_streams_oneshot.has(canon) else (_streams.get(sound_name, _streams.get(canon)) as AudioStream)
+	if st == null or _pool_2d.is_empty():
 		return
 	var player: AudioStreamPlayer = _pool_2d[_next_2d]
 	_next_2d = (_next_2d + 1) % _pool_2d.size()
-	player.stream = _streams[sound_name] as AudioStream
+	player.stream = st
+	player.bus = &"SFXClean" if is_src else &"Master"
 	player.volume_db = volume_db
-	player.pitch_scale = pitch_scale
+	player.pitch_scale = 1.0 if is_src else pitch_scale
 	player.play()
 
 
 func play_sfx_3d(sound_name: String, pos: Vector3, max_distance: float = 25.0, volume_db: float = 0.0, pitch_scale: float = 1.0, bus_name: String = "WarehouseSFX") -> void:
-	if not _streams.has(sound_name) or _pool_3d.is_empty():
+	var canon: String = resolve_slot(sound_name)
+	var is_src: bool = is_source_sfx(canon)
+	var st: AudioStream = (_source_streams_oneshot[canon] as AudioStream) if is_src and _source_streams_oneshot.has(canon) else (_streams.get(sound_name, _streams.get(canon)) as AudioStream)
+	if st == null or _pool_3d.is_empty():
 		return
-	var target_bus: String = bus_name
+	var target_bus: String = "SFXClean" if is_src else bus_name
 	var target_vol: float = volume_db
-	if sound_name in OCCLUDED_SFX_NAMES and get_viewport() != null:
+	var target_pitch: float = 1.0 if is_src else pitch_scale
+	if not is_src and sound_name in OCCLUDED_SFX_NAMES and get_viewport() != null:
 		var cam: Camera3D = get_viewport().get_camera_3d()
 		if cam != null and cam.get_world_3d() != null and cam.get_world_3d().direct_space_state != null:
 			var cam_pos: Vector3 = cam.global_position
@@ -470,14 +808,14 @@ func play_sfx_3d(sound_name: String, pos: Vector3, max_distance: float = 25.0, v
 					target_vol -= 3.5
 	var player: AudioStreamPlayer3D = _pool_3d[_next_3d]
 	_next_3d = (_next_3d + 1) % _pool_3d.size()
-	player.stream = _streams[sound_name] as AudioStream
+	player.stream = st
 	player.bus = target_bus
 	player.global_position = pos
 	player.max_distance = max_distance
-	player.unit_size = 4.0
+	player.unit_size = 4.5 if is_src else 4.0
 	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	player.volume_db = target_vol
-	player.pitch_scale = pitch_scale
+	player.pitch_scale = target_pitch
 	player.play()
 
 

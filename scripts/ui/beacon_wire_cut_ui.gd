@@ -28,6 +28,21 @@ var _active_player: Node = null
 var _series: String = "ALPHA"
 var _cut_step: int = 0
 var _cut_buttons: Dictionary = {}
+var _sfx_handle: int = -1
+var _feedback_timer: float = 0.0
+
+
+func get_cut_feedback_duration() -> float:
+	return AudioManager.get_sfx_duration("wire_snip_cut", 0.45)
+
+
+func get_zap_feedback_duration() -> float:
+	return AudioManager.get_sfx_duration("wire_short_zap", 0.9)
+
+
+func _process(delta: float) -> void:
+	if _feedback_timer > 0.0:
+		_feedback_timer = maxf(0.0, _feedback_timer - delta)
 
 
 func _ready() -> void:
@@ -102,6 +117,10 @@ func open_for_socket(socket: BeaconSocket, player: Node, series_name: String = "
 
 
 func close_minigame() -> void:
+	if _sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_sfx_handle, 0.06)
+		_sfx_handle = -1
+	_feedback_timer = 0.0
 	visible = false
 	_active_socket = null
 	_active_player = null
@@ -115,21 +134,32 @@ func cut_wire(color_id: String) -> bool:
 		return false
 	var req: Array = WIRE_TABLE.get(_series, ["blue", "red"]) as Array
 	if _cut_step < req.size() and str(req[_cut_step]) == color_id:
-		AudioManager.play_sfx_2d("wire_snip_cut", -2.0)
+		if _sfx_handle != -1:
+			AudioManager.stop_managed_sfx(_sfx_handle, 0.04)
+		_sfx_handle = AudioManager.play_managed_sfx("wire_snip_cut", Vector3.ZERO, true, false, -2.0)
+		_feedback_timer = get_cut_feedback_duration()
 		if _cut_buttons.has(color_id):
 			(_cut_buttons[color_id] as Button).disabled = true
 		_cut_step += 1
 		if _cut_step >= req.size():
 			var sock: BeaconSocket = _active_socket
 			var pl: Node = _active_player
-			close_minigame()
+			visible = false
+			_active_socket = null
+			_active_player = null
+			_cut_step = 0
+			if GameManager.current_state == GameManager.GameState.MINIGAME:
+				GameManager.set_state(GameManager.GameState.PLAYING)
 			if sock != null:
 				sock.complete_mount_after_wires(pl)
 			return true
 		status_label.text = LocalizationManager.t("wire_cut_step_ok", [_cut_step])
 		status_label.modulate = Color("#5fd987")
 		return true
-	AudioManager.play_sfx_2d("wire_short_zap", 0.0)
+	if _sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_sfx_handle, 0.04)
+	_sfx_handle = AudioManager.play_managed_sfx("wire_short_zap", Vector3.ZERO, true, false, 0.0)
+	_feedback_timer = get_zap_feedback_duration()
 	status_label.text = LocalizationManager.t("wire_cut_wrong")
 	status_label.modulate = Color("#ff594d")
 	_cut_step = 0
