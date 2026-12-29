@@ -53,7 +53,7 @@ func _run() -> void:
 	var nb: Node = root.get_node_or_null("NoiseBus")
 	_check(gm != null and lm != null and am != null and nb != null, "Autoloads present (GM/LM/AM/NB)")
 
-	# 1. All 56 lossless 44100Hz MP3 files exist, >15KB, load as AudioStreamMP3 (loop==false), duration 1.4..16.0s + 1-lang RAM cache
+	# 1. All 56 pure 44100Hz PCM WAV dispatch files exist, >15KB, load as AudioStreamWAV (44100Hz, LOOP_DISABLED), duration 1.4..16.0s + 1-lang RAM cache
 	am.call("clear_dispatch_vo_cache")
 	lm.call("set_language", "ru")
 	var bad_ru: int = 0
@@ -61,13 +61,13 @@ func _run() -> void:
 	var min_dur: float = 999.0
 	var max_dur: float = 0.0
 	for bid: String in BASE_IDS:
-		var rp: String = "res://assets/audio/dispatch/%s_ru.mp3" % bid
+		var rp: String = "res://assets/audio/dispatch/%s_ru.wav" % bid
 		var fa: FileAccess = FileAccess.open(rp, FileAccess.READ)
 		var sz: int = fa.get_length() if fa != null else 0
 		if fa != null:
 			fa.close()
 		var st: AudioStream = am.call("get_dispatch_vo_stream", bid) as AudioStream
-		if sz <= 15000 or not (st is AudioStreamMP3) or (st as AudioStreamMP3).loop:
+		if sz <= 15000 or not (st is AudioStreamWAV) or (st as AudioStreamWAV).mix_rate != 44100 or (st as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED:
 			bad_ru += 1
 			printerr("Bad RU clip: ", bid, " sz=", sz, " st=", st)
 		else:
@@ -77,7 +77,7 @@ func _run() -> void:
 			if d < 1.4 or d > 16.0:
 				bad_dur += 1
 				printerr("Bad RU dur: ", bid, " dur=", d)
-	_check(bad_ru == 0, "All 28 RU dispatch MP3s exist, >15KB, AudioStreamMP3, loop==false")
+	_check(bad_ru == 0, "All 28 RU dispatch WAVs exist, >15KB, 44100Hz AudioStreamWAV, LOOP_DISABLED")
 	var ru_cache_sz: int = int(am.call("get_dispatch_cache_size"))
 	var ru_cache_lang: String = str(am.call("get_dispatch_cached_lang"))
 	_check(ru_cache_sz == 28 and ru_cache_lang == "ru", "RAM cache holds strictly 28 RU streams (sz=%d, lang=%s)" % [ru_cache_sz, ru_cache_lang])
@@ -90,13 +90,13 @@ func _run() -> void:
 
 	var bad_en: int = 0
 	for bid: String in BASE_IDS:
-		var ep: String = "res://assets/audio/dispatch/%s_en.mp3" % bid
+		var ep: String = "res://assets/audio/dispatch/%s_en.wav" % bid
 		var fa: FileAccess = FileAccess.open(ep, FileAccess.READ)
 		var sz: int = fa.get_length() if fa != null else 0
 		if fa != null:
 			fa.close()
 		var st: AudioStream = am.call("get_dispatch_vo_stream", bid) as AudioStream
-		if sz <= 15000 or not (st is AudioStreamMP3) or (st as AudioStreamMP3).loop:
+		if sz <= 15000 or not (st is AudioStreamWAV) or (st as AudioStreamWAV).mix_rate != 44100 or (st as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED:
 			bad_en += 1
 			printerr("Bad EN clip: ", bid, " sz=", sz, " st=", st)
 		else:
@@ -106,20 +106,20 @@ func _run() -> void:
 			if d < 1.4 or d > 16.0:
 				bad_dur += 1
 				printerr("Bad EN dur: ", bid, " dur=", d)
-	_check(bad_en == 0, "All 28 EN dispatch MP3s exist, >15KB, AudioStreamMP3, loop==false")
+	_check(bad_en == 0, "All 28 EN dispatch WAVs exist, >15KB, 44100Hz AudioStreamWAV, LOOP_DISABLED")
 	var en_cache_sz: int = int(am.call("get_dispatch_cache_size"))
 	_check(en_cache_sz == 28 and str(am.call("get_dispatch_cached_lang")) == "en", "RAM cache holds strictly 28 EN streams after switch (sz=%d)" % en_cache_sz)
 	_check(bad_dur == 0, "All 56 durations within 1.4..16.0s (min=%.2fs, max=%.2fs)" % [min_dur, max_dur])
 
-	# 1b. Zero stale WAVs & clean 0-effect VoiceClean bus + 6 intro MP3s
-	var stale_wavs: int = 0
+	# 1b. Zero stale MP3s in dispatch/ & zero vo_intro_*.wav, plus clean 0-effect VoiceClean bus + 48kHz/45ms WASAPI
+	var stale_files: int = 0
 	var da_disp: DirAccess = DirAccess.open("res://assets/audio/dispatch")
 	if da_disp != null:
 		da_disp.list_dir_begin()
 		var dfn: String = da_disp.get_next()
 		while dfn != "":
-			if not da_disp.current_is_dir() and dfn.ends_with(".wav"):
-				stale_wavs += 1
+			if not da_disp.current_is_dir() and dfn.ends_with(".mp3"):
+				stale_files += 1
 			dfn = da_disp.get_next()
 		da_disp.list_dir_end()
 	var da_aud: DirAccess = DirAccess.open("res://assets/audio")
@@ -128,10 +128,12 @@ func _run() -> void:
 		var afn: String = da_aud.get_next()
 		while afn != "":
 			if not da_aud.current_is_dir() and afn.begins_with("vo_intro_") and afn.ends_with(".wav"):
-				stale_wavs += 1
+				stale_files += 1
 			afn = da_aud.get_next()
 		da_aud.list_dir_end()
-	_check(stale_wavs == 0, "Zero stale .wav files in dispatch/ and vo_intro_*")
+	_check(stale_files == 0, "Zero stale .mp3 in dispatch/ and zero vo_intro_*.wav")
+
+	_check(bool(ProjectSettings.get_setting("audio/driver/enable_input")) and int(ProjectSettings.get_setting("audio/driver/mix_rate")) == 48000 and int(ProjectSettings.get_setting("audio/driver/output_latency")) >= 40, "WASAPI audio configured: enable_input=true, mix_rate=48000, output_latency>=40ms")
 
 	var vc_idx: int = AudioServer.get_bus_index("VoiceClean")
 	_check(vc_idx >= 0 and AudioServer.get_bus_effect_count(vc_idx) == 0 and AudioServer.get_bus_effect_count(0) == 0, "VoiceClean & Master buses have strictly 0 audio effects")

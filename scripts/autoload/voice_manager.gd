@@ -18,6 +18,7 @@ var _mic_player: AudioStreamPlayer = null
 var _capture_effect: AudioEffectCapture = null
 var _poll_timer: float = 0.0
 var _voice_noise_cd: float = 0.0
+var _ptt_tail_timer: float = 0.0
 var _accum_bytes: PackedByteArray = PackedByteArray()
 var _resample_acc: float = 0.0
 
@@ -31,9 +32,11 @@ func _ready() -> void:
 
 func _on_app_focus_lost() -> void:
 	mobile_ptt_held = false
+	_ptt_tail_timer = 0.0
 	is_transmitting = false
 	current_mic_level = 0.0
 	_accum_bytes.clear()
+	_set_mic_capturing(false)
 	mic_level_updated.emit(0.0, false)
 
 
@@ -83,8 +86,24 @@ func _init_microphone_safe() -> void:
 	_mic_player.bus = "VoiceCapture"
 	_mic_player.stream = AudioStreamMicrophone.new()
 	add_child(_mic_player)
-	_mic_player.play()
+	# Do NOT open WASAPI capture on startup/intro/menu — start lazily only when needed
 	mic_available = true
+	_set_mic_capturing(false)
+
+
+func _set_mic_capturing(active: bool) -> void:
+	if _mic_player == null:
+		return
+	if active:
+		if _mic_player.stream_paused:
+			_mic_player.stream_paused = false
+		if not _mic_player.playing:
+			_mic_player.play()
+	else:
+		if _mic_player.playing:
+			_mic_player.stop()
+		_mic_player.stream_paused = false
+		_accum_bytes.clear()
 
 
 func get_mic_mode() -> int:
@@ -105,22 +124,34 @@ func get_mic_threshold() -> float:
 func _process(delta: float) -> void:
 	if _voice_noise_cd > 0.0:
 		_voice_noise_cd = maxf(0.0, _voice_noise_cd - delta)
-	if get_mic_mode() == MODE_OFF:
-		if _mic_player != null and not _mic_player.stream_paused:
-			_mic_player.stream_paused = true
+	var mode: int = get_mic_mode()
+	var in_gameplay: bool = GameManager != null and GameManager.current_state == GameManager.GameState.PLAYING
+	var ptt_held: bool = mobile_ptt_held or (InputMap.has_action("voice_ptt") and Input.is_action_pressed("voice_ptt"))
+	if ptt_held and mode == MODE_PTT and in_gameplay:
+		_ptt_tail_timer = 0.35
+	elif _ptt_tail_timer > 0.0:
+		_ptt_tail_timer = maxf(0.0, _ptt_tail_timer - delta)
+
+	# Keep WASAPI capture closed during intro cutscene, menu, pause, and idle PTT so OS/Realtek AEC
+	# NEVER roboticizes studio voices on speakers or Bluetooth headsets.
+	var want_capture: bool = mic_available and in_gameplay and (
+		mode == MODE_ALWAYS_MONSTER or (mode == MODE_PTT and (ptt_held or _ptt_tail_timer > 0.0))
+	)
+	_set_mic_capturing(want_capture)
+
+	if not want_capture:
 		if current_mic_level > 0.0 or is_transmitting:
 			current_mic_level = 0.0
 			is_transmitting = false
 			mic_level_updated.emit(0.0, false)
 		return
-	elif _mic_player != null and _mic_player.stream_paused:
-		_mic_player.stream_paused = false
+
 	_poll_timer -= delta
 	if _poll_timer > 0.0:
 		return
 	_poll_timer = 0.05
 
-	if not mic_available or _capture_effect == null:
+	if _capture_effect == null:
 		if current_mic_level > 0.0 or is_transmitting:
 			current_mic_level = 0.0
 			is_transmitting = false
@@ -138,12 +169,10 @@ func _process(delta: float) -> void:
 	var rms: float = sqrt(sum_sq / maxf(1.0, float(buf.size())))
 	current_mic_level = clampf(rms * 3.8, 0.0, 1.0)
 
-	var mode: int = get_mic_mode()
 	var threshold: float = get_mic_threshold()
-	var ptt_held: bool = mobile_ptt_held or (InputMap.has_action("voice_ptt") and Input.is_action_pressed("voice_ptt"))
 	var live_active: bool = (mode == MODE_ALWAYS_MONSTER) or (mode == MODE_PTT and ptt_held)
 	var above_thr: bool = current_mic_level >= threshold
-	is_transmitting = live_active and above_thr and GameManager.current_state == GameManager.GameState.PLAYING
+	is_transmitting = live_active and above_thr and in_gameplay
 
 	mic_level_updated.emit(current_mic_level, is_transmitting)
 
