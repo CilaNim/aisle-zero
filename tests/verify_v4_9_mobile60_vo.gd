@@ -128,7 +128,9 @@ func _run_all() -> void:
 	var menu: Node = menu_scene.instantiate()
 	root.add_child(menu)
 	await _wait_frames(3)
-	var m_scroll: ScrollContainer = menu.find_child("MenuScroll", true, false) as ScrollContainer
+	var m_scroll: ScrollContainer = menu.find_child("MenuScrollContainer", true, false) as ScrollContainer
+	if m_scroll == null:
+		m_scroll = menu.find_child("MenuScroll", true, false) as ScrollContainer
 	_check(m_scroll != null and m_scroll.scroll_deadzone >= 10, "MainMenu has MenuScroll ScrollContainer (deadzone=%d)" % (m_scroll.scroll_deadzone if m_scroll != null else -1))
 	var bad_btns: Array = []
 	var hmb_cnt: int = _check_horror_buttons(menu.find_child("MainPanel", true, false), bad_btns)

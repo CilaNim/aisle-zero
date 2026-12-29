@@ -2,6 +2,7 @@ class_name HorrorMenuButton
 extends Button
 
 const BUTTON_SHADER: Shader = preload("res://shaders/ui_horror_button.gdshader")
+static var suppress_press_until_msec: int = 0
 
 var _bg_rect: ColorRect = null
 var _shader_mat: ShaderMaterial = null
@@ -48,7 +49,7 @@ func _ensure_built() -> void:
 		return
 	_built = true
 	flat = true
-	focus_mode = Control.FOCUS_NONE
+	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	text = ""
 	var empty_sb: StyleBoxEmpty = StyleBoxEmpty.new()
@@ -181,8 +182,29 @@ func _on_hover_out() -> void:
 	_animate_state(0.0, 0.0, 0.0)
 
 
+func _gui_input(event: InputEvent) -> void:
+	if Time.get_ticks_msec() < suppress_press_until_msec:
+		if event is InputEventMouseButton or event is InputEventScreenTouch:
+			accept_event()
+
+
+func cancel_press_visual() -> void:
+	_ensure_built()
+	_hover_val = 0.0
+	_press_val = 0.0
+	_glitch_val = 0.0
+	_shader_mat.set_shader_parameter("hover_amount", 0.0)
+	_shader_mat.set_shader_parameter("press_amount", 0.0)
+	_shader_mat.set_shader_parameter("glitch_burst", 0.0)
+	_title_box.add_theme_constant_override("margin_left", 0)
+	_led_rect.color = _get_idle_led_color()
+	_title_lbl.add_theme_color_override("font_color", _get_idle_title_color())
+	if has_focus():
+		release_focus()
+
+
 func _on_press_down() -> void:
-	if disabled:
+	if disabled or Time.get_ticks_msec() < suppress_press_until_msec:
 		return
 	AudioManager.play_sfx_2d("ui_horror_press", -4.0, randf_range(0.96, 1.04))
 	_animate_state(1.0, 1.0, 1.0)

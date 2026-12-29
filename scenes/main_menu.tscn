@@ -317,218 +317,288 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 36
 
-[node name="LeftAnchor" type="CenterContainer" parent="UI/Root/SafeMargin/Layout"]
+[node name="LeftAnchor" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout"]
 layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 3
 mouse_filter = 2
 
 [node name="MainPanel" type="PanelContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor"]
+clip_contents = true
 custom_minimum_size = Vector2(520, 0)
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 
 [node name="Margin" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 30
-theme_override_constants/margin_top = 28
-theme_override_constants/margin_right = 30
-theme_override_constants/margin_bottom = 28
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 16
 
-[node name="VBox" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin"]
+[node name="LeftPanelVBox" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
 
-[node name="LogoRect" type="TextureRect" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(440, 108)
+[node name="HeaderBox" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox"]
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_override_constants/separation = 6
+
+[node name="LogoRect" type="TextureRect" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox"]
+custom_minimum_size = Vector2(360, 66)
+layout_mode = 2
+mouse_filter = 2
 expand_mode = 2
 stretch_mode = 5
 
-[node name="RedDivider" type="ColorRect" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="RedDivider" type="ColorRect" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox"]
 custom_minimum_size = Vector2(0, 2)
 layout_mode = 2
+mouse_filter = 2
 color = Color(0.85, 0.15, 0.15, 0.9)
 
-[node name="SubTitle" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="SubTitle" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_colors/font_color = Color(0.7, 0.76, 0.84, 0.82)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "SUB-LEVEL 09 // NIGHT SHIFT PROTOCOL"
 
-[node name="LangSwitchRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="LangSwitchRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="RuLangBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LangSwitchRow"]
+[node name="RuLangBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox/LangSwitchRow"]
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
 text = "RU // РУССКИЙ"
 
-[node name="EnLangBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LangSwitchRow"]
+[node name="EnLangBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox/LangSwitchRow"]
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
 text = "EN // ENGLISH"
 
-[node name="SpacerTop" type="Control" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
-custom_minimum_size = Vector2(0, 6)
+[node name="MenuScrollContainer" type="ScrollContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox"]
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = true
+scroll_deadzone = 14
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 2
 
-[node name="DiffTitle" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="MenuButtonsList" type="VBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer"]
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_override_constants/separation = 10
+
+[node name="DiffTitle" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
+layout_mode = 2
+mouse_filter = 2
 theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 0.95)
 theme_override_font_sizes/font_size = 14
 text = "ВЫБОР СЛОЖНОСТИ"
 
-[node name="DiffRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="DiffRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="EasyBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow"]
+[node name="EasyBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 14
 text = "ЛЁГКИЙ"
 
-[node name="StdBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow"]
+[node name="StdBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 14
 text = "СТАНДАРТ"
 
-[node name="HardBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow"]
+[node name="HardBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 14
 text = "ЖЁСТКИЙ"
 
-[node name="NightBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow"]
+[node name="NightBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 14
 text = "КОШМАР"
 
-[node name="DiffCard" type="PanelContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="DiffCard" type="PanelContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 layout_mode = 2
+mouse_filter = 2
 
-[node name="CardMargin" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffCard"]
+[node name="CardMargin" type="MarginContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffCard"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 10
 
-[node name="DiffCardLabel" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffCard/CardMargin"]
+[node name="DiffCardLabel" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffCard/CardMargin"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_colors/font_color = Color(0.84, 0.87, 0.9, 0.94)
 theme_override_font_sizes/font_size = 14
 text = "Профиль: КЛАДОВЩИК"
 autowrap_mode = 2
 
-[node name="SpacerMid" type="Control" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="SpacerMid" type="Control" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
+mouse_filter = 2
 
-[node name="ShiftTitle" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="ShiftTitle" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_colors/font_color = Color(0.85098, 0.607843, 0.14902, 0.95)
 theme_override_font_sizes/font_size = 14
 text = "КАМПАНИЯ // ВЫБОР СМЕНЫ"
 
-[node name="ShiftRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="ShiftRow" type="HBoxContainer" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 8
 
-[node name="PrevShiftBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow"]
+[node name="PrevShiftBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/ShiftRow"]
 custom_minimum_size = Vector2(40, 36)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 16
 text = "<"
 
-[node name="ShiftNameLabel" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow"]
+[node name="ShiftNameLabel" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/ShiftRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 2
 theme_override_colors/font_color = Color(0.92, 0.94, 0.97, 1)
 theme_override_font_sizes/font_size = 15
 text = "01 // АКТ I — Допуск стажёра"
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="NextShiftBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow"]
+[node name="NextShiftBtn" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/ShiftRow"]
 custom_minimum_size = Vector2(40, 36)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 16
 text = ">"
 
-[node name="ShiftModLabel" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="ShiftModLabel" type="Label" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_colors/font_color = Color(0.7, 0.78, 0.86, 0.9)
 theme_override_font_sizes/font_size = 13
 text = "АР-визор включён принудительно"
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="StartButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="StartButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 20
 text = "НАЧАТЬ СМЕНУ"
 script = ExtResource("8_hmb")
 
-[node name="CoopButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="CoopButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 18
 text = "КООПЕРАТИВ (2–4)"
 script = ExtResource("8_hmb")
 
-[node name="SettingsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="SettingsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 18
 text = "НАСТРОЙКИ"
 script = ExtResource("8_hmb")
 
-[node name="BriefingButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="BriefingButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 18
 text = "ИНСТРУКТАЖ"
 script = ExtResource("8_hmb")
 
-[node name="DossierButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="DossierButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 18
 text = "ДОСЬЕ (0/10)"
 script = ExtResource("8_hmb")
 
-[node name="MutatorsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="MutatorsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 17
 text = "МУТАТОРЫ"
 script = ExtResource("8_hmb")
 
-[node name="AchievementsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="AchievementsButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 17
 text = "ДОСТИЖЕНИЯ (0/12)"
 script = ExtResource("8_hmb")
 
-[node name="IntroButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="IntroButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 17
 text = "ВСТУПЛЕНИЕ"
 script = ExtResource("8_hmb")
 
-[node name="QuitButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox"]
+[node name="QuitButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 18
 text = "ВЫХОД"
 script = ExtResource("8_hmb")
+
+[node name="BottomSpacer" type="Control" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ScrollDownHintButton" type="Button" parent="UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 8
+theme_override_font_sizes/font_size = 13
+text = "▼ ЕЩЁ КНОПКИ ВНИЗУ"
 
 [node name="RightArea" type="CenterContainer" parent="UI/Root/SafeMargin/Layout"]
 layout_mode = 2

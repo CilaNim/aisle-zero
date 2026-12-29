@@ -60,6 +60,7 @@ jobs:
       - name: Import project and run v4.9 verification gate
         run: |
           /tmp/godot/godot --headless --path . --import --quit
+          /tmp/godot/godot --headless --path . --script res://tests/verify_main_menu_scroll.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_v4_9_mobile60_vo.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_v4_7_engine_cutscene.gd
 

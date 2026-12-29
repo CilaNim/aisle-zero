@@ -13,34 +13,38 @@ extends Node3D
 @onready var status_label: Label = $CctvOverlay/OverlayRoot/StatusBottomRight
 
 @onready var main_panel: PanelContainer = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel
-@onready var logo_rect: TextureRect = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LogoRect
-@onready var subtitle_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/SubTitle
-@onready var ru_lang_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LangSwitchRow/RuLangBtn
-@onready var en_lang_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/LangSwitchRow/EnLangBtn
-@onready var diff_title_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffTitle
-@onready var diff_easy_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow/EasyBtn
-@onready var diff_std_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow/StdBtn
-@onready var diff_hard_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow/HardBtn
-@onready var diff_night_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffRow/NightBtn
-@onready var diff_card: PanelContainer = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffCard
-@onready var diff_card_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DiffCard/CardMargin/DiffCardLabel
-@onready var shift_title_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftTitle
-@onready var prev_shift_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow/PrevShiftBtn
-@onready var shift_name_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow/ShiftNameLabel
-@onready var next_shift_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftRow/NextShiftBtn
-@onready var shift_mod_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/ShiftModLabel
-@onready var start_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/StartButton
-@onready var coop_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/CoopButton
-@onready var settings_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/SettingsButton
+@onready var header_box: VBoxContainer = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox
+@onready var logo_rect: TextureRect = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox/LogoRect
+@onready var subtitle_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox/SubTitle
+@onready var ru_lang_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox/LangSwitchRow/RuLangBtn
+@onready var en_lang_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/HeaderBox/LangSwitchRow/EnLangBtn
+@onready var menu_scroll: ScrollContainer = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer
+@onready var menu_buttons_list: VBoxContainer = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList
+@onready var scroll_down_hint_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/ScrollDownHintButton
+@onready var diff_title_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffTitle
+@onready var diff_easy_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffRow/EasyBtn
+@onready var diff_std_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffRow/StdBtn
+@onready var diff_hard_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffRow/HardBtn
+@onready var diff_night_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffRow/NightBtn
+@onready var diff_card: PanelContainer = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffCard
+@onready var diff_card_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DiffCard/CardMargin/DiffCardLabel
+@onready var shift_title_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/ShiftTitle
+@onready var prev_shift_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/ShiftRow/PrevShiftBtn
+@onready var shift_name_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/ShiftRow/ShiftNameLabel
+@onready var next_shift_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/ShiftRow/NextShiftBtn
+@onready var shift_mod_label: Label = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/ShiftModLabel
+@onready var start_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/StartButton
+@onready var coop_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/CoopButton
+@onready var settings_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/SettingsButton
 @onready var coop_lobby_ui: CoopLobbyUI = $UI/Root/SafeMargin/Layout/RightArea/CoopLobbyUI
-@onready var briefing_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/BriefingButton
-@onready var dossier_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/DossierButton
-@onready var mutators_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/MutatorsButton
-@onready var achievements_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/AchievementsButton
-@onready var intro_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/IntroButton
+@onready var briefing_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/BriefingButton
+@onready var dossier_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/DossierButton
+@onready var mutators_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/MutatorsButton
+@onready var achievements_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/AchievementsButton
+@onready var intro_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/IntroButton
 @onready var achievements_ui: AchievementsUI = $UI/Root/SafeMargin/Layout/RightArea/AchievementsUI
 @onready var mutators_panel: MutatorsPanel = $UI/Root/SafeMargin/Layout/RightArea/MutatorsPanel
-@onready var quit_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox/QuitButton
+@onready var quit_btn: Button = $UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/LeftPanelVBox/MenuScrollContainer/MenuButtonsList/QuitButton
 
 @onready var settings_panel: PanelContainer = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel
 @onready var settings_title: Label = $UI/Root/SafeMargin/Layout/RightArea/SettingsPanel/Margin/VBox/Title
@@ -121,8 +125,15 @@ var _oscilloscope: MenuOscilloscope = null
 var _touch_customizer_btn: Button = null
 var _skip_intro_check: CheckButton = null
 var _menu_scroll: ScrollContainer = null
-var _scroll_hint_bar: ColorRect = null
-var _scroll_hint_lbl: Label = null
+var _scroll_touch_idx: int = -1
+var _touch_start_pos: Vector2 = Vector2.ZERO
+var _touch_last_y: float = 0.0
+var _touch_start_scroll: float = 0.0
+var _is_touch_scrolling: bool = false
+var _scroll_velocity: float = 0.0
+var _scroll_float: float = 0.0
+var _suppress_click_until_msec: int = 0
+var _scroll_tween: Tween = null
 var _selected_shift: int = 1
 var _mic_mode_opt: OptionButton = null
 var _mic_mode_lbl: Label = null
@@ -154,6 +165,8 @@ func _ready() -> void:
 	_populate_display_options()
 	_apply_styles()
 	GameManager.apply_mobile_touch_sizing(self)
+	_apply_header_and_hint_compact_sizes()
+	_enforce_overlay_mouse_filters()
 	_sync_settings_ui()
 	_sync_difficulty_ui()
 	_update_status_line()
@@ -249,6 +262,64 @@ func _play_seamless_fade_in() -> void:
 	)
 
 
+func _has_open_modal() -> bool:
+	if settings_panel != null and settings_panel.visible:
+		return true
+	if briefing_panel != null and briefing_panel.visible:
+		return true
+	if dossier_panel != null and dossier_panel.visible:
+		return true
+	if coop_lobby_ui != null and coop_lobby_ui.visible:
+		return true
+	if achievements_ui != null and achievements_ui.visible:
+		return true
+	if mutators_panel != null and mutators_panel.visible:
+		return true
+	if touch_customizer_ui != null and touch_customizer_ui.visible:
+		return true
+	return false
+
+
+func _get_max_scroll() -> int:
+	if _menu_scroll == null:
+		return 0
+	var vb: VScrollBar = _menu_scroll.get_v_scroll_bar()
+	var max_s: int = 0
+	if vb != null:
+		max_s = maxi(0, int(ceil(vb.max_value - vb.page)))
+	if max_s <= 0 and menu_buttons_list != null:
+		max_s = maxi(0, int(ceil(menu_buttons_list.size.y - _menu_scroll.size.y)))
+	return max_s
+
+
+func _is_point_in_scroll_area(screen_pos: Vector2, exclude_scrollbar: bool = false) -> bool:
+	if _menu_scroll == null or not _menu_scroll.is_visible_in_tree():
+		return false
+	var local_pt: Vector2 = _menu_scroll.get_global_transform_with_canvas().affine_inverse() * screen_pos
+	if not Rect2(Vector2.ZERO, _menu_scroll.size).has_point(local_pt):
+		return false
+	if exclude_scrollbar:
+		var vb: VScrollBar = _menu_scroll.get_v_scroll_bar()
+		if vb != null and vb.visible and vb.size.x > 0.0:
+			var vb_local: Vector2 = vb.get_global_transform_with_canvas().affine_inverse() * screen_pos
+			if Rect2(Vector2.ZERO, vb.size).has_point(vb_local):
+				return false
+	return true
+
+
+func _cancel_menu_button_presses() -> void:
+	if menu_buttons_list == null:
+		return
+	for ch: Node in menu_buttons_list.find_children("*", "Button", true, false):
+		if ch is HorrorMenuButton:
+			(ch as HorrorMenuButton).cancel_press_visual()
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.gui_get_focus_owner() != null:
+		var fo: Control = vp.gui_get_focus_owner()
+		if menu_buttons_list.is_ancestor_of(fo):
+			fo.release_focus()
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var vp_size: Vector2 = get_viewport().get_visible_rect().size
@@ -257,6 +328,83 @@ func _input(event: InputEvent) -> void:
 			var ny: float = clampf(((event as InputEventMouseMotion).position.y / vp_size.y) * 2.0 - 1.0, -1.0, 1.0)
 			# +/- 2.2 deg yaw, +/- 1.2 deg pitch
 			_parallax_target = Vector2(-ny * deg_to_rad(1.2), -nx * deg_to_rad(2.2))
+
+	if _has_open_modal() or _menu_scroll == null or not _menu_scroll.is_visible_in_tree():
+		return
+
+	var now_msec: int = Time.get_ticks_msec()
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and now_msec < _suppress_click_until_msec:
+			get_viewport().set_input_as_handled()
+			return
+		if mb.pressed and _is_point_in_scroll_area(mb.position, false):
+			if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				if _scroll_tween != null and _scroll_tween.is_valid():
+					_scroll_tween.kill()
+				_scroll_velocity = 0.0
+				var target_d: int = clampi(_menu_scroll.scroll_vertical + 78, 0, _get_max_scroll())
+				_menu_scroll.scroll_vertical = target_d
+				_scroll_float = float(target_d)
+				_update_scroll_hint()
+				get_viewport().set_input_as_handled()
+				return
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+				if _scroll_tween != null and _scroll_tween.is_valid():
+					_scroll_tween.kill()
+				_scroll_velocity = 0.0
+				var target_u: int = clampi(_menu_scroll.scroll_vertical - 78, 0, _get_max_scroll())
+				_menu_scroll.scroll_vertical = target_u
+				_scroll_float = float(target_u)
+				_update_scroll_hint()
+				get_viewport().set_input_as_handled()
+				return
+
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if st.pressed:
+			if _scroll_touch_idx == -1 and _is_point_in_scroll_area(st.position, true):
+				if _scroll_tween != null and _scroll_tween.is_valid():
+					_scroll_tween.kill()
+				_scroll_touch_idx = st.index
+				_touch_start_pos = st.position
+				_touch_last_y = st.position.y
+				_touch_start_scroll = float(_menu_scroll.scroll_vertical)
+				_scroll_float = _touch_start_scroll
+				_is_touch_scrolling = false
+				_scroll_velocity = 0.0
+		elif st.index == _scroll_touch_idx:
+			_scroll_touch_idx = -1
+			if _is_touch_scrolling:
+				_is_touch_scrolling = false
+				HorrorMenuButton.suppress_press_until_msec = now_msec + 350
+				_suppress_click_until_msec = now_msec + 350
+				get_viewport().set_input_as_handled()
+				return
+
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		if sd.index == _scroll_touch_idx:
+			if not _is_touch_scrolling and absf(sd.position.y - _touch_start_pos.y) > 14.0:
+				_is_touch_scrolling = true
+				HorrorMenuButton.suppress_press_until_msec = now_msec + 400
+				_suppress_click_until_msec = now_msec + 400
+				_cancel_menu_button_presses()
+			if _is_touch_scrolling:
+				var max_s: float = float(_get_max_scroll())
+				var target_s: float = clampf(_touch_start_scroll - (sd.position.y - _touch_start_pos.y), 0.0, max_s)
+				_scroll_velocity = -(sd.position.y - _touch_last_y) * 28.0
+				_touch_last_y = sd.position.y
+				_scroll_float = target_s
+				_menu_scroll.scroll_vertical = int(round(target_s))
+				_update_scroll_hint()
+				get_viewport().set_input_as_handled()
+				return
+
+	if (event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up")) and get_viewport().gui_get_focus_owner() == null:
+		if start_btn != null and start_btn.is_visible_in_tree():
+			start_btn.grab_focus()
+			get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
@@ -281,6 +429,11 @@ func _process(delta: float) -> void:
 			cb.rotation.x = cos(_sway_time * (0.48 + float(i) * 0.11) + float(i) * 0.9) * 0.025
 
 	_update_subtitle_glitch(delta)
+	if not _is_touch_scrolling and absf(_scroll_velocity) > 8.0 and not _has_open_modal() and _menu_scroll != null:
+		var max_sc: float = float(_get_max_scroll())
+		_scroll_float = clampf(_scroll_float + _scroll_velocity * delta, 0.0, max_sc)
+		_menu_scroll.scroll_vertical = int(round(_scroll_float))
+		_scroll_velocity = lerpf(_scroll_velocity, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 	_update_scroll_hint()
 
 	# Faulty ballast flicker (0.0 on Shift 01 = steady clean corridor!)
@@ -603,88 +756,165 @@ func _build_apparition_rig() -> void:
 
 func _setup_menu_scroll() -> void:
 	var left_anchor: Control = get_node_or_null("UI/Root/SafeMargin/Layout/LeftAnchor") as Control
-	var margin: MarginContainer = get_node_or_null("UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin") as MarginContainer
-	var vbox: VBoxContainer = get_node_or_null("UI/Root/SafeMargin/Layout/LeftAnchor/MainPanel/Margin/VBox") as VBoxContainer
-	if margin == null or vbox == null:
-		return
 	if left_anchor != null:
+		left_anchor.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		left_anchor.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_panel.custom_minimum_size.x = 540.0 if GameManager.is_mobile_ui() else 520.0
-	if GameManager.is_mobile_ui():
-		vbox.add_theme_constant_override("separation", 12)
+		left_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if main_panel != null:
+		main_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		main_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		main_panel.clip_contents = true
+		main_panel.custom_minimum_size.x = 540.0 if GameManager.is_mobile_ui() else 520.0
+	if header_box != null:
+		header_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
-	var col_wrap: VBoxContainer = VBoxContainer.new()
-	col_wrap.name = "MenuScrollHost"
-	col_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col_wrap.add_theme_constant_override("separation", 4)
+	_menu_scroll = menu_scroll
+	if _menu_scroll == null or menu_buttons_list == null:
+		return
 
-	_menu_scroll = ScrollContainer.new()
-	_menu_scroll.name = "MenuScroll"
 	_menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	_menu_scroll.follow_focus = true
 	_menu_scroll.clip_contents = true
-	_menu_scroll.scroll_deadzone = 12
+	_menu_scroll.scroll_deadzone = 14
+	_menu_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	_menu_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_menu_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	margin.remove_child(vbox)
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_menu_scroll.add_child(vbox)
-	col_wrap.add_child(_menu_scroll)
+	menu_buttons_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu_buttons_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	menu_buttons_list.add_theme_constant_override("separation", 10)
 
-	# Bottom auto-hiding scroll indicator (never intercepts clicks!)
-	_scroll_hint_bar = ColorRect.new()
-	_scroll_hint_bar.name = "ScrollHintBar"
-	_scroll_hint_bar.custom_minimum_size = Vector2(0.0, 28.0)
-	_scroll_hint_bar.color = Color(0.03, 0.04, 0.06, 0.85)
-	_scroll_hint_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scroll_hint_lbl = Label.new()
-	_scroll_hint_lbl.name = "ScrollHintLabel"
-	_scroll_hint_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_scroll_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_scroll_hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_scroll_hint_lbl.add_theme_font_size_override("font_size", 13)
-	_scroll_hint_lbl.add_theme_color_override("font_color", Color("#f5c256"))
-	_scroll_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_scroll_hint_lbl.text = LocalizationManager.t("menu_scroll_more")
-	_scroll_hint_bar.add_child(_scroll_hint_lbl)
-	col_wrap.add_child(_scroll_hint_bar)
+	# Industrial styled vertical scrollbar (always visible when content overflows)
+	var vb: VScrollBar = _menu_scroll.get_v_scroll_bar()
+	if vb != null:
+		vb.custom_minimum_size.x = 16.0 if GameManager.is_mobile_ui() else 12.0
+		vb.mouse_filter = Control.MOUSE_FILTER_STOP
+		var sb_track: StyleBoxFlat = StyleBoxFlat.new()
+		sb_track.bg_color = Color("#12161e")
+		sb_track.border_color = Color("#242d3a")
+		sb_track.set_border_width_all(1)
+		sb_track.set_corner_radius_all(3)
+		var sb_grab: StyleBoxFlat = StyleBoxFlat.new()
+		sb_grab.bg_color = Color("#8a5a20")
+		sb_grab.border_color = Color("#d99b26")
+		sb_grab.set_border_width_all(1)
+		sb_grab.set_corner_radius_all(3)
+		var sb_grab_hl: StyleBoxFlat = StyleBoxFlat.new()
+		sb_grab_hl.bg_color = Color("#c92828")
+		sb_grab_hl.border_color = Color("#ff5b5b")
+		sb_grab_hl.set_border_width_all(1)
+		sb_grab_hl.set_corner_radius_all(3)
+		vb.add_theme_stylebox_override("scroll", sb_track)
+		vb.add_theme_stylebox_override("grabber", sb_grab)
+		vb.add_theme_stylebox_override("grabber_highlight", sb_grab_hl)
+		vb.add_theme_stylebox_override("grabber_pressed", sb_grab_hl)
+		if not vb.value_changed.is_connected(_on_menu_scroll_value_changed):
+			vb.value_changed.connect(_on_menu_scroll_value_changed)
 
-	margin.add_child(col_wrap)
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		if not vp.size_changed.is_connected(_update_scroll_hint):
+			vp.size_changed.connect(_update_scroll_hint)
+		if not vp.gui_focus_changed.is_connected(_on_menu_focus_changed):
+			vp.gui_focus_changed.connect(_on_menu_focus_changed)
 
-	if GameManager.is_mobile_ui():
+	if scroll_down_hint_btn != null:
+		scroll_down_hint_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll_down_hint_btn.size_flags_vertical = Control.SIZE_SHRINK_END
+		scroll_down_hint_btn.focus_mode = Control.FOCUS_NONE
+		scroll_down_hint_btn.text = LocalizationManager.t("menu_scroll_more")
+		scroll_down_hint_btn.add_theme_stylebox_override("normal", _make_button_style(Color(0.08, 0.06, 0.03, 0.94), Color("#8a5a20"), 4, 2))
+		scroll_down_hint_btn.add_theme_stylebox_override("hover", _make_button_style(Color(0.18, 0.12, 0.05, 0.98), Color("#d99b26"), 4, 3))
+		scroll_down_hint_btn.add_theme_stylebox_override("pressed", _make_button_style(Color(0.24, 0.08, 0.06, 1.0), Color("#c92828"), 4, 3))
+		scroll_down_hint_btn.add_theme_color_override("font_color", Color("#f5c256"))
+		scroll_down_hint_btn.add_theme_font_size_override("font_size", 13)
+		if not scroll_down_hint_btn.pressed.is_connected(_on_scroll_down_hint_pressed):
+			scroll_down_hint_btn.pressed.connect(_on_scroll_down_hint_pressed)
+
+	_apply_header_and_hint_compact_sizes()
+
+
+func _apply_header_and_hint_compact_sizes() -> void:
+	var mob: bool = GameManager.is_mobile_ui()
+	if logo_rect != null:
+		logo_rect.custom_minimum_size = Vector2(340.0, 58.0 if mob else 68.0)
+	for lb: Button in [ru_lang_btn, en_lang_btn]:
+		if lb != null:
+			lb.custom_minimum_size.y = 40.0 if mob else 32.0
+	if scroll_down_hint_btn != null:
+		scroll_down_hint_btn.custom_minimum_size.y = 38.0 if mob else 32.0
+	if mob:
 		for b: Button in [diff_easy_btn, diff_std_btn, diff_hard_btn, diff_night_btn, prev_shift_btn, next_shift_btn]:
 			if b != null:
 				b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 68.0)
-		for lb: Button in [ru_lang_btn, en_lang_btn]:
-			if lb != null:
-				lb.custom_minimum_size.y = maxf(lb.custom_minimum_size.y, 64.0)
+
+
+func _on_menu_scroll_value_changed(_val: float) -> void:
+	_update_scroll_hint()
+
+
+func _on_menu_focus_changed(ctrl: Control) -> void:
+	if _menu_scroll != null and menu_buttons_list != null and ctrl != null and menu_buttons_list.is_ancestor_of(ctrl):
+		_menu_scroll.ensure_control_visible(ctrl)
+
+
+func _on_scroll_down_hint_pressed() -> void:
+	if _menu_scroll == null:
+		return
+	AudioManager.play_sfx_2d("ui_click", -5.0)
+	var target: int = clampi(_menu_scroll.scroll_vertical + 240, 0, _get_max_scroll())
+	if _scroll_tween != null and _scroll_tween.is_valid():
+		_scroll_tween.kill()
+	_scroll_velocity = 0.0
+	_scroll_tween = create_tween()
+	_scroll_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_scroll_tween.tween_property(_menu_scroll, "scroll_vertical", target, 0.22)
+	_scroll_tween.tween_callback(func() -> void:
+		_scroll_float = float(_menu_scroll.scroll_vertical)
+		_update_scroll_hint()
+	)
 
 
 func _update_scroll_hint() -> void:
-	if _menu_scroll == null or _scroll_hint_bar == null:
+	if _menu_scroll == null or scroll_down_hint_btn == null:
 		return
-	var vb: VScrollBar = _menu_scroll.get_v_scroll_bar()
-	if vb == null:
-		_scroll_hint_bar.visible = false
-		return
-	var can_scroll: bool = vb.max_value > vb.page + 6.0
-	var at_bottom: bool = (vb.value + vb.page) >= (vb.max_value - 6.0)
-	_scroll_hint_bar.visible = can_scroll and not at_bottom
-	if _scroll_hint_bar.visible and _scroll_hint_lbl != null:
-		_scroll_hint_lbl.modulate.a = 0.62 + 0.38 * absf(sin(_sway_time * 3.0))
+	var max_s: int = _get_max_scroll()
+	var can_scroll: bool = max_s > 8
+	var at_bottom: bool = _menu_scroll.scroll_vertical >= max_s - 8
+	scroll_down_hint_btn.visible = can_scroll and not at_bottom
+	if scroll_down_hint_btn.visible:
+		scroll_down_hint_btn.modulate.a = 0.72 + 0.28 * absf(sin(_sway_time * 3.0))
 
 
 func _enforce_overlay_mouse_filters() -> void:
 	if crt_rect != null:
 		crt_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for path: String in ["CctvOverlay/OverlayRoot", "ScreenAtmosphereLayer/AtmosphereRoot", "UI/Root/AchievementToast"]:
+	for path: String in [
+		"CrtLayer/MobileCrtTextureRect",
+		"CctvOverlay/OverlayRoot",
+		"ScreenAtmosphereLayer/AtmosphereRoot",
+		"UI/Root/AchievementToast",
+	]:
 		var n: Node = get_node_or_null(path)
 		if n != null:
 			_set_ignore_recursive(n)
+	if menu_buttons_list != null:
+		_enforce_menu_list_mouse_filters(menu_buttons_list)
+
+
+func _enforce_menu_list_mouse_filters(node: Node) -> void:
+	if node is Button:
+		(node as Button).mouse_filter = Control.MOUSE_FILTER_PASS
+		if node is HorrorMenuButton:
+			for ch: Node in node.get_children():
+				_set_ignore_recursive(ch)
+			return
+	elif node is Control:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for ch: Node in node.get_children():
+		_enforce_menu_list_mouse_filters(ch)
 
 
 func _set_ignore_recursive(node: Node) -> void:
@@ -880,8 +1110,8 @@ func refresh_texts() -> void:
 	if _touch_customizer_btn != null:
 		_touch_customizer_btn.text = LocalizationManager.t("set_touch_customizer_btn")
 		_touch_customizer_btn.visible = GameManager.is_mobile_ui()
-	if _scroll_hint_lbl != null:
-		_scroll_hint_lbl.text = LocalizationManager.t("menu_scroll_more")
+	if scroll_down_hint_btn != null:
+		scroll_down_hint_btn.text = LocalizationManager.t("menu_scroll_more")
 	if settings_btn is HorrorMenuButton:
 		(settings_btn as HorrorMenuButton).set_horror_texts(LocalizationManager.t("menu_settings"), LocalizationManager.t("menu_meta_settings"))
 	else:
