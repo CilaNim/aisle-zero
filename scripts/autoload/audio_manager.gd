@@ -185,7 +185,9 @@ func get_dispatch_vo_stream(base_id: String, lang: String = "") -> AudioStream:
 		_dispatch_cached_lang = target_lang
 	if _dispatch_vo_cache.has(base_id):
 		return _dispatch_vo_cache[base_id] as AudioStream
-	var res_path: String = "res://assets/audio/dispatch/%s_%s.wav" % [base_id, target_lang]
+	var res_path: String = "res://assets/audio/dispatch/%s_%s.mp3" % [base_id, target_lang]
+	if not ResourceLoader.exists(res_path):
+		res_path = "res://assets/audio/dispatch/%s_%s.wav" % [base_id, target_lang]
 	var stream: AudioStream = _load_wav_stream(res_path, false)
 	if stream != null:
 		_dispatch_vo_cache[base_id] = stream
@@ -288,7 +290,9 @@ func _build_pools() -> void:
 
 func _load_all_streams() -> void:
 	for sound_name: String in SOUND_NAMES:
-		var path: String = "res://assets/audio/%s.wav" % sound_name
+		var path: String = "res://assets/audio/%s.mp3" % sound_name
+		if not ResourceLoader.exists(path):
+			path = "res://assets/audio/%s.wav" % sound_name
 		var should_loop: bool = (sound_name == "ambient_hum" or sound_name == "drone_hum" or sound_name == "elevator_shaft_rumble" or sound_name == "player_sprint_pant_loop" or sound_name == "cryo_air_blast_loop")
 		var stream: AudioStream = _load_wav_stream(path, should_loop)
 		if stream != null:

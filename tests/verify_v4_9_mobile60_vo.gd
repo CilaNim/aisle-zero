@@ -102,7 +102,9 @@ func _run_all() -> void:
 	var wav_cnt: int = _count_wavs("res://assets/audio")
 	_check(wav_cnt >= 55, "assets/audio has >= 55 .wav files (got %d)" % wav_cnt)
 	for vid: String in ["vo_intro_01_ru", "vo_intro_02_ru", "vo_intro_03_ru", "vo_intro_01_en", "vo_intro_02_en", "vo_intro_03_en"]:
-		var f: FileAccess = FileAccess.open("res://assets/audio/%s.wav" % vid, FileAccess.READ)
+		var vp_mp3: String = "res://assets/audio/%s.mp3" % vid
+		var vp: String = vp_mp3 if FileAccess.file_exists(vp_mp3) else ("res://assets/audio/%s.wav" % vid)
+		var f: FileAccess = FileAccess.open(vp, FileAccess.READ)
 		var fsz: int = f.get_length() if f != null else 0
 		if f != null:
 			f.close()

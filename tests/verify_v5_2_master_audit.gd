@@ -32,7 +32,7 @@ func _run() -> void:
 		dir.list_dir_begin()
 		var fn: String = dir.get_next()
 		while fn != "":
-			if fn.ends_with(".wav"):
+			if fn.ends_with(".wav") or fn.ends_with(".mp3"):
 				wav_count += 1
 			fn = dir.get_next()
 	_check(wav_count >= 90, "Audio .wav count >= 90 (got %d)" % wav_count)

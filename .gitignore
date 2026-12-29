@@ -17,3 +17,5 @@ build/
 assets/references/
 assets/video/raw/
 assets/audio/raw_dispatch/
+ElevenLabs_*.mp3
+ElevenLabs_*.mp3.import
