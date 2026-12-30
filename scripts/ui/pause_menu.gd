@@ -551,25 +551,25 @@ func _on_menu_pressed() -> void:
 	get_tree().paused = false
 	NetworkManager.disconnect_session()
 	GameManager.set_state(GameManager.GameState.MENU)
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	SceneTransitionManager.transition_to("main_menu")
 
 
 func _on_vol_changed(val: float) -> void:
 	GameManager.settings["volume"] = val
 	AudioManager.set_master_volume(val)
-	GameManager.save_settings()
+	GameManager.request_save_settings()
 	vol_value.text = "%d%%" % int(round(val * 100.0))
 
 
 func _on_sens_changed(val: float) -> void:
 	GameManager.settings["sensitivity"] = val / 1000.0
-	GameManager.save_settings()
+	GameManager.request_save_settings()
 	sens_value.text = "%.1f" % val
 
 
 func _on_fov_changed(val: float) -> void:
 	GameManager.settings["fov"] = val
-	GameManager.save_settings()
+	GameManager.request_save_settings()
 	fov_value.text = "%d°" % int(round(val))
 
 

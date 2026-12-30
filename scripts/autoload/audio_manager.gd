@@ -285,6 +285,27 @@ func get_dispatch_cache_size() -> int:
 	return _dispatch_vo_cache.size()
 
 
+func prewarm_dispatch_chunk(start_idx: int, count: int) -> int:
+	var loaded: int = 0
+	var end_idx: int = mini(DISPATCH_VO_IDS.size(), start_idx + count)
+	var lang: String = LocalizationManager.current_locale.to_lower() if LocalizationManager != null else "ru"
+	if lang != "ru" and lang != "en":
+		lang = "ru"
+	for i: int in range(start_idx, end_idx):
+		var base_id: String = DISPATCH_VO_IDS[i]
+		if _dispatch_vo_cache.has(base_id):
+			loaded += 1
+			continue
+		var res_path: String = "res://assets/audio/dispatch/%s_%s.wav" % [base_id, lang]
+		if not ResourceLoader.exists(res_path):
+			res_path = "res://assets/audio/dispatch/%s_%s.mp3" % [base_id, lang]
+		var stream: AudioStream = _load_wav_stream(res_path, false)
+		if stream != null:
+			_dispatch_vo_cache[base_id] = stream
+			loaded += 1
+	return loaded
+
+
 func get_dispatch_cached_lang() -> String:
 	return _dispatch_cached_lang
 

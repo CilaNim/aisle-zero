@@ -35,6 +35,13 @@ func _ready() -> void:
 
 func start_prewarm(crt_mat: ShaderMaterial) -> void:
 	_crt_mat = crt_mat
+	var vault: Node = get_node_or_null("/root/GlobalAssetVault")
+	if vault != null and bool(vault.get("is_precompiled")):
+		_done = true
+		_fading = true
+		visible = false
+		call_deferred("_emit_prewarm_done_fast")
+		return
 	_frames_left = 6
 	_done = false
 	_fading = false
@@ -44,6 +51,155 @@ func start_prewarm(crt_mat: ShaderMaterial) -> void:
 		_crt_mat.set_shader_parameter("dread_aberration", 0.05)
 		_crt_mat.set_shader_parameter("signal_lost_amount", 0.05)
 	_mount_prewarm_rig()
+
+
+func _emit_prewarm_done_fast() -> void:
+	prewarm_finished.emit()
+
+
+static func mount_full_pso_rig(host_node: Node) -> Dictionary:
+	# Mounts a visible temporary 3D frustum rig compiling EVERY shader, MultiMesh, light, particle & 2D shader
+	var rig_root: Node3D = Node3D.new()
+	rig_root.name = "FullPsoPrewarmRig"
+	var count: int = 0
+
+	var cam: Camera3D = Camera3D.new()
+	cam.current = true
+	cam.position = Vector3(0.0, 1.0, 3.2)
+	cam.near = 0.1
+	cam.far = 40.0
+	rig_root.add_child(cam)
+
+	var we: WorldEnvironment = WorldEnvironment.new()
+	var env: Environment = Environment.new()
+	SharedVisualProfile.apply_shift_01_environment(env, GameManager.is_mobile_ui(), int(GameManager.settings.get("graphics_quality", 1)))
+	we.environment = env
+	rig_root.add_child(we)
+
+	# Shadow-casting SpotLight3D + shadowless OmniLight3D simultaneously
+	var spot: SpotLight3D = SpotLight3D.new()
+	spot.position = Vector3(0.6, 2.2, 1.8)
+	spot.rotation_degrees = Vector3(-35.0, 15.0, 0.0)
+	spot.shadow_enabled = true
+	spot.spot_range = 16.0
+	spot.spot_angle = 45.0
+	spot.light_projector = LightProjectors.get_flashlight_gobo()
+	rig_root.add_child(spot)
+
+	var omni: OmniLight3D = OmniLight3D.new()
+	omni.position = Vector3(-0.8, 1.6, 1.2)
+	omni.shadow_enabled = false
+	omni.omni_range = 10.0
+	rig_root.add_child(omni)
+
+	var quad_mesh: BoxMesh = BoxMesh.new()
+	quad_mesh.size = Vector3(0.14, 0.14, 0.14)
+
+	# 1. All world PBR & emissive materials
+	var mat_names: Array[String] = [
+		"concrete_floor", "concrete_wall", "corrugated_metal", "ceiling_dark",
+		"rack_upright_steel", "rack_beam_orange_rust", "pipe_industrial",
+		"hazard_trim", "wood_pallet", "cardboard_worn", "locker_metal",
+		"dark_steel_trim", "hazard_yellow_black", "glass_booth", "red_valve",
+		"emissive_red", "emissive_green", "emissive_cyan", "emissive_amber",
+		"emissive_fluorescent",
+	]
+	for i: int in range(mat_names.size()):
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.mesh = quad_mesh
+		var col_i: int = i % 7
+		var row_i: int = i / 7
+		mi.position = Vector3(-0.9 + float(col_i) * 0.30, 0.4 + float(row_i) * 0.28, 0.0)
+		mi.material_override = ProceduralMaterials.get_material(mat_names[i])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rig_root.add_child(mi)
+		count += 1
+
+	# 2. All 6 Hero UNIT-00 PBR materials
+	var hero_mats: Array[StandardMaterial3D] = MonsterTextureBaker.get_all_hero_materials()
+	for hi: int in range(hero_mats.size()):
+		var hmi: MeshInstance3D = MeshInstance3D.new()
+		hmi.mesh = quad_mesh
+		hmi.position = Vector3(-0.75 + float(hi) * 0.30, 1.35, 0.0)
+		hmi.material_override = hero_mats[hi]
+		hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		rig_root.add_child(hmi)
+		count += 1
+
+	# 3. MultiMeshInstance3D instanced shader pipeline (compiled separately from MeshInstance3D!)
+	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad_mesh
+	mm.instance_count = 2
+	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(-0.3, 1.75, 0.0)))
+	mm.set_instance_transform(1, Transform3D(Basis.IDENTITY, Vector3(0.3, 1.75, 0.0)))
+	mmi.multimesh = mm
+	mmi.material_override = ProceduralMaterials.get_material("rack_upright_steel")
+	rig_root.add_child(mmi)
+	count += 1
+
+	# 4. VFX shaders: light shaft, UV fluoresce, guide line, dust particles
+	var shaft_mi: MeshInstance3D = MeshInstance3D.new()
+	shaft_mi.mesh = quad_mesh
+	shaft_mi.position = Vector3(-0.5, 1.65, -0.2)
+	shaft_mi.material_override = ProceduralMaterials.make_light_shaft_material(Color(0.72, 0.85, 0.81, 0.04))
+	rig_root.add_child(shaft_mi)
+	count += 1
+
+	var uv_sh: Shader = load("res://shaders/uv_fluoresce.gdshader") as Shader
+	if uv_sh != null:
+		var uv_mat: ShaderMaterial = ShaderMaterial.new()
+		uv_mat.shader = uv_sh
+		uv_mat.set_shader_parameter("uv_active", 1.0)
+		var uv_mi: MeshInstance3D = MeshInstance3D.new()
+		uv_mi.mesh = quad_mesh
+		uv_mi.position = Vector3(0.0, 1.65, -0.2)
+		uv_mi.material_override = uv_mat
+		rig_root.add_child(uv_mi)
+		count += 1
+
+	var gl_sh: Shader = load("res://shaders/guide_line.gdshader") as Shader
+	if gl_sh != null:
+		var gl_mat: ShaderMaterial = ShaderMaterial.new()
+		gl_mat.shader = gl_sh
+		var gl_mi: MeshInstance3D = MeshInstance3D.new()
+		gl_mi.mesh = quad_mesh
+		gl_mi.position = Vector3(0.5, 1.65, -0.2)
+		gl_mi.material_override = gl_mat
+		rig_root.add_child(gl_mi)
+		count += 1
+
+	var dust_p: GPUParticles3D = VFXFactory.create_ambient_dust_particles()
+	dust_p.position = Vector3(0.0, 1.0, 0.2)
+	dust_p.amount = 6
+	rig_root.add_child(dust_p)
+	count += 1
+
+	# 5. 2D Shaders: CRT desktop/mobile & horror button shader
+	var ui_layer: CanvasLayer = CanvasLayer.new()
+	ui_layer.layer = 1
+	var crt_paths: Array[String] = [
+		"res://shaders/aisle_zero_crt.gdshader",
+		"res://shaders/aisle_zero_crt_mobile.gdshader",
+		"res://shaders/ui_horror_button.gdshader",
+	]
+	for sp_i: int in range(crt_paths.size()):
+		var sh: Shader = load(crt_paths[sp_i]) as Shader
+		if sh != null:
+			var cr: ColorRect = ColorRect.new()
+			cr.size = Vector2(16.0, 16.0)
+			cr.position = Vector2(float(sp_i) * 20.0, 0.0)
+			cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sm: ShaderMaterial = ShaderMaterial.new()
+			sm.shader = sh
+			cr.material = sm
+			ui_layer.add_child(cr)
+			count += 1
+
+	host_node.add_child(rig_root)
+	host_node.add_child(ui_layer)
+	return {"rig": rig_root, "ui": ui_layer, "count": count}
 
 
 func _mount_prewarm_rig() -> void:

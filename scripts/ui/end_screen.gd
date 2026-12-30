@@ -61,7 +61,8 @@ func _process(delta: float) -> void:
 
 
 func _build_dispatch_subtitle_panel() -> void:
-	var safe_host: Control = $Center.get_parent() as Control if $Center != null else self
+	var c_node: Node = get_node_or_null("Center")
+	var safe_host: Control = c_node.get_parent() as Control if (c_node != null and c_node.get_parent() is Control) else self
 	if safe_host == null:
 		safe_host = self
 	var overlay: Control = Control.new()
@@ -314,4 +315,4 @@ func _on_menu_pressed() -> void:
 	get_tree().paused = false
 	NetworkManager.disconnect_session()
 	GameManager.set_state(GameManager.GameState.MENU)
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	SceneTransitionManager.transition_to("main_menu")

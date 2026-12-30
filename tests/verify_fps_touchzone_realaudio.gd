@@ -330,8 +330,8 @@ func _test_real_audio_playback() -> void:
 		and ep.count("assets/audio/raw_vo/*") == 3
 		and ep.count("assets/audio/raw_dispatch/*") == 3
 		and ep.count("relay_server/*") == 3
-		and ep.contains("version/code=5700"),
-		"export_presets.cfg excludes raw/relay dirs on all 3 presets and bumped to 5700"
+		and ep.contains("version/code=5710"),
+		"export_presets.cfg excludes raw/relay dirs on all 3 presets and bumped to 5710"
 	)
 
 

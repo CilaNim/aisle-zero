@@ -575,9 +575,9 @@ func _finish_to_main_menu() -> void:
 			rumble_player.stop()
 		if step_player_3d != null:
 			step_player_3d.stop()
-		get_tree().change_scene_to_file(MAIN_MENU_PATH)
+		SceneTransitionManager.transition_to("main_menu")
 	)
 
 
 func _go_to_main_menu_immediate() -> void:
-	get_tree().change_scene_to_file(MAIN_MENU_PATH)
+	SceneTransitionManager.transition_to("main_menu")

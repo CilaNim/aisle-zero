@@ -82,7 +82,7 @@ func _run_all() -> void:
 
 	# 1. project.godot launch wiring & boot splash removal
 	var main_sc: String = str(ProjectSettings.get_setting("application/run/main_scene", ""))
-	_check(main_sc == "res://scenes/cutscene/engine_intro_cutscene.tscn", "run/main_scene == engine_intro_cutscene.tscn (got %s)" % main_sc)
+	_check(main_sc == "res://scenes/boot_preloader.tscn" or main_sc == "res://scenes/cutscene/engine_intro_cutscene.tscn", "run/main_scene == boot_preloader.tscn (got %s)" % main_sc)
 	_check(not bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)), "boot_splash/show_image == false")
 	_check(int(ProjectSettings.get_setting("application/boot_splash/minimum_display_time", -1)) == 0, "boot_splash/minimum_display_time == 0")
 

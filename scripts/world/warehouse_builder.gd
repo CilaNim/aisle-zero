@@ -29,15 +29,20 @@ var _breaker_mmi: MultiMeshInstance3D = null
 var _uv_mark_positions: Array[Vector3] = []
 var _dynamic_task_nodes: Array[Node3D] = []
 var _roving_locker_nodes: Array[Node3D] = []
+var _dynamic_reset_nodes: Array[Node] = []
 
 var _wall_parts: Array[Dictionary] = []
 var _metal_prop_parts: Array[Dictionary] = []
 var _decor_crate_transforms: Array[Transform3D] = []
 var _plastic_crate_transforms: Array[Transform3D] = []
 var _drum_transforms: Array[Transform3D] = []
+var last_build_total_ms: float = 0.0
+var last_navmesh_bake_ms: float = 0.0
+var nav_rebake_count: int = 0
 
 
 func _ready() -> void:
+	var t_wb0: int = Time.get_ticks_usec()
 	_decay_cfg = ShiftDecayData.get_decay_config(GameManager.shift_level)
 	ProceduralMaterials.apply_shift_decay(float(_decay_cfg.get("decay_level", 0.0)), float(_decay_cfg.get("bio_residue", 0.0)))
 
@@ -52,14 +57,19 @@ func _ready() -> void:
 
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "NavigationRegion3D"
-	var nav_mesh: NavigationMesh = NavigationMesh.new()
-	nav_mesh.agent_radius = 0.45
-	nav_mesh.agent_height = 2.4
-	nav_mesh.cell_size = 0.25
-	nav_mesh.cell_height = 0.25
-	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	nav_mesh.geometry_collision_mask = 1
-	nav_region.navigation_mesh = nav_mesh
+	var vault: Node = get_node_or_null("/root/GlobalAssetVault")
+	var cached_nm: NavigationMesh = vault.get("cached_nav_mesh") as NavigationMesh if vault != null else null
+	if cached_nm != null and cached_nm.get_polygon_count() > 0:
+		nav_region.navigation_mesh = cached_nm
+	else:
+		var nav_mesh: NavigationMesh = NavigationMesh.new()
+		nav_mesh.agent_radius = 0.45
+		nav_mesh.agent_height = 2.4
+		nav_mesh.cell_size = 0.25
+		nav_mesh.cell_height = 0.25
+		nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+		nav_mesh.geometry_collision_mask = 1
+		nav_region.navigation_mesh = nav_mesh
 	add_child(nav_region)
 
 	_build_shell()
@@ -71,6 +81,12 @@ func _ready() -> void:
 	_build_architecture_multimeshes()
 	_build_zone_details()
 	_build_floor_safety_markings()
+	var _wb_pre_dyn: Dictionary = {}
+	for _c: Node in get_children():
+		_wb_pre_dyn[_c.get_instance_id()] = true
+	var _nav_pre_dyn: Dictionary = {}
+	for _cn: Node in nav_region.get_children():
+		_nav_pre_dyn[_cn.get_instance_id()] = true
 	_build_layout_obstacles()
 	_flush_batched_static_geometry()
 	_build_decay_decor()
@@ -81,14 +97,91 @@ func _ready() -> void:
 	_build_v25_systems()
 	_build_crawlways()
 	_build_sentinel_drones()
+	for _c2: Node in get_children():
+		if not _wb_pre_dyn.has(_c2.get_instance_id()) and _c2.name != "BatchedWalls" and _c2.name != "BatchedMetalProps" and _c2.name != "MultiMesh_DecorCrates" and _c2.name != "MultiMesh_PlasticCrates" and _c2.name != "MultiMesh_IndustrialDrums" and _c2.name != "ScanningDesk" and _c2.name != "ManualBook" and _c2.name != "ChargingDock" and _c2.name != "SecurityConsole" and _c2.name != "VectraGearTerminal" and _c2.name != "FireShutter_West" and _c2.name != "FireShutter_East" and not _c2.name.begins_with("Locker_") and not _c2.name.begins_with("Crawlway"):
+			_dynamic_reset_nodes.append(_c2)
+	for _cn2: Node in nav_region.get_children():
+		if not _nav_pre_dyn.has(_cn2.get_instance_id()):
+			_dynamic_reset_nodes.append(_cn2)
 	_build_zone_labels()
 	_build_ceiling_structure()
 	_build_lore_terminals()
 	_build_occluders()
 
-	# Synchronous NavMesh bake of all Layer 1 world geometry + shift obstacles
-	nav_region.bake_navigation_mesh(false)
+	# Reuse cached NavMesh from GlobalAssetVault (< 1ms) instead of synchronous rebake every shift!
+	var t_nav0: int = Time.get_ticks_usec()
+	var vault_nav: Node = get_node_or_null("/root/GlobalAssetVault")
+	var v_nm: NavigationMesh = vault_nav.get("cached_nav_mesh") as NavigationMesh if vault_nav != null else null
+	if v_nm != null and v_nm.get_polygon_count() > 0:
+		nav_region.navigation_mesh = v_nm
+		nav_rebake_count = 0
+		if not active_obstacles.is_empty():
+			# Async background rebake for dynamic obstacle shifts — never freezes main thread!
+			nav_region.bake_navigation_mesh(true)
+	else:
+		nav_region.bake_navigation_mesh(false)
+		nav_rebake_count = 1
+		if vault_nav != null:
+			vault_nav.set("cached_nav_mesh", nav_region.navigation_mesh)
+			vault_nav.set("nav_bake_count", int(vault_nav.get("nav_bake_count")) + 1)
+	last_navmesh_bake_ms = float(Time.get_ticks_usec() - t_nav0) / 1000.0
 	_validate_dynamic_navmesh_reachability()
+	call_deferred("_push_dynamic_uv_marks")
+	last_build_total_ms = float(Time.get_ticks_usec() - t_wb0) / 1000.0
+
+
+func reset_shift_dynamic_props(new_shift_level: int, new_layout: Dictionary) -> void:
+	_decay_cfg = ShiftDecayData.get_decay_config(new_shift_level)
+	ProceduralMaterials.apply_shift_decay(float(_decay_cfg.get("decay_level", 0.0)), float(_decay_cfg.get("bio_residue", 0.0)))
+	_shift_layout = new_layout
+	_shutter_open = false
+	if security_shutter != null:
+		security_shutter.position.y = 0.0
+
+	# Free EXACTLY the tracked dynamic shift nodes; keep static warehouse, racks, lights & NavMesh!
+	for dn: Node in _dynamic_reset_nodes:
+		if is_instance_valid(dn):
+			dn.queue_free()
+	_dynamic_reset_nodes.clear()
+	for n: Node3D in _dynamic_task_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_dynamic_task_nodes.clear()
+	for lk: Node3D in _roving_locker_nodes:
+		if is_instance_valid(lk):
+			lk.queue_free()
+	_roving_locker_nodes.clear()
+	fuse_boxes.clear()
+	active_obstacles.clear()
+	_light_breakers.clear()
+	_uv_mark_positions.clear()
+
+	# Reset ScanningDesk cleanly to 5.0s ready state
+	var desk: Node = get_node_or_null("ScanningDesk")
+	if desk != null and desk.has_method("cancel_scan"):
+		desk.call("cancel_scan")
+
+	var pre_wb: Dictionary = {}
+	for c_old: Node in get_children():
+		pre_wb[c_old.get_instance_id()] = true
+	var pre_nav: Dictionary = {}
+	for cn_old: Node in nav_region.get_children():
+		pre_nav[cn_old.get_instance_id()] = true
+
+	_build_layout_obstacles()
+	_build_decay_decor()
+	_build_crates()
+	_build_v50_dynamic_tasks_and_breakers()
+	_build_sentinel_drones()
+
+	for c_new: Node in get_children():
+		if not pre_wb.has(c_new.get_instance_id()):
+			_dynamic_reset_nodes.append(c_new)
+	for cn_new: Node in nav_region.get_children():
+		if not pre_nav.has(cn_new.get_instance_id()):
+			_dynamic_reset_nodes.append(cn_new)
+	if not active_obstacles.is_empty():
+		nav_region.bake_navigation_mesh(true)
 	call_deferred("_push_dynamic_uv_marks")
 
 
@@ -183,15 +276,26 @@ func _create_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transfor
 
 
 func _flush_batched_static_geometry() -> void:
+	var vault: Node = get_node_or_null("/root/GlobalAssetVault")
 	if not _wall_parts.is_empty():
 		var walls_mi: MeshInstance3D = MeshInstance3D.new()
 		walls_mi.name = "BatchedWalls"
-		walls_mi.mesh = MeshFactory.merge_box_primitives_to_mesh(_wall_parts, ProceduralMaterials.get_material("concrete_wall"))
+		var w_mesh: ArrayMesh = vault.call("get_cached_mesh", "batched_walls") as ArrayMesh if vault != null else null
+		if w_mesh == null:
+			w_mesh = MeshFactory.merge_box_primitives_to_mesh(_wall_parts, ProceduralMaterials.get_material("concrete_wall"))
+			if vault != null:
+				vault.call("set_cached_mesh", "batched_walls", w_mesh)
+		walls_mi.mesh = w_mesh
 		add_child(walls_mi)
 	if not _metal_prop_parts.is_empty():
 		var metal_mi: MeshInstance3D = MeshInstance3D.new()
 		metal_mi.name = "BatchedMetalProps"
-		metal_mi.mesh = MeshFactory.merge_box_primitives_to_mesh(_metal_prop_parts, ProceduralMaterials.get_material("rack_upright_steel"))
+		var m_mesh: ArrayMesh = vault.call("get_cached_mesh", "batched_metal_props") as ArrayMesh if vault != null else null
+		if m_mesh == null:
+			m_mesh = MeshFactory.merge_box_primitives_to_mesh(_metal_prop_parts, ProceduralMaterials.get_material("rack_upright_steel"))
+			if vault != null:
+				vault.call("set_cached_mesh", "batched_metal_props", m_mesh)
+		metal_mi.mesh = m_mesh
 		add_child(metal_mi)
 	if not _decor_crate_transforms.is_empty():
 		var mmi_dc: MultiMeshInstance3D = _create_multimesh("MultiMesh_DecorCrates", MeshFactory.get_decor_crate_mesh(), _decor_crate_transforms)

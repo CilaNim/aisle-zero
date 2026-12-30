@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="AISLE ZERO"
-config/version="5.7.0"
-run/main_scene="res://scenes/cutscene/engine_intro_cutscene.tscn"
+config/version="5.7.1"
+run/main_scene="res://scenes/boot_preloader.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://assets/branding/aisle_zero_icon.png"
 config/windows_native_icon="res://assets/branding/aisle_zero.ico"
@@ -33,6 +33,8 @@ AudioManager="*res://scripts/autoload/audio_manager.gd"
 VoiceManager="*res://scripts/autoload/voice_manager.gd"
 TaskManager="*res://scripts/autoload/task_manager.gd"
 GameManager="*res://scripts/autoload/game_manager.gd"
+GlobalAssetVault="*res://scripts/autoload/global_asset_vault.gd"
+SceneTransitionManager="*res://scripts/autoload/scene_transition_manager.gd"
 
 [display]
 

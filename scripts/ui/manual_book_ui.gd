@@ -25,6 +25,9 @@ var _current_page: int = 0
 var _tab_buttons: Array[Button] = []
 var _swipe_touch_idx: int = -1
 var _swipe_start_pos: Vector2 = Vector2.ZERO
+var _tab_active_sb: StyleBoxFlat = null
+var _tab_inactive_sb: StyleBoxFlat = null
+var _tab_hover_sb: StyleBoxFlat = null
 
 
 func _ready() -> void:
@@ -84,6 +87,9 @@ func _apply_styles() -> void:
 		b.add_theme_stylebox_override("normal", bn)
 		b.add_theme_stylebox_override("hover", bh)
 		b.add_theme_stylebox_override("disabled", bd)
+	_tab_active_sb = _make_box_style(Color(0.22, 0.16, 0.06, 0.98), Color("#d99b26"), 1, 8)
+	_tab_inactive_sb = _make_box_style(Color(0.07, 0.085, 0.11, 0.92), Color("#3c4450"), 1, 8)
+	_tab_hover_sb = _make_box_style(Color(0.16, 0.13, 0.07, 0.96), Color("#d99b26"), 1, 8)
 
 
 func _build_tabs() -> void:
@@ -108,12 +114,12 @@ func _sync_tab_styles() -> void:
 		btn.text = LocalizationManager.t(str(p["tab_key"]))
 		var active: bool = (i == _current_page)
 		if active:
-			btn.add_theme_stylebox_override("normal", _make_box_style(Color(0.22, 0.16, 0.06, 0.98), Color("#d99b26"), 1, 8))
+			btn.add_theme_stylebox_override("normal", _tab_active_sb)
 			btn.add_theme_color_override("font_color", Color("#f7cc68"))
 		else:
-			btn.add_theme_stylebox_override("normal", _make_box_style(Color(0.07, 0.085, 0.11, 0.92), Color("#3c4450"), 1, 8))
+			btn.add_theme_stylebox_override("normal", _tab_inactive_sb)
 			btn.add_theme_color_override("font_color", Color("#b8c2cf"))
-		btn.add_theme_stylebox_override("hover", _make_box_style(Color(0.16, 0.13, 0.07, 0.96), Color("#d99b26"), 1, 8))
+		btn.add_theme_stylebox_override("hover", _tab_hover_sb)
 
 
 func open_manual(start_page: int = 0) -> void:

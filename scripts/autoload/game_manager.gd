@@ -7,8 +7,8 @@ enum CameraBlockZone { LEFT_HALF = 0, LEFT_WIDE = 1, RIGHT_HALF = 2, CONTROLS_ON
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const DEFAULT_RELAY_URL: String = "wss://aisle-zero-relay.onrender.com/ws"
-const APP_VERSION: String = "5.7.0"
-const APP_VERSION_CODE: int = 5700
+const APP_VERSION: String = "5.7.1"
+const APP_VERSION_CODE: int = 5710
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -129,6 +129,9 @@ signal touch_layout_changed()
 var last_save_source: String = "none"
 var last_upgraded_from_version: String = ""
 var _save_extra_fields: Dictionary = {}
+var settings_disk_write_count: int = 0
+var _save_debounce_timer: float = -1.0
+const SAVE_DEBOUNCE_SEC: float = 0.35
 
 var current_state: GameState = GameState.MENU
 var skip_launch_cutscene: bool = false
@@ -218,6 +221,8 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
 	apply_display_settings()
 	_apply_mouse_mode(current_state)
+	if not is_mobile_platform() and DisplayServer.get_name() != "headless":
+		Input.use_accumulated_input = false
 
 
 func is_mobile_platform() -> bool:
@@ -335,7 +340,11 @@ func reset_touch_layout() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		flush_settings_now()
+		return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		flush_settings_now()
 		app_focus_lost.emit()
 		if current_state == GameState.PLAYING and (NetworkManager == null or not NetworkManager.is_online()):
 			set_state(GameState.PAUSED)
@@ -395,6 +404,20 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if current_state == GameState.PLAYING or current_state == GameState.MINIGAME:
 		stats["elapsed_time"] = float(stats["elapsed_time"]) + delta
+	if _save_debounce_timer > 0.0:
+		_save_debounce_timer -= delta
+		if _save_debounce_timer <= 0.0:
+			flush_settings_now()
+
+
+func request_save_settings() -> void:
+	_save_debounce_timer = SAVE_DEBOUNCE_SEC
+
+
+func flush_settings_now() -> void:
+	if _save_debounce_timer >= 0.0:
+		_save_debounce_timer = -1.0
+		save_settings()
 
 
 func export_progress_dict() -> Dictionary:
@@ -530,6 +553,8 @@ func load_settings() -> void:
 
 
 func save_settings() -> void:
+	_save_debounce_timer = -1.0
+	settings_disk_write_count += 1
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.load(SETTINGS_PATH)
 	if LocalizationManager != null:
@@ -1267,7 +1292,11 @@ func set_skip_launch_cutscene(enabled: bool) -> void:
 func replay_launch_cutscene() -> void:
 	intro_cutscene_replay_mode = true
 	set_cursor_captured_safe(false)
-	get_tree().change_scene_to_file("res://scenes/cutscene/engine_intro_cutscene.tscn")
+	var stm: Node = get_node_or_null("/root/SceneTransitionManager")
+	if stm != null and stm.has_method("transition_to"):
+		stm.call("transition_to", "intro_cutscene")
+	else:
+		get_tree().change_scene_to_file("res://scenes/cutscene/engine_intro_cutscene.tscn")
 
 
 func start_shift(target_shift: int) -> void:
@@ -1299,7 +1328,16 @@ func start_new_shift(increment_difficulty: bool = false) -> void:
 	get_tree().paused = false
 	current_shift_layout = ShiftRandomizer.generate_shift_layout(shift_level, current_shift_seed, active_mutators)
 	TaskManager.configure_from_layout(current_shift_layout)
-	get_tree().change_scene_to_file("res://scenes/game.tscn")
+	var cur: Node = get_tree().current_scene
+	if cur != null and cur.has_method("reset_shift_in_place"):
+		cur.call("reset_shift_in_place", shift_level, current_shift_seed)
+		set_state(GameState.PLAYING)
+		return
+	var stm: Node = get_node_or_null("/root/SceneTransitionManager")
+	if stm != null and stm.has_method("transition_to"):
+		stm.call("transition_to", "game")
+	else:
+		get_tree().change_scene_to_file("res://scenes/game.tscn")
 	set_state(GameState.PLAYING)
 
 
@@ -1325,7 +1363,16 @@ func start_coop_shift_local(target_shift: int, diff_preset: int, rng_seed: int, 
 	get_tree().paused = false
 	current_shift_layout = ShiftRandomizer.generate_shift_layout(shift_level, current_shift_seed, active_mutators)
 	TaskManager.configure_from_layout(current_shift_layout)
-	get_tree().change_scene_to_file("res://scenes/game.tscn")
+	var cur: Node = get_tree().current_scene
+	if cur != null and cur.has_method("reset_shift_in_place"):
+		cur.call("reset_shift_in_place", shift_level, current_shift_seed)
+		set_state(GameState.PLAYING)
+		return
+	var stm: Node = get_node_or_null("/root/SceneTransitionManager")
+	if stm != null and stm.has_method("transition_to"):
+		stm.call("transition_to", "game")
+	else:
+		get_tree().change_scene_to_file("res://scenes/game.tscn")
 	set_state(GameState.PLAYING)
 
 

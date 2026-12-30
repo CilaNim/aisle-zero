@@ -55,7 +55,7 @@ func _add_opt_row(setting_key: String, label_key: String, items: Array[String], 
 		GameManager.settings[setting_key] = values[clampi(idx, 0, values.size() - 1)]
 		if setting_key == "gfx_crt_mode":
 			GameManager.settings["gfx_crt_user_override"] = true
-		GameManager.save_settings()
+		GameManager.request_save_settings()
 		settings_changed.emit()
 	)
 	row.add_child(opt)
@@ -75,7 +75,7 @@ func _add_check_row(setting_key: String, label_key: String) -> void:
 			GameManager.dynamic_res_enabled = val
 		else:
 			GameManager.settings[setting_key] = val
-		GameManager.save_settings()
+		GameManager.request_save_settings()
 		settings_changed.emit()
 	)
 	add_child(chk)
@@ -112,7 +112,7 @@ func _add_scale_slider() -> void:
 			return
 		GameManager.settings["gfx_render_scale"] = v / 100.0
 		GameManager.settings["render_scale"] = v / 100.0
-		GameManager.save_settings()
+		GameManager.request_save_settings()
 		settings_changed.emit()
 	)
 	add_child(row)

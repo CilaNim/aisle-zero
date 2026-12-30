@@ -303,7 +303,58 @@ func _on_server_disconnected() -> void:
 		GameManager.set_state(GameManager.GameState.MENU)
 		GameManager.set_cursor_captured_safe(false)
 	if get_tree() != null:
-		get_tree().change_scene_to_file(\"res://scenes/main_menu.tscn\")
+		SceneTransitionManager.transition_to(\"main_menu\")
+
+
+func reset_shift_in_place(new_shift: int, _new_seed: int) -> void:
+	# Instant in-place shift reset (< 0.35s): preserves static warehouse, racks, lights & NavMesh!
+	if AudioManager != null and AudioManager.has_method(\"stop_all_managed_sfx\"):
+		AudioManager.call(\"stop_all_managed_sfx\")
+	if end_screen != null:
+		end_screen.visible = false
+	if pause_menu != null:
+		pause_menu.visible = false
+	if fuse_ui != null:
+		fuse_ui.visible = false
+	if scan_math_ui != null:
+		scan_math_ui.visible = false
+	if beacon_wire_ui != null:
+		beacon_wire_ui.visible = false
+	if manual_book_ui != null:
+		manual_book_ui.visible = false
+	if warehouse != null and warehouse.has_method(\"reset_shift_dynamic_props\"):
+		warehouse.call(\"reset_shift_dynamic_props\", new_shift, GameManager.current_shift_layout)
+	if lighting_controller != null:
+		lighting_controller.apply_shift_decay(ShiftDecayData.get_decay_config(new_shift), $WorldEnvironment)
+	if players_root != null:
+		for ch: Node in players_root.get_children():
+			if ch is PlayerController:
+				var pc: PlayerController = ch as PlayerController
+				var pid: int = int(pc.get(\"peer_id\"))
+				var spawn_p: Vector3 = NetworkManager.get_spawn_position(pid) if (NetworkManager != null and NetworkManager.is_online()) else Vector3(4.0, 0.1, 4.0)
+				pc.global_position = spawn_p
+				pc.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+				pc.velocity = Vector3.ZERO
+				pc.set(\"net_is_alive\", true)
+				pc.set(\"stamina\", 100.0)
+				pc.set(\"battery\", float(pc.get(\"max_battery\")))
+				pc.set(\"player_temp_c\", 36.6)
+				pc.reset_physics_interpolation()
+	if entity != null:
+		entity.global_position = Vector3(42.0, 0.1, 42.0)
+		entity.velocity = Vector3.ZERO
+		entity.reset_physics_interpolation()
+		if entity.has_method(\"finish_intro_scare\"):
+			var mods: Dictionary = GameManager.get_effective_modifiers()
+			entity.call(\"finish_intro_scare\", Vector3(42.0, 0.1, 42.0), float(mods[\"grace_period\"]))
+	if hud != null:
+		hud.visible = true
+		if hud.has_method(\"refresh_texts\"):
+			hud.call(\"refresh_texts\")
+		if hud.has_method(\"show_shift_briefing\"):
+			hud.call(\"show_shift_briefing\")
+	if intro_scare != null and player != null:
+		intro_scare.begin_intro()
 
 
 func _on_peer_dropped(peer_id: int) -> void:

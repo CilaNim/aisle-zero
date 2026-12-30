@@ -1397,9 +1397,13 @@ func _sync_shift_selector_ui() -> void:
 	next_shift_btn.disabled = _selected_shift >= max_view
 
 
+var _is_launching_shift: bool = false
+
+
 func _on_start_pressed() -> void:
-	if _selected_shift > GameManager.max_unlocked_shift:
+	if _is_launching_shift or _selected_shift > GameManager.max_unlocked_shift:
 		return
+	_is_launching_shift = true
 	if NetworkManager.is_online():
 		NetworkManager.disconnect_session()
 	var target: int = maxi(11, GameManager.best_shift_completed + 1) if _selected_shift >= 11 else _selected_shift
@@ -1882,25 +1886,25 @@ func _on_apply_display_pressed() -> void:
 func _on_vol_changed(val: float) -> void:
 	GameManager.settings["volume"] = val
 	AudioManager.set_master_volume(val)
-	GameManager.save_settings()
+	GameManager.request_save_settings()
 	vol_value.text = "%d%%" % int(round(val * 100.0))
 
 
 func _on_sens_changed(val: float) -> void:
 	GameManager.settings["sensitivity"] = val / 1000.0
-	GameManager.save_settings()
+	GameManager.request_save_settings()
 	sens_value.text = "%.1f" % val
 
 
 func _on_fov_changed(val: float) -> void:
 	GameManager.settings["fov"] = val
-	GameManager.save_settings()
+	GameManager.request_save_settings()
 	fov_value.text = "%d°" % int(round(val))
 
 
 func _on_crt_toggled(enabled: bool) -> void:
 	GameManager.settings["crt_enabled"] = enabled
-	GameManager.save_settings()
+	GameManager.request_save_settings()
 	_update_crt_param()
 
 

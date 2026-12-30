@@ -1239,7 +1239,7 @@ static func _hero_bezier_tube(parts: Array[Dictionary], p0: Vector3, p1: Vector3
 static func _make_hero_segment_mi(parent: Node3D, groups: Array[Dictionary], node_name: String, cast_sh: bool = true) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = node_name
-	mi.mesh = MonsterGeometryBuilder.build_hero_mesh(groups)
+	mi.mesh = MonsterGeometryBuilder.get_or_build_hero_mesh("unit00_" + node_name, groups)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = 22.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED

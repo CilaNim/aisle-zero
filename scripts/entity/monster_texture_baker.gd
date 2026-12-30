@@ -2,18 +2,48 @@ class_name MonsterTextureBaker
 extends RefCounted
 
 # Decoupled Anti-Pixel Hero PBR Baker for UNIT-00.
+# Split into thread-safe CPU generation (bake_raw_images_cpu) and main-thread GPU upload.
 # NEVER drops below 512x512 on Mobile or 1024x1024 on PC, regardless of warehouse gfx_texture_quality.
+
+const CACHE_IMAGE_SPECS: Array[Dictionary] = [
+	{"key": "hero_armor_albedo", "seed": 4101, "freq": 0.018, "type": FastNoiseLite.TYPE_SIMPLEX_SMOOTH, "oct": 5, "nrm": false, "str": 0.0},
+	{"key": "hero_armor_rough", "seed": 4102, "freq": 0.024, "type": FastNoiseLite.TYPE_PERLIN, "oct": 4, "nrm": false, "str": 0.0},
+	{"key": "hero_armor_ao", "seed": 4103, "freq": 0.032, "type": FastNoiseLite.TYPE_CELLULAR, "oct": 3, "nrm": false, "str": 0.0},
+	{"key": "hero_armor_nrm", "seed": 4104, "freq": 0.022, "type": FastNoiseLite.TYPE_SIMPLEX_SMOOTH, "oct": 5, "nrm": true, "str": 4.2},
+	{"key": "hero_bio_albedo", "seed": 4201, "freq": 0.030, "type": FastNoiseLite.TYPE_CELLULAR, "oct": 4, "nrm": false, "str": 0.0},
+	{"key": "hero_bio_rough", "seed": 4202, "freq": 0.035, "type": FastNoiseLite.TYPE_SIMPLEX_SMOOTH, "oct": 4, "nrm": false, "str": 0.0},
+	{"key": "hero_bio_nrm", "seed": 4203, "freq": 0.032, "type": FastNoiseLite.TYPE_CELLULAR, "oct": 4, "nrm": true, "str": 5.2},
+	{"key": "hero_bone_albedo", "seed": 4301, "freq": 0.016, "type": FastNoiseLite.TYPE_SIMPLEX_SMOOTH, "oct": 4, "nrm": false, "str": 0.0},
+	{"key": "hero_bone_rough", "seed": 4302, "freq": 0.022, "type": FastNoiseLite.TYPE_PERLIN, "oct": 4, "nrm": false, "str": 0.0},
+	{"key": "hero_bone_nrm", "seed": 4303, "freq": 0.024, "type": FastNoiseLite.TYPE_CELLULAR, "oct": 4, "nrm": true, "str": 4.8},
+	{"key": "hero_hyd_albedo", "seed": 4401, "freq": 0.028, "type": FastNoiseLite.TYPE_PERLIN, "oct": 3, "nrm": false, "str": 0.0},
+	{"key": "hero_hyd_rough", "seed": 4402, "freq": 0.045, "type": FastNoiseLite.TYPE_SIMPLEX_SMOOTH, "oct": 3, "nrm": false, "str": 0.0},
+	{"key": "hero_hyd_nrm", "seed": 4403, "freq": 0.036, "type": FastNoiseLite.TYPE_PERLIN, "oct": 3, "nrm": true, "str": 2.2},
+	{"key": "hero_lens_nrm", "seed": 4501, "freq": 0.015, "type": FastNoiseLite.TYPE_SIMPLEX_SMOOTH, "oct": 2, "nrm": true, "str": 1.0},
+]
 
 static var _hero_mats: Dictionary = {}
 static var _baked_size: int = 0
 static var _pulse_energy: float = 0.22
 static var _horror_stage: float = 0.0
+static var bake_count: int = 0
 
 
 static func get_hero_texture_size() -> int:
 	if OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile"):
 		return 512
 	return 1024
+
+
+static func get_expected_cache_keys() -> Array[String]:
+	var keys: Array[String] = []
+	for sp: Dictionary in CACHE_IMAGE_SPECS:
+		keys.append(str(sp["key"]))
+	return keys
+
+
+static func is_fully_uploaded() -> bool:
+	return _hero_mats.size() >= 6 and _baked_size == get_hero_texture_size()
 
 
 static func _make_noise_image(seed_val: int, freq: float, noise_type: FastNoiseLite.NoiseType, size: int, octaves: int = 4) -> Image:
@@ -34,17 +64,34 @@ static func _make_noise_image(seed_val: int, freq: float, noise_type: FastNoiseL
 	return img
 
 
-static func _make_texture_from_image(img: Image) -> ImageTexture:
-	if not img.has_mipmaps():
-		img.generate_mipmaps()
+# Thread-safe CPU phase: safe inside WorkerThreadPool (NO RenderingServer/SceneTree calls!)
+static func bake_raw_images_cpu(target_sz: int) -> Dictionary:
+	bake_count += 1
+	var out: Dictionary = {}
+	for sp: Dictionary in CACHE_IMAGE_SPECS:
+		var img: Image = _make_noise_image(
+			int(sp["seed"]),
+			float(sp["freq"]),
+			int(sp["type"]) as FastNoiseLite.NoiseType,
+			target_sz,
+			int(sp["oct"])
+		)
+		if bool(sp["nrm"]):
+			img.bump_map_to_normal_map(float(sp["str"]))
+		if not img.has_mipmaps():
+			img.generate_mipmaps()
+		out[str(sp["key"])] = img
+	return out
+
+
+static func _tex_from_dict(raw_images: Dictionary, key: String, erase_after: bool = true) -> ImageTexture:
+	var img: Image = raw_images.get(key) as Image
+	if img == null:
+		return null
 	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	if erase_after:
+		raw_images.erase(key)
 	return tex
-
-
-static func _make_normal_texture(seed_val: int, freq: float, noise_type: FastNoiseLite.NoiseType, size: int, strength: float, octaves: int = 4) -> ImageTexture:
-	var img: Image = _make_noise_image(seed_val, freq, noise_type, size, octaves)
-	img.bump_map_to_normal_map(strength)
-	return _make_texture_from_image(img)
 
 
 static func _make_base_hero_mat(mat_name: String) -> StandardMaterial3D:
@@ -61,147 +108,144 @@ static func _make_base_hero_mat(mat_name: String) -> StandardMaterial3D:
 	return mat
 
 
+# Incremental main-thread VRAM upload (step_idx 0..4, 2-4 textures/frame). Returns true when done.
+static func upload_material_group_step(step_idx: int, raw_images: Dictionary, target_sz: int) -> bool:
+	_baked_size = target_sz
+	match step_idx:
+		0:
+			var armor: StandardMaterial3D = _make_base_hero_mat("mat_unit_armor")
+			armor.albedo_color = Color("#5a5149")
+			armor.albedo_texture = _tex_from_dict(raw_images, "hero_armor_albedo")
+			armor.metallic = 0.65
+			armor.metallic_specular = 0.68
+			armor.roughness = 0.64
+			armor.roughness_texture = _tex_from_dict(raw_images, "hero_armor_rough")
+			armor.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			armor.normal_enabled = true
+			armor.normal_texture = _tex_from_dict(raw_images, "hero_armor_nrm")
+			armor.normal_scale = 0.85
+			armor.ao_enabled = true
+			armor.ao_texture = _tex_from_dict(raw_images, "hero_armor_ao")
+			armor.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			armor.ao_light_affect = 0.48
+			armor.rim_enabled = true
+			armor.rim = 0.36
+			armor.rim_tint = 0.42
+			armor.vertex_color_use_as_albedo = true
+			_hero_mats["mat_unit_armor"] = armor
+			return false
+		1:
+			var bio: StandardMaterial3D = _make_base_hero_mat("mat_unit_biomech")
+			bio.albedo_color = Color("#6e1a1f")
+			bio.albedo_texture = _tex_from_dict(raw_images, "hero_bio_albedo")
+			bio.metallic = 0.06
+			bio.metallic_specular = 0.88
+			bio.roughness = 0.28
+			bio.roughness_texture = _tex_from_dict(raw_images, "hero_bio_rough")
+			bio.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			bio.normal_enabled = true
+			bio.normal_texture = _tex_from_dict(raw_images, "hero_bio_nrm")
+			bio.normal_scale = 0.95
+			bio.ao_enabled = true
+			bio.ao_texture = bio.albedo_texture
+			bio.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			bio.ao_light_affect = 0.50
+			bio.rim_enabled = true
+			bio.rim = 0.62
+			bio.rim_tint = 0.25
+			bio.emission_enabled = true
+			bio.emission = Color(0.62, 0.035, 0.03)
+			bio.emission_energy_multiplier = 0.32
+			_hero_mats["mat_unit_biomech"] = bio
+			return false
+		2:
+			var bone: StandardMaterial3D = _make_base_hero_mat("mat_unit_bone")
+			bone.albedo_color = Color("#cdc5b8")
+			bone.albedo_texture = _tex_from_dict(raw_images, "hero_bone_albedo")
+			bone.metallic = 0.08
+			bone.metallic_specular = 0.50
+			bone.roughness = 0.66
+			bone.roughness_texture = _tex_from_dict(raw_images, "hero_bone_rough")
+			bone.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			bone.normal_enabled = true
+			bone.normal_texture = _tex_from_dict(raw_images, "hero_bone_nrm")
+			bone.normal_scale = 1.05
+			bone.ao_enabled = true
+			bone.ao_texture = bone.albedo_texture
+			bone.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			bone.ao_light_affect = 0.55
+			bone.rim_enabled = true
+			bone.rim = 0.28
+			bone.rim_tint = 0.35
+			bone.vertex_color_use_as_albedo = true
+			_hero_mats["mat_unit_bone"] = bone
+			return false
+		3:
+			var hyd: StandardMaterial3D = _make_base_hero_mat("mat_unit_hydraulics")
+			hyd.albedo_color = Color("#a2aab4")
+			hyd.albedo_texture = _tex_from_dict(raw_images, "hero_hyd_albedo")
+			hyd.metallic = 0.92
+			hyd.metallic_specular = 0.90
+			hyd.roughness = 0.30
+			hyd.roughness_texture = _tex_from_dict(raw_images, "hero_hyd_rough")
+			hyd.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			hyd.normal_enabled = true
+			hyd.normal_texture = _tex_from_dict(raw_images, "hero_hyd_nrm")
+			hyd.normal_scale = 0.38
+			hyd.ao_enabled = true
+			hyd.ao_texture = hyd.albedo_texture
+			hyd.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			hyd.ao_light_affect = 0.35
+			hyd.rim_enabled = true
+			hyd.rim = 0.48
+			hyd.rim_tint = 0.60
+			hyd.vertex_color_use_as_albedo = true
+			_hero_mats["mat_unit_hydraulics"] = hyd
+			return false
+		_:
+			var lens: StandardMaterial3D = _make_base_hero_mat("mat_unit_optics_glass")
+			lens.albedo_color = Color("#080a0e")
+			lens.metallic = 0.35
+			lens.metallic_specular = 1.0
+			lens.roughness = 0.06
+			lens.clearcoat_enabled = true
+			lens.clearcoat = 1.0
+			lens.clearcoat_roughness = 0.04
+			lens.normal_enabled = true
+			lens.normal_texture = _tex_from_dict(raw_images, "hero_lens_nrm")
+			lens.normal_scale = 0.12
+			lens.rim_enabled = true
+			lens.rim = 0.72
+			lens.rim_tint = 0.75
+			_hero_mats["mat_unit_optics_glass"] = lens
+
+			var glow: StandardMaterial3D = StandardMaterial3D.new()
+			glow.resource_name = "mat_unit_optics_glow"
+			glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			glow.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+			glow.albedo_color = Color("#ff1e1e")
+			glow.roughness = 0.10
+			glow.emission_enabled = true
+			glow.emission = Color("#ff1010")
+			glow.emission_energy_multiplier = 6.2
+			_hero_mats["mat_unit_optics_glow"] = glow
+
+			_apply_dynamic_params()
+			return true
+
+
+static func upload_raw_images_to_materials(raw_images: Dictionary, target_sz: int) -> void:
+	_hero_mats.clear()
+	for step_i: int in range(5):
+		upload_material_group_step(step_i, raw_images, target_sz)
+
+
 static func _ensure_baked() -> void:
 	var target_sz: int = get_hero_texture_size()
 	if not _hero_mats.is_empty() and _baked_size == target_sz:
 		return
-	_hero_mats.clear()
-	_baked_size = target_sz
-
-	# 1. Forged oxidized dark steel armor (carapace, ribs, spine, pauldrons, limbs)
-	var armor_albedo_img: Image = _make_noise_image(4101, 0.018, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, target_sz, 5)
-	var armor_rough_img: Image = _make_noise_image(4102, 0.024, FastNoiseLite.TYPE_PERLIN, target_sz, 4)
-	var armor_ao_img: Image = _make_noise_image(4103, 0.032, FastNoiseLite.TYPE_CELLULAR, target_sz, 3)
-	var armor_nrm: ImageTexture = _make_normal_texture(4104, 0.022, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, target_sz, 4.2, 5)
-	var armor: StandardMaterial3D = _make_base_hero_mat("mat_unit_armor")
-	armor.albedo_color = Color("#5a5149")
-	armor.albedo_texture = _make_texture_from_image(armor_albedo_img)
-	armor.metallic = 0.65
-	armor.metallic_specular = 0.68
-	armor.roughness = 0.64
-	armor.roughness_texture = _make_texture_from_image(armor_rough_img)
-	armor.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	armor.normal_enabled = true
-	armor.normal_texture = armor_nrm
-	armor.normal_scale = 0.85
-	armor.ao_enabled = true
-	armor.ao_texture = _make_texture_from_image(armor_ao_img)
-	armor.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	armor.ao_light_affect = 0.48
-	armor.rim_enabled = true
-	armor.rim = 0.36
-	armor.rim_tint = 0.42
-	armor.vertex_color_use_as_albedo = true
-	_hero_mats["mat_unit_armor"] = armor
-
-	# 2. Wet fibrous dark-crimson muscle & tendons
-	var bio_albedo_img: Image = _make_noise_image(4201, 0.030, FastNoiseLite.TYPE_CELLULAR, target_sz, 4)
-	var bio_rough_img: Image = _make_noise_image(4202, 0.035, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, target_sz, 4)
-	var bio_nrm: ImageTexture = _make_normal_texture(4203, 0.032, FastNoiseLite.TYPE_CELLULAR, target_sz, 5.2, 4)
-	var bio: StandardMaterial3D = _make_base_hero_mat("mat_unit_biomech")
-	bio.albedo_color = Color("#6e1a1f")
-	bio.albedo_texture = _make_texture_from_image(bio_albedo_img)
-	bio.metallic = 0.06
-	bio.metallic_specular = 0.88
-	bio.roughness = 0.28
-	bio.roughness_texture = _make_texture_from_image(bio_rough_img)
-	bio.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	bio.normal_enabled = true
-	bio.normal_texture = bio_nrm
-	bio.normal_scale = 0.95
-	bio.ao_enabled = true
-	bio.ao_texture = bio.albedo_texture
-	bio.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	bio.ao_light_affect = 0.50
-	bio.rim_enabled = true
-	bio.rim = 0.62
-	bio.rim_tint = 0.25
-	bio.emission_enabled = true
-	bio.emission = Color(0.62, 0.035, 0.03)
-	bio.emission_energy_multiplier = 0.32
-	_hero_mats["mat_unit_biomech"] = bio
-
-	# 3. Cracked dirty bone-ivory cranium & jaw
-	var bone_albedo_img: Image = _make_noise_image(4301, 0.016, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, target_sz, 4)
-	var bone_rough_img: Image = _make_noise_image(4302, 0.022, FastNoiseLite.TYPE_PERLIN, target_sz, 4)
-	var bone_nrm: ImageTexture = _make_normal_texture(4303, 0.024, FastNoiseLite.TYPE_CELLULAR, target_sz, 4.8, 4)
-	var bone: StandardMaterial3D = _make_base_hero_mat("mat_unit_bone")
-	bone.albedo_color = Color("#cdc5b8")
-	bone.albedo_texture = _make_texture_from_image(bone_albedo_img)
-	bone.metallic = 0.08
-	bone.metallic_specular = 0.50
-	bone.roughness = 0.66
-	bone.roughness_texture = _make_texture_from_image(bone_rough_img)
-	bone.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	bone.normal_enabled = true
-	bone.normal_texture = bone_nrm
-	bone.normal_scale = 1.05
-	bone.ao_enabled = true
-	bone.ao_texture = bone.albedo_texture
-	bone.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	bone.ao_light_affect = 0.55
-	bone.rim_enabled = true
-	bone.rim = 0.28
-	bone.rim_tint = 0.35
-	bone.vertex_color_use_as_albedo = true
-	_hero_mats["mat_unit_bone"] = bone
-
-	# 4. Brushed steel/chrome hydraulic pistons, rods & joints
-	var hyd_albedo_img: Image = _make_noise_image(4401, 0.028, FastNoiseLite.TYPE_PERLIN, target_sz, 3)
-	var hyd_rough_img: Image = _make_noise_image(4402, 0.045, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, target_sz, 3)
-	var hyd_nrm: ImageTexture = _make_normal_texture(4403, 0.036, FastNoiseLite.TYPE_PERLIN, target_sz, 2.2, 3)
-	var hyd: StandardMaterial3D = _make_base_hero_mat("mat_unit_hydraulics")
-	hyd.albedo_color = Color("#a2aab4")
-	hyd.albedo_texture = _make_texture_from_image(hyd_albedo_img)
-	hyd.metallic = 0.92
-	hyd.metallic_specular = 0.90
-	hyd.roughness = 0.30
-	hyd.roughness_texture = _make_texture_from_image(hyd_rough_img)
-	hyd.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	hyd.normal_enabled = true
-	hyd.normal_texture = hyd_nrm
-	hyd.normal_scale = 0.38
-	hyd.ao_enabled = true
-	hyd.ao_texture = hyd.albedo_texture
-	hyd.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	hyd.ao_light_affect = 0.35
-	hyd.rim_enabled = true
-	hyd.rim = 0.48
-	hyd.rim_tint = 0.60
-	hyd.vertex_color_use_as_albedo = true
-	_hero_mats["mat_unit_hydraulics"] = hyd
-
-	# 5. Multi-layer glossy black optical lens glass
-	var lens_nrm: ImageTexture = _make_normal_texture(4501, 0.015, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, target_sz, 1.0, 2)
-	var lens: StandardMaterial3D = _make_base_hero_mat("mat_unit_optics_glass")
-	lens.albedo_color = Color("#080a0e")
-	lens.metallic = 0.35
-	lens.metallic_specular = 1.0
-	lens.roughness = 0.06
-	lens.clearcoat_enabled = true
-	lens.clearcoat = 1.0
-	lens.clearcoat_roughness = 0.04
-	lens.normal_enabled = true
-	lens.normal_texture = lens_nrm
-	lens.normal_scale = 0.12
-	lens.rim_enabled = true
-	lens.rim = 0.72
-	lens.rim_tint = 0.75
-	_hero_mats["mat_unit_optics_glass"] = lens
-
-	# 6. Pulsing crimson optic slit & micro-sensors
-	var glow: StandardMaterial3D = StandardMaterial3D.new()
-	glow.resource_name = "mat_unit_optics_glow"
-	glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	glow.albedo_color = Color("#ff1e1e")
-	glow.roughness = 0.10
-	glow.emission_enabled = true
-	glow.emission = Color("#ff1010")
-	glow.emission_energy_multiplier = 6.2
-	_hero_mats["mat_unit_optics_glow"] = glow
-
-	_apply_dynamic_params()
+	var raw: Dictionary = bake_raw_images_cpu(target_sz)
+	upload_raw_images_to_materials(raw, target_sz)
 
 
 static func get_material(key: String) -> StandardMaterial3D:

@@ -305,6 +305,20 @@ static func _append_cranium_24x16(st: SurfaceTool, center: Vector3, col_bone: Co
 				st.set_color(c01); st.set_uv(Vector2(u0, v1)); st.set_normal(n2); st.add_vertex(p01)
 
 
+static var _hero_mesh_cache: Dictionary = {}
+
+
+static func get_or_build_hero_mesh(cache_key: String, groups: Array[Dictionary]) -> ArrayMesh:
+	if _hero_mesh_cache.has(cache_key):
+		return _hero_mesh_cache[cache_key] as ArrayMesh
+	var m: ArrayMesh = build_hero_mesh(groups)
+	_hero_mesh_cache[cache_key] = m
+	var vault: Node = Engine.get_main_loop().root.get_node_or_null("GlobalAssetVault") if (Engine.get_main_loop() is SceneTree) else null
+	if vault != null and vault.has_method("set_cached_mesh"):
+		vault.call("set_cached_mesh", cache_key, m)
+	return m
+
+
 static func build_hero_mesh(groups: Array[Dictionary]) -> ArrayMesh:
 	var out: ArrayMesh = ArrayMesh.new()
 	var surf_idx: int = 0
@@ -393,6 +407,8 @@ static func build_hero_mesh(groups: Array[Dictionary]) -> ArrayMesh:
 
 
 static func build_lod2_silhouette() -> ArrayMesh:
+	if _hero_mesh_cache.has("unit00_lod2"):
+		return _hero_mesh_cache["unit00_lod2"] as ArrayMesh
 	# Ultra-lightweight 1-surface humanoid silhouette for distance > 21.5m (1 Draw Call!)
 	var parts: Array[Dictionary] = [
 		# Hunched torso & pelvis
@@ -406,4 +422,6 @@ static func build_lod2_silhouette() -> ArrayMesh:
 		{"type": "cyl", "pos": Vector3(-0.46, 1.48, -0.08), "top_r": 0.06, "bot_r": 0.04, "height": 1.32, "segs": 6, "col": Color(0.25, 0.23, 0.22)},
 		{"type": "cyl", "pos": Vector3(0.46, 1.48, -0.08), "top_r": 0.06, "bot_r": 0.04, "height": 1.32, "segs": 6, "col": Color(0.25, 0.23, 0.22)},
 	]
-	return build_hero_mesh([{"parts": parts, "mat": "mat_unit_armor"}])
+	var mesh: ArrayMesh = build_hero_mesh([{"parts": parts, "mat": "mat_unit_armor"}])
+	_hero_mesh_cache["unit00_lod2"] = mesh
+	return mesh
