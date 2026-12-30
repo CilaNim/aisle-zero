@@ -52,7 +52,7 @@ static func apply_shift_01_environment(env: Environment, is_mobile: bool, qualit
 	env.sdfgi_enabled = false
 	env.ssr_enabled = false
 	env.volumetric_fog_enabled = false
-	env.glow_enabled = (quality_preset >= 2) or (quality_preset == 1 and not is_mobile)
+	env.glow_enabled = (not is_mobile) and (quality_preset >= 1)
 	env.glow_intensity = GLOW_INTENSITY
 	env.glow_bloom = GLOW_BLOOM
 	env.glow_hdr_threshold = GLOW_HDR_THRESHOLD
@@ -62,7 +62,7 @@ static func apply_shift_01_environment(env: Environment, is_mobile: bool, qualit
 
 
 static func get_crt_shader(is_mobile: bool, quality_preset: int) -> Shader:
-	var path: String = CRT_MOBILE_SHADER_PATH if (is_mobile and quality_preset <= 1) else CRT_SHADER_PATH
+	var path: String = CRT_MOBILE_SHADER_PATH if is_mobile else CRT_SHADER_PATH
 	return load(path) as Shader
 
 

@@ -32,7 +32,6 @@ var _orm_upload_idx: int = 0
 var _hero_upload_idx: int = 0
 var _meshes_built: bool = false
 var _scene_load_idx: int = 0
-var _scene_req_active: bool = false
 var _audio_idx: int = 0
 var _pso_bundle: Dictionary = {}
 var _pso_frames_left: int = 0
@@ -168,12 +167,12 @@ func _process(delta: float) -> void:
 	match _stage:
 		BootStage.START_CACHE_OR_BAKE:
 			_set_stage_text("BOOT_STAGE_CACHE", 8.0)
+			var orm_q: int = clampi(int(GameManager.settings.get("gfx_texture_quality", ORMTextureBaker.texture_quality)), 0, 2)
+			ORMTextureBaker.texture_quality = orm_q
 			var cache_key: String = GlobalAssetVault.get_cache_key()
 			var expected_keys: Array[String] = GlobalAssetVault.get_expected_texture_keys()
-			var orm_q: int = ORMTextureBaker.texture_quality
 			var hero_sz: int = MonsterTextureBaker.get_hero_texture_size()
 			_scene_load_idx = 0
-			_scene_req_active = false
 			_tex_task_id = WorkerThreadPool.add_task(func() -> void:
 				_worker_prepare_textures(cache_key, expected_keys, orm_q, hero_sz)
 			, true, "BootTexturePrep")
@@ -224,39 +223,21 @@ func _process(delta: float) -> void:
 				GlobalAssetVault.prebuild_warehouse_meshes()
 				GlobalAssetVault.prebuild_unit00_meshes()
 				_meshes_built = true
-			# Load scenes strictly ONE at a time to avoid Godot 4.8 overlapping ResourceLoader deadlock
+				return
+			# Load strictly ONE scene per frame synchronously to avoid Godot 4.8 threaded preload() deadlock
 			if _scene_load_idx >= PRELOAD_SCENE_PATHS.size():
 				_audio_idx = 0
 				_set_stage_text("BOOT_STAGE_AUDIO", 65.0)
 				_stage = BootStage.PREWARM_AUDIO
 				return
 			var sp: String = PRELOAD_SCENE_PATHS[_scene_load_idx]
-			if GlobalAssetVault.cached_scenes.has(sp):
-				_scene_load_idx += 1
-				_scene_req_active = false
-				_target_progress = 48.0 + (float(_scene_load_idx) / float(PRELOAD_SCENE_PATHS.size())) * 17.0
-				return
-			if not _scene_req_active:
-				var req_err: Error = ResourceLoader.load_threaded_request(sp, "PackedScene", false)
-				if req_err != OK:
-					GlobalAssetVault.cached_scenes[sp] = load(sp) as PackedScene
-					_scene_load_idx += 1
-					return
-				_scene_req_active = true
-				return
-			var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(sp)
-			if st == ResourceLoader.THREAD_LOAD_LOADED:
-				var res: Resource = ResourceLoader.load_threaded_get(sp)
-				if res is PackedScene:
-					GlobalAssetVault.cached_scenes[sp] = res as PackedScene
-				_scene_req_active = false
-				_scene_load_idx += 1
-				_target_progress = 48.0 + (float(_scene_load_idx) / float(PRELOAD_SCENE_PATHS.size())) * 17.0
-			elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				GlobalAssetVault.cached_scenes[sp] = load(sp) as PackedScene
-				_scene_req_active = false
-				_scene_load_idx += 1
-				_target_progress = 48.0 + (float(_scene_load_idx) / float(PRELOAD_SCENE_PATHS.size())) * 17.0
+			if not GlobalAssetVault.cached_scenes.has(sp):
+				var loaded_ps: PackedScene = load(sp) as PackedScene
+				if loaded_ps != null:
+					GlobalAssetVault.cached_scenes[sp] = loaded_ps
+			_scene_load_idx += 1
+			_target_progress = 48.0 + (float(_scene_load_idx) / float(PRELOAD_SCENE_PATHS.size())) * 17.0
+			return
 
 		BootStage.PREWARM_AUDIO:
 			if AudioManager != null and AudioManager.has_method("prewarm_dispatch_chunk"):

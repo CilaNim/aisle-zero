@@ -129,15 +129,24 @@ func interact(player: Node) -> void:
 	accept_crate(c, player)
 
 
+func _find_crate_by_id(target_id: int) -> CargoCrate:
+	if target_id <= 0 or get_tree() == null:
+		return null
+	for n: Node in get_tree().get_nodes_in_group("cargo_crates"):
+		var cc: CargoCrate = n as CargoCrate
+		if cc != null and cc.crate_id == target_id:
+			return cc
+	return null
+
+
 func accept_crate(crate: CargoCrate, player: Node = null) -> void:
 	if crate == null or crate.is_delivered or not crate.is_scanned:
 		return
 	if NetworkManager.is_online():
-		var cpath: String = str(crate.get_path())
 		if NetworkManager.is_authority():
-			_rpc_sync_deliver_crate.rpc(cpath)
+			_rpc_sync_deliver_crate.rpc(crate.crate_id, str(crate.get_path()))
 		else:
-			_rpc_req_deliver_crate.rpc_id(1, cpath)
+			_rpc_req_deliver_crate.rpc_id(1, crate.crate_id, str(crate.get_path()))
 		return
 	_apply_deliver_crate_local(crate, player)
 
@@ -145,9 +154,9 @@ func accept_crate(crate: CargoCrate, player: Node = null) -> void:
 func _apply_deliver_crate_local(crate: CargoCrate, player: Node = null) -> void:
 	if crate == null or crate.is_delivered:
 		return
+	if crate.mounted_desk != null and is_instance_valid(crate.mounted_desk):
+		crate.mounted_desk.call("on_crate_taken_externally", crate)
 	var holder_pid: int = crate.holder_peer_id
-	crate.is_delivered = true
-	crate.is_carried = false
 	crate.holder_peer_id = 0
 	if player != null and player.has_method("release_carried_crate_for_desk"):
 		player.call("release_carried_crate_for_desk")
@@ -156,8 +165,7 @@ func _apply_deliver_crate_local(crate: CargoCrate, player: Node = null) -> void:
 			if int(p.get("peer_id")) == holder_pid and p.has_method("release_carried_crate_for_desk"):
 				p.call("release_carried_crate_for_desk")
 				break
-	crate.visible = false
-	crate.set_carried_state(true)
+	crate.set_crate_state(CargoCrate.CrateState.DELIVERED)
 	_delivered_count += 1
 	_play_accept_fx()
 	if crate.task_id != "":
@@ -165,17 +173,17 @@ func _apply_deliver_crate_local(crate: CargoCrate, player: Node = null) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _rpc_req_deliver_crate(crate_path: String) -> void:
+func _rpc_req_deliver_crate(req_crate_id: int, crate_path: String = "") -> void:
 	if not multiplayer.is_server():
 		return
-	_rpc_sync_deliver_crate.rpc(crate_path)
+	_rpc_sync_deliver_crate.rpc(req_crate_id, crate_path)
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_sync_deliver_crate(crate_path: String) -> void:
-	if crate_path == "" or get_tree() == null:
-		return
-	var crate: CargoCrate = get_tree().root.get_node_or_null(crate_path) as CargoCrate
+func _rpc_sync_deliver_crate(sync_crate_id: int, crate_path: String = "") -> void:
+	var crate: CargoCrate = _find_crate_by_id(sync_crate_id)
+	if crate == null and crate_path != "" and get_tree() != null:
+		crate = get_tree().root.get_node_or_null(crate_path) as CargoCrate
 	if crate != null:
 		_apply_deliver_crate_local(crate, null)
 

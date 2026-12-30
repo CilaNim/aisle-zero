@@ -3,14 +3,29 @@ extends InteractableBase
 
 signal scan_math_requested(desk: ScanningDesk, crate: CargoCrate)
 
-const SCAN_DURATION: float = 2.0
+enum DeskState { IDLE, SCANNING, AWAITING_CONFIRM, SCANNED_READY }
 
+const SCAN_DURATION: float = 5.0
+const MINIGAME_MAX_DIST: float = 4.5
+
+@export var desk_id: int = 1
+
+var desk_state: DeskState = DeskState.IDLE
+var mounted_crate: CargoCrate = null
+var _placed_crate: CargoCrate:
+	get:
+		return mounted_crate
+	set(v):
+		mounted_crate = v
+
+var scan_timer: float = 0.0
 var scan_duration: float = 5.0
-var _placed_crate: CargoCrate = null
+var require_minigame: bool = true
+
 var _scan_progress: float = 0.0
 var _green_flash_timer: float = 0.0
 var _scan_sfx_handle: int = -1
-var _laser_scan_timer: float = 0.0
+var _active_minigame_player: Node = null
 
 var _slot_marker: Marker3D
 var _indicator_mesh: MeshInstance3D
@@ -24,6 +39,7 @@ var _beam_phase: float = 0.0
 func _ready() -> void:
 	scan_duration = get_effective_scan_duration()
 	_build_visuals()
+	set_process(false)
 
 
 func _exit_tree() -> void:
@@ -37,18 +53,27 @@ func get_effective_scan_duration() -> float:
 
 
 func get_is_scanning() -> bool:
-	return _is_scanning_now
+	return desk_state == DeskState.SCANNING and _is_scanning_now
 
 
 func get_scan_progress() -> float:
 	return _scan_progress
 
 
-func _find_crate_by_path(crate_path: String) -> CargoCrate:
-	if crate_path == "" or get_tree() == null:
+func get_crate_snap_transform() -> Transform3D:
+	if _slot_marker != null:
+		return _slot_marker.global_transform
+	return global_transform
+
+
+func _find_crate_by_id(target_id: int) -> CargoCrate:
+	if target_id <= 0 or get_tree() == null:
 		return null
-	var node: Node = get_tree().root.get_node_or_null(crate_path)
-	return node as CargoCrate
+	for n: Node in get_tree().get_nodes_in_group("cargo_crates"):
+		var cc: CargoCrate = n as CargoCrate
+		if cc != null and cc.crate_id == target_id:
+			return cc
+	return null
 
 
 func _find_player_by_peer(pid: int) -> Node:
@@ -60,20 +85,33 @@ func _find_player_by_peer(pid: int) -> Node:
 	return null
 
 
-func _apply_place_crate_local(crate: CargoCrate, placer_pid: int) -> void:
-	if crate == null or crate.task_id == "":
-		return
-	var placer: Node = _find_player_by_peer(placer_pid)
-	if placer != null and placer.has_method("release_carried_crate_for_desk"):
-		placer.call("release_carried_crate_for_desk")
-	if crate.get_parent() != self:
-		if crate.get_parent() != null:
-			crate.get_parent().remove_child(crate)
-		add_child(crate)
-	crate.place_on_desk(_slot_marker.global_transform)
-	_placed_crate = crate
-	_scan_progress = 0.0
-	_set_indicator(Color("#e0b000"), "target_stripe_a", 1.35)
+func _find_nearest_local_player() -> Node3D:
+	if get_tree() == null:
+		return null
+	var best: Node3D = null
+	var best_d2: float = 999999.0
+	for p: Node in get_tree().get_nodes_in_group("player"):
+		if not (p is Node3D):
+			continue
+		if p.has_method("is_local_player") and not bool(p.call("is_local_player")):
+			continue
+		var d2: float = global_position.distance_squared_to((p as Node3D).global_position)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = p as Node3D
+	return best
+
+
+func _is_player_hands_empty(player: Node) -> bool:
+	if player == null:
+		return false
+	if player.has_method("is_carrying_crate") and bool(player.call("is_carrying_crate")):
+		return false
+	if player.has_method("is_carrying_beacon") and bool(player.call("is_carrying_beacon")):
+		return false
+	if player.has_method("is_carrying_bio_canister") and bool(player.call("is_carrying_bio_canister")):
+		return false
+	return true
 
 
 func _build_visuals() -> void:
@@ -83,6 +121,10 @@ func _build_visuals() -> void:
 	_indicator_light = visual.find_child("IndicatorLight", true, false) as OmniLight3D
 	_scan_beam = visual.find_child("ScanBeam", true, false) as MeshInstance3D
 	_scan_spot = visual.find_child("ScanSpotLight", true, false) as SpotLight3D
+	if _scan_beam != null:
+		_scan_beam.visible = false
+	if _scan_spot != null:
+		_scan_spot.light_energy = 0.0
 
 	var table_body: StaticBody3D = StaticBody3D.new()
 	table_body.name = "DeskBody"
@@ -119,29 +161,73 @@ func _build_visuals() -> void:
 
 
 func _process(delta: float) -> void:
-	if _laser_scan_timer > 0.0:
-		if _placed_crate == null or not is_instance_valid(_placed_crate):
-			cancel_scan()
-		else:
-			_laser_scan_timer = maxf(0.0, _laser_scan_timer - delta)
-			_scan_progress = clampf(1.0 - (_laser_scan_timer / maxf(0.1, scan_duration)), 0.0, 1.0)
-			_is_scanning_now = true
-			if _laser_scan_timer <= 0.0:
-				_complete_scan()
 	if _green_flash_timer > 0.0:
-		_green_flash_timer -= delta
-		if _green_flash_timer <= 0.0 and _placed_crate == null:
+		_green_flash_timer = maxf(0.0, _green_flash_timer - delta)
+		if _green_flash_timer <= 0.0 and desk_state == DeskState.IDLE:
 			_set_indicator(Color("#ff3b2f"), "emissive_red", 0.9)
-	if _scan_beam != null:
-		_scan_beam.visible = _is_scanning_now and _placed_crate != null
-		if _scan_beam.visible:
+			set_process(false)
+			return
+
+	if desk_state == DeskState.SCANNING:
+		if mounted_crate == null or not is_instance_valid(mounted_crate):
+			reset_desk_hard()
+			return
+		scan_timer += delta
+		_scan_progress = clampf(scan_timer / maxf(0.1, scan_duration), 0.0, 1.0)
+		_is_scanning_now = true
+		if _scan_beam != null:
+			_scan_beam.visible = true
 			var sweep_speed: float = TAU / maxf(1.0, scan_duration * 0.5)
 			_beam_phase += delta * sweep_speed
 			_scan_beam.position.z = sin(_beam_phase) * 0.24
+		if _scan_spot != null:
+			_scan_spot.light_energy = 1.65
+		if scan_timer >= scan_duration:
+			_on_laser_scan_finished()
+		return
+
+	if desk_state == DeskState.AWAITING_CONFIRM:
+		if mounted_crate == null or not is_instance_valid(mounted_crate):
+			reset_desk_hard()
+			return
+		if _active_minigame_player != null and is_instance_valid(_active_minigame_player):
+			var alive_v: Variant = _active_minigame_player.get("net_is_alive")
+			var is_alive: bool = true if alive_v == null else bool(alive_v)
+			var too_far: bool = false
+			if _active_minigame_player is Node3D:
+				too_far = global_position.distance_to((_active_minigame_player as Node3D).global_position) > MINIGAME_MAX_DIST
+			if not is_alive or too_far:
+				if get_tree() != null:
+					get_tree().call_group("scan_math_minigame_ui", "close_minigame_for_desk", self)
+				_active_minigame_player = null
+		return
+
+	if desk_state == DeskState.IDLE and _green_flash_timer <= 0.0:
+		set_process(false)
+
+
+func _on_laser_scan_finished() -> void:
+	_is_scanning_now = false
+	_scan_progress = 1.0
+	if _scan_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.05)
+		_scan_sfx_handle = -1
+	if _scan_beam != null:
+		_scan_beam.visible = false
 	if _scan_spot != null:
-		_scan_spot.light_energy = 1.65 if (_is_scanning_now and _placed_crate != null) else 0.0
-	if _laser_scan_timer <= 0.0:
-		_is_scanning_now = false
+		_scan_spot.light_energy = 0.0
+
+	if require_minigame:
+		desk_state = DeskState.AWAITING_CONFIRM
+		_set_indicator(Color("#ffba44"), "emissive_amber", 1.45)
+		var local_p: Node3D = _find_nearest_local_player()
+		if local_p != null and global_position.distance_to(local_p.global_position) <= MINIGAME_MAX_DIST:
+			var alive_v: Variant = local_p.get("net_is_alive")
+			if alive_v == null or bool(alive_v):
+				_active_minigame_player = local_p
+				scan_math_requested.emit(self, mounted_crate)
+	else:
+		_confirm_scanned()
 
 
 func _set_indicator(col: Color, mat_name: String, energy: float) -> void:
@@ -153,68 +239,117 @@ func _set_indicator(col: Color, mat_name: String, energy: float) -> void:
 
 
 func has_unscanned_crate() -> bool:
-	return _placed_crate != null
+	return mounted_crate != null and not mounted_crate.is_scanned
 
 
 func get_prompt_text(player: Node) -> String:
-	if _placed_crate != null:
-		if _placed_crate.is_scanned:
+	match desk_state:
+		DeskState.IDLE:
+			if player.has_method("is_carrying_bio_canister") and bool(player.call("is_carrying_bio_canister")):
+				return LocalizationManager.t("prompt_bio_canister_deliver")
+			if player.has_method("get_carried_crate"):
+				var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate
+				if carried != null:
+					if carried.task_id == "":
+						return LocalizationManager.t("prompt_desk_need_target")
+					if carried.is_scanned:
+						return LocalizationManager.t("prompt_desk_already_scanned")
+					return LocalizationManager.t("prompt_desk_place", [carried.crate_code])
+			return LocalizationManager.t("prompt_desk_empty")
+		DeskState.SCANNING:
+			if mounted_crate != null and _is_player_hands_empty(player):
+				var pct: int = int(round(_scan_progress * 100.0))
+				var rem: float = maxf(0.0, scan_duration - scan_timer)
+				return LocalizationManager.t("prompt_desk_scanning_cancel", [mounted_crate.crate_code, pct, rem])
 			return ""
-		return LocalizationManager.t("prompt_desk_verify", [_placed_crate.crate_code])
-	if player.has_method("is_carrying_bio_canister") and bool(player.call("is_carrying_bio_canister")):
-		return LocalizationManager.t("prompt_bio_canister_deliver")
-	if player.has_method("get_carried_crate"):
-		var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate
-		if carried != null:
-			if carried.task_id != "":
-				return LocalizationManager.t("prompt_desk_place", [carried.crate_code])
-			return LocalizationManager.t("prompt_desk_need_target")
-	return LocalizationManager.t("prompt_desk_empty")
+		DeskState.AWAITING_CONFIRM:
+			if mounted_crate != null:
+				return LocalizationManager.t("prompt_desk_verify", [mounted_crate.crate_code])
+			return ""
+		DeskState.SCANNED_READY:
+			if mounted_crate != null and _is_player_hands_empty(player):
+				return LocalizationManager.t("prompt_crate_scanned_pickup", [mounted_crate.crate_code])
+			return ""
+	return ""
 
 
 func can_interact(player: Node) -> bool:
-	if _placed_crate != null:
-		return not _placed_crate.is_scanned
-	if player.has_method("is_carrying_bio_canister") and bool(player.call("is_carrying_bio_canister")):
-		return true
-	if player.has_method("get_carried_crate"):
-		var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate
-		return carried != null and carried.task_id != ""
+	match desk_state:
+		DeskState.IDLE:
+			if player.has_method("is_carrying_bio_canister") and bool(player.call("is_carrying_bio_canister")):
+				return true
+			if player.has_method("get_carried_crate"):
+				var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate
+				return carried != null and carried.task_id != ""
+			return false
+		DeskState.SCANNING:
+			return mounted_crate != null and _is_player_hands_empty(player)
+		DeskState.AWAITING_CONFIRM:
+			return mounted_crate != null
+		DeskState.SCANNED_READY:
+			return mounted_crate != null and _is_player_hands_empty(player)
 	return false
 
 
 func interact(player: Node) -> void:
-	if _placed_crate != null:
-		if not _placed_crate.is_scanned:
-			scan_math_requested.emit(self, _placed_crate)
-		return
-	if player.has_method("get_carried_bio_canister"):
-		var cn: Node3D = player.call("get_carried_bio_canister") as Node3D
-		if cn != null:
-			if player.has_method("clear_carried_bio_canister"):
-				player.call("clear_carried_bio_canister")
-			if cn.has_method("mark_delivered"):
-				cn.call("mark_delivered")
-			_green_flash_timer = 1.6
-			_set_indicator(Color("#26e06a"), "emissive_green", 1.45)
-			return
-	if not player.has_method("get_carried_crate"):
-		return
-	var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate
-	if carried == null or carried.task_id == "":
-		return
-	var placer_pid: int = int(player.get("peer_id")) if player != null else 1
-	if NetworkManager.is_online():
-		var cpath: String = str(carried.get_path())
-		if NetworkManager.is_authority():
-			_rpc_sync_place_crate.rpc(cpath, placer_pid)
-		else:
-			_rpc_req_place_crate.rpc_id(1, cpath, placer_pid)
-		return
-	_apply_place_crate_local(carried, placer_pid)
+	match desk_state:
+		DeskState.IDLE:
+			if player.has_method("get_carried_bio_canister"):
+				var cn: Node3D = player.call("get_carried_bio_canister") as Node3D
+				if cn != null:
+					if player.has_method("clear_carried_bio_canister"):
+						player.call("clear_carried_bio_canister")
+					if cn.has_method("mark_delivered"):
+						cn.call("mark_delivered")
+					_green_flash_timer = 1.6
+					_set_indicator(Color("#26e06a"), "emissive_green", 1.45)
+					set_process(true)
+					return
+			if not player.has_method("get_carried_crate"):
+				return
+			var carried: CargoCrate = player.call("get_carried_crate") as CargoCrate
+			if carried == null or carried.task_id == "":
+				return
+			if carried.is_scanned:
+				if get_tree() != null:
+					get_tree().call_group("hud_ui", "show_mechanic_alert", LocalizationManager.t("prompt_desk_already_scanned"), false, 2.5)
+				return
+			var placer_pid: int = int(player.get("peer_id")) if player != null else 1
+			if NetworkManager.is_online():
+				if NetworkManager.is_authority():
+					_rpc_sync_mount_and_scan.rpc(carried.crate_id, desk_id, placer_pid)
+				else:
+					_rpc_req_mount_and_scan.rpc_id(1, carried.crate_id, desk_id)
+				return
+			_apply_mount_and_start_scan(carried, placer_pid)
+
+		DeskState.SCANNING:
+			if mounted_crate == null or not is_instance_valid(mounted_crate):
+				reset_desk_hard()
+				return
+			if not _is_player_hands_empty(player):
+				return
+			cancel_scan_and_return_crate(player)
+
+		DeskState.AWAITING_CONFIRM:
+			if mounted_crate == null or not is_instance_valid(mounted_crate):
+				reset_desk_hard()
+				return
+			_active_minigame_player = player
+			scan_math_requested.emit(self, mounted_crate)
+
+		DeskState.SCANNED_READY:
+			if mounted_crate == null or not is_instance_valid(mounted_crate):
+				reset_desk_hard()
+				return
+			if not _is_player_hands_empty(player):
+				return
+			pickup_scanned_crate(player)
 
 
 func interact_hold(_player: Node, _delta: float) -> float:
+	if desk_state == DeskState.SCANNING:
+		return _scan_progress
 	return -1.0
 
 
@@ -222,171 +357,255 @@ func interact_release(_player: Node) -> void:
 	return
 
 
-func _apply_start_scan_local() -> void:
-	if _placed_crate == null or _placed_crate.is_scanned:
+func _apply_mount_and_start_scan(crate: CargoCrate, placer_pid: int) -> void:
+	if crate == null or crate.task_id == "" or crate.is_scanned or desk_state != DeskState.IDLE:
 		return
+	var placer: Node = _find_player_by_peer(placer_pid)
+	if placer != null and placer.has_method("release_carried_crate_for_desk"):
+		placer.call("release_carried_crate_for_desk")
+	crate.set_crate_state(CargoCrate.CrateState.MOUNTED_ON_SCANNER, null, self, get_crate_snap_transform())
+	mounted_crate = crate
+	desk_state = DeskState.SCANNING
 	scan_duration = get_effective_scan_duration()
-	_laser_scan_timer = scan_duration
+	scan_timer = 0.0
 	_scan_progress = 0.0
 	_is_scanning_now = true
+	_beam_phase = 0.0
+	_set_indicator(Color("#24d8f2"), "emissive_cyan", 1.55)
 	if _scan_sfx_handle != -1:
 		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.0)
 	_scan_sfx_handle = AudioManager.play_managed_sfx("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), false, false, -1.0, 36.0)
+	set_process(true)
 
 
 func start_laser_scan() -> void:
-	if _placed_crate == null or _placed_crate.is_scanned:
+	if mounted_crate == null or mounted_crate.is_scanned:
 		return
-	if NetworkManager.is_online():
-		if NetworkManager.is_authority():
-			_rpc_sync_start_scan.rpc()
-		else:
-			_rpc_req_start_scan.rpc_id(1)
+	if desk_state == DeskState.SCANNING:
 		return
-	_apply_start_scan_local()
-
-
-func _apply_cancel_scan_local(release_crate: bool) -> void:
-	_laser_scan_timer = 0.0
+	desk_state = DeskState.SCANNING
+	scan_duration = get_effective_scan_duration()
+	scan_timer = 0.0
 	_scan_progress = 0.0
-	_is_scanning_now = false
-	if _scan_sfx_handle != -1:
-		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.08)
-		_scan_sfx_handle = -1
-	if release_crate and _placed_crate != null and is_instance_valid(_placed_crate):
-		var c: CargoCrate = _placed_crate
-		_placed_crate = null
-		c.is_placed_on_desk = false
-		c.holder_peer_id = 0
-		c.position = Vector3(0.75, 1.13, 0.0)
-		c.visible = true
-		if c._interact_shape != null:
-			c._interact_shape.disabled = false
-		if c._physics_col != null:
-			c._physics_col.disabled = false
-		c.freeze = true
-	if _placed_crate == null:
-		_set_indicator(Color("#ff3b2f"), "emissive_red", 0.9)
-
-
-func cancel_scan() -> void:
-	if NetworkManager.is_online():
-		if NetworkManager.is_authority():
-			_rpc_sync_cancel_scan.rpc(false)
-		else:
-			_rpc_req_cancel_scan.rpc_id(1, false)
-		return
-	_apply_cancel_scan_local(false)
-
-
-func remove_placed_crate(_canceller_pid: int = 0) -> void:
-	if _placed_crate == null:
-		return
-	if NetworkManager.is_online():
-		if NetworkManager.is_authority():
-			_rpc_sync_cancel_scan.rpc(true)
-		else:
-			_rpc_req_cancel_scan.rpc_id(1, true)
-		return
-	_apply_cancel_scan_local(true)
-
-
-func complete_math_scan() -> void:
-	_complete_scan()
-
-
-func on_math_solved() -> void:
-	_complete_scan()
-
-
-func _complete_scan() -> void:
-	if _placed_crate == null:
-		return
-	if NetworkManager.is_online():
-		if NetworkManager.is_authority():
-			_rpc_sync_complete_scan.rpc()
-		else:
-			_rpc_req_complete_scan.rpc_id(1)
-		return
-	_apply_complete_scan_local()
-
-
-func _apply_complete_scan_local() -> void:
-	if _placed_crate == null:
-		return
-	var crate: CargoCrate = _placed_crate
-	_placed_crate = null
-	_scan_progress = 0.0
-	_laser_scan_timer = 0.0
-	_is_scanning_now = false
-	crate.is_scanned = true
-	crate.is_placed_on_desk = false
-	var mods: Dictionary = GameManager.get_effective_modifiers()
-	var n_rad: float = 18.0 * float(mods.get("task_noise_mult", 1.0))
+	_is_scanning_now = true
+	_set_indicator(Color("#24d8f2"), "emissive_cyan", 1.55)
 	if _scan_sfx_handle != -1:
 		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.0)
 	_scan_sfx_handle = AudioManager.play_managed_sfx("scanner_laser_sweep", global_position + Vector3(0.0, 1.3, 0.0), false, false, -1.0, 36.0)
+	set_process(true)
+
+
+func cancel_scan_and_return_crate(player: Node) -> void:
+	var pid: int = int(player.get("peer_id")) if player != null else 1
+	if NetworkManager.is_online():
+		if NetworkManager.is_authority():
+			_rpc_sync_cancel_scan_return.rpc(desk_id, pid)
+		else:
+			_rpc_req_cancel_scan_return.rpc_id(1, desk_id)
+		return
+	_apply_cancel_scan_return_local(pid)
+
+
+func _apply_cancel_scan_return_local(receiver_pid: int) -> void:
+	if _scan_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.06)
+		_scan_sfx_handle = -1
+	if _scan_beam != null:
+		_scan_beam.visible = false
+	if _scan_spot != null:
+		_scan_spot.light_energy = 0.0
+	scan_timer = 0.0
+	_scan_progress = 0.0
+	_is_scanning_now = false
+	_active_minigame_player = null
+
+	var c: CargoCrate = mounted_crate
+	mounted_crate = null
+	desk_state = DeskState.IDLE
+	_set_indicator(Color("#ff3b2f"), "emissive_red", 0.9)
+	set_process(false)
+
+	if c != null and is_instance_valid(c):
+		var target_p: Node = _find_player_by_peer(receiver_pid)
+		if target_p != null and _is_player_hands_empty(target_p) and target_p.has_method("pick_up_crate"):
+			c.holder_peer_id = receiver_pid
+			target_p.call("pick_up_crate", c)
+		else:
+			c.drop_gentle(global_position + Vector3(0.0, 1.15, 0.85))
+
+
+func pickup_scanned_crate(player: Node) -> void:
+	var pid: int = int(player.get("peer_id")) if player != null else 1
+	if NetworkManager.is_online():
+		if NetworkManager.is_authority():
+			_rpc_sync_pickup_scanned.rpc(desk_id, pid)
+		else:
+			_rpc_req_pickup_scanned.rpc_id(1, desk_id)
+		return
+	_apply_pickup_scanned_local(pid)
+
+
+func _apply_pickup_scanned_local(receiver_pid: int) -> void:
+	if mounted_crate == null or not is_instance_valid(mounted_crate):
+		reset_desk_hard()
+		return
+	var c: CargoCrate = mounted_crate
+	mounted_crate = null
+	desk_state = DeskState.IDLE
+	_active_minigame_player = null
+	_set_indicator(Color("#ff3b2f"), "emissive_red", 0.9)
+	set_process(false)
+	var target_p: Node = _find_player_by_peer(receiver_pid)
+	if target_p != null and _is_player_hands_empty(target_p) and target_p.has_method("pick_up_crate"):
+		c.holder_peer_id = receiver_pid
+		target_p.call("pick_up_crate", c)
+	else:
+		c.drop_gentle(global_position + Vector3(0.0, 1.15, 0.85))
+
+
+func cancel_scan() -> void:
+	reset_desk_hard()
+
+
+func remove_placed_crate(canceller_pid: int = 0) -> void:
+	if mounted_crate == null:
+		return
+	if canceller_pid > 0:
+		_apply_cancel_scan_return_local(canceller_pid)
+	else:
+		_apply_cancel_scan_return_local(1)
+
+
+func on_crate_taken_externally(crate: CargoCrate) -> void:
+	if mounted_crate == crate:
+		reset_desk_hard()
+
+
+func reset_desk_hard() -> void:
+	if _scan_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.0)
+		_scan_sfx_handle = -1
+	if _scan_beam != null:
+		_scan_beam.visible = false
+	if _scan_spot != null:
+		_scan_spot.light_energy = 0.0
+	if get_tree() != null:
+		get_tree().call_group("scan_math_minigame_ui", "close_minigame_for_desk", self)
+	mounted_crate = null
+	_active_minigame_player = null
+	scan_timer = 0.0
+	_scan_progress = 0.0
+	_green_flash_timer = 0.0
+	_is_scanning_now = false
+	desk_state = DeskState.IDLE
+	_set_indicator(Color("#ff3b2f"), "emissive_red", 0.9)
+	set_process(false)
+
+
+func complete_math_scan() -> void:
+	_confirm_scanned()
+
+
+func on_math_solved() -> void:
+	_confirm_scanned()
+
+
+func _confirm_scanned() -> void:
+	if mounted_crate == null:
+		return
+	if NetworkManager.is_online():
+		if NetworkManager.is_authority():
+			_rpc_sync_confirm_scanned.rpc(desk_id)
+		else:
+			_rpc_req_confirm_scanned.rpc_id(1, desk_id)
+		return
+	_apply_confirm_scanned_local()
+
+
+func _apply_confirm_scanned_local() -> void:
+	if mounted_crate == null or not is_instance_valid(mounted_crate):
+		reset_desk_hard()
+		return
+	var crate: CargoCrate = mounted_crate
+	scan_timer = 0.0
+	_scan_progress = 0.0
+	_is_scanning_now = false
+	_active_minigame_player = null
+	if _scan_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.0)
+		_scan_sfx_handle = -1
+	if _scan_beam != null:
+		_scan_beam.visible = false
+	if _scan_spot != null:
+		_scan_spot.light_energy = 0.0
+	crate.is_scanned = true
+	crate.set_crate_state(CargoCrate.CrateState.MOUNTED_ON_SCANNER, null, self, get_crate_snap_transform())
+	desk_state = DeskState.SCANNED_READY
+	var mods: Dictionary = GameManager.get_effective_modifiers()
+	var n_rad: float = 18.0 * float(mods.get("task_noise_mult", 1.0))
 	AudioManager.play_sfx_3d("scanner_conveyor_roll", global_position + Vector3(0.0, 1.1, 0.0), 18.0, -3.0, 1.0)
 	AudioManager.play_sfx_3d("math_accept_chime", global_position + Vector3(0.0, 1.5, 0.0), 22.0, 0.0, 1.0)
 	NoiseBus.emit_noise(global_position, n_rad, 80.0, "scanner")
 	_set_indicator(Color("#26e06a"), "emissive_green", 2.1)
-	_green_flash_timer = maxf(4.0, get_effective_scan_duration())
-	# Keep scanned crate visible & pickupable on the output edge of the scanner desk for CargoReceiver delivery
-	crate.position = Vector3(0.75, 1.13, 0.0)
-	crate.visible = true
-	if crate._interact_shape != null:
-		crate._interact_shape.disabled = false
-	if crate._physics_col != null:
-		crate._physics_col.disabled = false
-	crate.freeze = true
+	set_process(false)
 
 
 @rpc("any_peer", "reliable")
-func _rpc_req_place_crate(crate_path: String, placer_pid: int) -> void:
-	if not multiplayer.is_server() or _placed_crate != null:
+func _rpc_req_mount_and_scan(req_crate_id: int, req_desk_id: int) -> void:
+	if not multiplayer.is_server() or req_desk_id != desk_id or desk_state != DeskState.IDLE:
 		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
-	_rpc_sync_place_crate.rpc(crate_path, sender_id if sender_id > 0 else placer_pid)
+	_rpc_sync_mount_and_scan.rpc(req_crate_id, desk_id, sender_id)
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_sync_place_crate(crate_path: String, placer_pid: int) -> void:
-	var crate: CargoCrate = _find_crate_by_path(crate_path)
+func _rpc_sync_mount_and_scan(sync_crate_id: int, sync_desk_id: int, placer_pid: int) -> void:
+	if sync_desk_id != desk_id:
+		return
+	var crate: CargoCrate = _find_crate_by_id(sync_crate_id)
 	if crate != null:
-		_apply_place_crate_local(crate, placer_pid)
+		_apply_mount_and_start_scan(crate, placer_pid)
 
 
 @rpc("any_peer", "reliable")
-func _rpc_req_start_scan() -> void:
-	if not multiplayer.is_server() or _placed_crate == null or _placed_crate.is_scanned:
+func _rpc_req_cancel_scan_return(req_desk_id: int) -> void:
+	if not multiplayer.is_server() or req_desk_id != desk_id or desk_state != DeskState.SCANNING:
 		return
-	_rpc_sync_start_scan.rpc()
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	_rpc_sync_cancel_scan_return.rpc(desk_id, sender_id)
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_sync_start_scan() -> void:
-	_apply_start_scan_local()
+func _rpc_sync_cancel_scan_return(sync_desk_id: int, receiver_pid: int) -> void:
+	if sync_desk_id != desk_id:
+		return
+	_apply_cancel_scan_return_local(receiver_pid)
 
 
 @rpc("any_peer", "reliable")
-func _rpc_req_cancel_scan(release_crate: bool) -> void:
-	if not multiplayer.is_server():
+func _rpc_req_confirm_scanned(req_desk_id: int) -> void:
+	if not multiplayer.is_server() or req_desk_id != desk_id or mounted_crate == null:
 		return
-	_rpc_sync_cancel_scan.rpc(release_crate)
+	_rpc_sync_confirm_scanned.rpc(desk_id)
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_sync_cancel_scan(release_crate: bool) -> void:
-	_apply_cancel_scan_local(release_crate)
+func _rpc_sync_confirm_scanned(sync_desk_id: int) -> void:
+	if sync_desk_id != desk_id:
+		return
+	_apply_confirm_scanned_local()
 
 
 @rpc("any_peer", "reliable")
-func _rpc_req_complete_scan() -> void:
-	if not multiplayer.is_server() or _placed_crate == null:
+func _rpc_req_pickup_scanned(req_desk_id: int) -> void:
+	if not multiplayer.is_server() or req_desk_id != desk_id or desk_state != DeskState.SCANNED_READY:
 		return
-	_rpc_sync_complete_scan.rpc()
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	_rpc_sync_pickup_scanned.rpc(desk_id, sender_id)
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_sync_complete_scan() -> void:
-	_apply_complete_scan_local()
+func _rpc_sync_pickup_scanned(sync_desk_id: int, receiver_pid: int) -> void:
+	if sync_desk_id != desk_id:
+		return
+	_apply_pickup_scanned_local(receiver_pid)

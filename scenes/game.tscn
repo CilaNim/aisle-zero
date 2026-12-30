@@ -317,11 +317,18 @@ func reset_shift_in_place(new_shift: int, _new_seed: int) -> void:
 	if fuse_ui != null:
 		fuse_ui.visible = false
 	if scan_math_ui != null:
-		scan_math_ui.visible = false
+		if scan_math_ui.has_method(\"force_close_on_death\"):
+			scan_math_ui.call(\"force_close_on_death\")
+		else:
+			scan_math_ui.visible = false
 	if beacon_wire_ui != null:
 		beacon_wire_ui.visible = false
 	if manual_book_ui != null:
 		manual_book_ui.visible = false
+	if players_root != null:
+		for ch_rst: Node in players_root.get_children():
+			if ch_rst is PlayerController and ch_rst.has_method(\"clear_all_carried_items_for_reset\"):
+				ch_rst.call(\"clear_all_carried_items_for_reset\")
 	if warehouse != null and warehouse.has_method(\"reset_shift_dynamic_props\"):
 		warehouse.call(\"reset_shift_dynamic_props\", new_shift, GameManager.current_shift_layout)
 	if lighting_controller != null:

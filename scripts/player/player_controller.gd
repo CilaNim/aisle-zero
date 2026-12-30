@@ -169,8 +169,11 @@ var _peek_ray_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.n
 var _current_locker: Node = null
 var _locker_base_yaw: float = 0.0
 
+const INTERACT_COOLDOWN: float = 0.28
+
 var _active_hold_target: Node = null
 var _was_hold_pressed: bool = false
+var _interact_cooldown: float = 0.0
 
 var _jumpscare_active: bool = false
 var _jumpscare_target: Vector3 = Vector3.ZERO
@@ -344,9 +347,11 @@ func apply_graphics_quality(quality: int) -> void:
 		camera.far = clampf(view_d, 22.0, 90.0)
 	if flashlight != null:
 		flashlight.shadow_enabled = sh_mode >= 1
+		flashlight.shadow_normal_bias = 1.5
+		flashlight.shadow_opacity = 0.92
 		flashlight.shadow_contact_shadows_allow = (sh_mode >= 3 and not mobile)
 	if _floor_bounce_light != null:
-		var bounce_on: bool = (l_qual >= 2) and not (mobile and quality <= 0)
+		var bounce_on: bool = (not mobile) and (l_qual >= 2)
 		_floor_bounce_light.visible = bounce_on
 		if not bounce_on:
 			_floor_bounce_light.light_energy = 0.0
@@ -355,6 +360,8 @@ func apply_graphics_quality(quality: int) -> void:
 			_dust_particles.emitting = false
 		else:
 			var caps: Array[int] = [0, 8, 16, 28]
+			if mobile:
+				caps[3] = 24
 			_dust_particles.amount = caps[clampi(p_lvl, 0, 3)]
 			_dust_particles.emitting = true
 
@@ -466,12 +473,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 	if event.is_action_pressed("interact") and not event.is_echo():
-		if _current_locker != null:
-			_current_locker.call("interact", self)
-			return
-		var target: Node = _get_looked_interactable()
-		if target != null and target.has_method("can_interact") and bool(target.call("can_interact", self)):
-			target.call("interact", self)
+		try_interact_now()
 
 
 func _process(delta: float) -> void:
@@ -482,6 +484,8 @@ func _process(delta: float) -> void:
 		return
 	if _fl_toggle_cd > 0.0:
 		_fl_toggle_cd = maxf(0.0, _fl_toggle_cd - delta)
+	if _interact_cooldown > 0.0:
+		_interact_cooldown = maxf(0.0, _interact_cooldown - delta)
 	if _eye_contact_cooldown > 0.0:
 		_eye_contact_cooldown = maxf(0.0, _eye_contact_cooldown - delta)
 	if _chill_timer > 0.0:
@@ -1342,15 +1346,24 @@ func apply_mobile_look_delta(delta_px: Vector2) -> void:
 	head.rotation.x = _pitch
 
 
-func trigger_mobile_interact_press() -> void:
+func try_interact_now() -> bool:
 	if GameManager.current_state != GameManager.GameState.PLAYING or not net_is_alive:
-		return
+		return false
+	if _interact_cooldown > 0.0:
+		return false
+	_interact_cooldown = INTERACT_COOLDOWN
 	if _current_locker != null:
 		_current_locker.call("interact", self)
-		return
+		return true
 	var target: Node = _get_looked_interactable()
 	if target != null and target.has_method("can_interact") and bool(target.call("can_interact", self)):
 		target.call("interact", self)
+		return true
+	return false
+
+
+func trigger_mobile_interact_press() -> void:
+	try_interact_now()
 
 
 func set_mobile_hold_interact(holding: bool) -> void:
@@ -1482,12 +1495,7 @@ func pick_up_crate(crate: CargoCrate) -> void:
 	if _carried_crate != null or _carried_beacon != null or _carried_canister != null or _current_locker != null:
 		return
 	_carried_crate = crate
-	crate.set_carried_state(true)
-	if crate.get_parent() != carry_point:
-		if crate.get_parent() != null:
-			crate.get_parent().remove_child(crate)
-		carry_point.add_child(crate)
-	crate.transform = Transform3D.IDENTITY
+	crate.set_crate_state(CargoCrate.CrateState.CARRIED, carry_point, null)
 
 
 func pick_up_beacon(beacon: BeaconModule) -> void:
@@ -1602,10 +1610,6 @@ func force_drop_carried_item_for_network() -> void:
 	if _carried_crate != null:
 		var crate: CargoCrate = _carried_crate
 		_carried_crate = null
-		if crate.get_parent() != world_root:
-			if crate.get_parent() != null:
-				crate.get_parent().remove_child(crate)
-			world_root.add_child(crate)
 		crate.drop_gentle(drop_pos)
 	if _carried_beacon != null:
 		var b: BeaconModule = _carried_beacon
@@ -1645,16 +1649,22 @@ func release_carried_crate_for_desk() -> void:
 	_carried_crate = null
 
 
+func clear_all_carried_items_for_reset() -> void:
+	_carried_crate = null
+	_carried_beacon = null
+	_carried_canister = null
+	_current_locker = null
+	_active_hold_target = null
+	_interact_cooldown = 0.0
+
+
 func _drop_crate_gentle() -> void:
 	if _carried_crate == null:
 		return
 	var crate: CargoCrate = _carried_crate
 	_carried_crate = null
-	var world_root: Node = _get_world_root()
-	if crate.get_parent() != world_root and world_root != null:
-		crate.get_parent().remove_child(crate)
-		world_root.add_child(crate)
-	var drop_pos: Vector3 = global_position + (-transform.basis.z * 0.95) + Vector3(0.0, 0.75, 0.0)
+	var drop_pos: Vector3 = global_position + (-transform.basis.z * 0.95) + Vector3(0.0, 0.35, 0.0)
+	drop_pos.y = maxf(drop_pos.y, 0.35)
 	crate.drop_gentle(drop_pos)
 
 
@@ -1663,10 +1673,6 @@ func _throw_crate() -> void:
 		return
 	var crate: CargoCrate = _carried_crate
 	_carried_crate = null
-	var world_root: Node = _get_world_root()
-	if crate.get_parent() != world_root and world_root != null:
-		crate.get_parent().remove_child(crate)
-		world_root.add_child(crate)
 	var origin: Vector3 = camera.global_position + (-camera.global_transform.basis.z * 0.85)
 	var dir: Vector3 = (-camera.global_transform.basis.z + Vector3(0.0, 0.14, 0.0)).normalized()
 	crate.throw_crate(origin, dir)
@@ -1771,6 +1777,8 @@ func start_capture_sequence(entity_node: Node3D) -> void:
 	_capture_entity = entity_node
 	_capture_base_head_y = head.position.y
 	_jumpscare_base_cam_pos = camera.position
+	if get_tree() != null:
+		get_tree().call_group("scan_math_minigame_ui", "force_close_on_death")
 	if _current_locker != null:
 		_current_locker = null
 	if _carried_crate != null:

@@ -31,6 +31,8 @@ var _aura_particles: GPUParticles3D
 var _lod2_mesh: MeshInstance3D = null
 var _lod0_meshes: Array[MeshInstance3D] = []
 var _showcase_lod0: bool = false
+var _eye_halo_quad: Sprite3D = null
+static var _eye_halo_tex: ImageTexture = null
 
 var _gait_phase: float = 0.0
 var _breath_time: float = 0.0
@@ -83,7 +85,66 @@ func _ready() -> void:
 	_aura_particles = rig.find_child("EntityAuraParticles", true, false) as GPUParticles3D
 	_lod2_mesh = rig.find_child("Unit00Lod2Silhouette", true, false) as MeshInstance3D
 	_collect_lod0_meshes(rig)
+	_build_eye_halo_quad()
+	_apply_mobile_lod_ranges()
 	_set_trails_emitting(false)
+
+
+static func _get_eye_halo_texture() -> ImageTexture:
+	if _eye_halo_tex != null:
+		return _eye_halo_tex
+	var sz: int = 32
+	var img: Image = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var center: Vector2 = Vector2(sz * 0.5, sz * 0.5)
+	for y: int in range(sz):
+		for x: int in range(sz):
+			var d: float = Vector2(x + 0.5, y + 0.5).distance_to(center) / (sz * 0.5)
+			var a: float = pow(clampf(1.0 - d, 0.0, 1.0), 2.2)
+			img.set_pixel(x, y, Color(1.0, 0.12, 0.10, a * 0.85))
+	_eye_halo_tex = ImageTexture.create_from_image(img)
+	return _eye_halo_tex
+
+
+func _build_eye_halo_quad() -> void:
+	if _eye_mesh == null:
+		return
+	_eye_halo_quad = Sprite3D.new()
+	_eye_halo_quad.name = "EyeGlowHalo"
+	_eye_halo_quad.texture = _get_eye_halo_texture()
+	_eye_halo_quad.pixel_size = 0.0075
+	_eye_halo_quad.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_eye_halo_quad.no_depth_test = false
+	_eye_halo_quad.shaded = false
+	_eye_halo_quad.modulate = Color(1.0, 0.25, 0.20, 0.85)
+	_eye_halo_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_texture = _get_eye_halo_texture()
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.disable_receive_shadows = true
+	_eye_halo_quad.material_override = mat
+	_eye_mesh.add_child(_eye_halo_quad)
+
+
+func _apply_mobile_lod_ranges() -> void:
+	if _showcase_lod0:
+		return
+	var is_mob: bool = GameManager.is_mobile_ui() if GameManager != null else false
+	for mi: MeshInstance3D in _lod0_meshes:
+		if not is_instance_valid(mi):
+			continue
+		if is_mob:
+			var nm: String = mi.name.to_lower()
+			var is_fine: bool = ("tooth" in nm) or ("teeth" in nm) or ("mandible" in nm) or ("cable" in nm) or ("bolt" in nm) or ("tendon" in nm) or ("lens" in nm) or ("claw" in nm)
+			mi.visibility_range_end = 8.0 if is_fine else 18.0
+		else:
+			mi.visibility_range_end = 22.0
+	if _lod2_mesh != null and is_instance_valid(_lod2_mesh):
+		_lod2_mesh.visibility_range_begin = 18.0 if is_mob else 22.0
+		_lod2_mesh.visibility_range_end = 45.0
 
 
 func _collect_lod0_meshes(node: Node) -> void:
@@ -95,9 +156,12 @@ func _collect_lod0_meshes(node: Node) -> void:
 
 func set_showcase_lod0(enabled: bool) -> void:
 	_showcase_lod0 = enabled
-	for mi: MeshInstance3D in _lod0_meshes:
-		if is_instance_valid(mi):
-			mi.visibility_range_end = 0.0 if enabled else 22.0
+	if enabled:
+		for mi: MeshInstance3D in _lod0_meshes:
+			if is_instance_valid(mi):
+				mi.visibility_range_end = 0.0
+	else:
+		_apply_mobile_lod_ranges()
 	if _lod2_mesh != null and is_instance_valid(_lod2_mesh):
 		_lod2_mesh.visible = not enabled
 
@@ -113,6 +177,7 @@ func apply_graphics_quality(quality: int) -> void:
 		_set_trails_emitting(false)
 	if _aura_particles != null:
 		_aura_particles.emitting = quality >= 1
+	_apply_mobile_lod_ranges()
 
 
 func _set_trails_emitting(active: bool) -> void:

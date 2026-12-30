@@ -4,7 +4,7 @@ extends InteractableBase
 signal console_requested(console: SecurityConsole)
 
 const INTERCOM_COOLDOWN_SEC: float = 45.0
-const RADAR_INTERVAL: float = 0.10 # 10 FPS when player is near monitor
+const RADAR_INTERVAL: float = 0.125 # 8 FPS max when player is near monitor
 const RADAR_MAX_DIST_SQ: float = 81.0 # 9.0 m squared
 
 const INTERCOM_TARGETS: Dictionary = {
@@ -162,6 +162,14 @@ func _process(delta: float) -> void:
 		if _cached_entity != null and is_instance_valid(_cached_entity):
 			_delayed_entity_pos = _cached_entity.global_position
 			_delayed_entity_stalk = (_cached_entity.has_method("_get_state_name") and str(_cached_entity.call("_get_state_name")) == "STALK")
+
+	if _cached_player != null and is_instance_valid(_cached_player):
+		var cur_p: Vector3 = _cached_player.global_position
+		if not is_player_in_security_post(cur_p) or global_position.distance_squared_to(cur_p) > RADAR_MAX_DIST_SQ:
+			last_radar_updated = false
+			if radar_viewport != null and radar_viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+				radar_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			return
 
 	_radar_timer += delta
 	if _radar_timer >= RADAR_INTERVAL:

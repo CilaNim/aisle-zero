@@ -7,8 +7,8 @@ enum CameraBlockZone { LEFT_HALF = 0, LEFT_WIDE = 1, RIGHT_HALF = 2, CONTROLS_ON
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const DEFAULT_RELAY_URL: String = "wss://aisle-zero-relay.onrender.com/ws"
-const APP_VERSION: String = "5.7.1"
-const APP_VERSION_CODE: int = 5710
+const APP_VERSION: String = "5.7.2"
+const APP_VERSION_CODE: int = 5720
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -857,20 +857,28 @@ func set_graphics_quality(quality: GraphicsQuality, override_render_scale: bool 
 			settings["render_scale"] = 0.85
 			settings["gfx_render_scale"] = 0.75 if mob else 0.85
 	else:
+		# MOBILE_HIGH_60: crisp textures, normal maps & flashlight shadows with TBDR 60 FPS budget
 		settings["gfx_lighting_quality"] = 2
-		settings["gfx_shadows_mode"] = 2 if mob else 3
+		settings["gfx_shadows_mode"] = 1 if mob else 3
 		settings["gfx_shadow_resolution"] = 1024 if mob else 2048
 		settings["gfx_texture_quality"] = 2
 		settings["gfx_normal_wear_detail"] = true
-		settings["gfx_reflections_enabled"] = true
+		settings["gfx_reflections_enabled"] = not mob
 		settings["gfx_particles_level"] = 2 if mob else 3
-		settings["gfx_light_shafts"] = true
-		settings["gfx_glow_enabled"] = true
-		settings["gfx_crt_mode"] = 2
-		settings["gfx_view_distance"] = 55 if mob else 75
+		settings["gfx_light_shafts"] = not mob
+		settings["gfx_glow_enabled"] = not mob
+		settings["gfx_crt_mode"] = 1 if mob else 2
+		settings["gfx_view_distance"] = 36 if mob else 75
+		if mob:
+			settings["gfx_fps_limit"] = 60
+			settings["fps_limit"] = 60
+			mobile_fps_limit = 60
+			settings["gfx_vsync_mode"] = false
+			settings["vsync"] = false
+			dynamic_res_enabled = true
 		if override_render_scale:
-			settings["render_scale"] = 1.0
-			settings["gfx_render_scale"] = 0.90 if mob else 1.0
+			settings["render_scale"] = 0.78 if mob else 1.0
+			settings["gfx_render_scale"] = 0.78 if mob else 1.0
 	save_settings()
 
 
@@ -925,19 +933,24 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 	var sh_res: int = int(settings.get("gfx_shadow_resolution", 1024))
 	if sh_res != 512 and sh_res != 2048:
 		sh_res = 1024
+	if mobile_profile:
+		sh_res = mini(sh_res, 1024)
+		sh_mode = mini(sh_mode, 1)
 	var tex_q: int = clampi(int(settings.get("gfx_texture_quality", 1)), 0, 2)
 	var normal_detail: bool = bool(settings.get("gfx_normal_wear_detail", true))
-	var refl_on: bool = bool(settings.get("gfx_reflections_enabled", not mobile_profile))
+	var refl_on: bool = false if mobile_profile else bool(settings.get("gfx_reflections_enabled", true))
 	var part_lvl: int = clampi(int(settings.get("gfx_particles_level", 1 if mobile_profile else 2)), 0, 3)
-	var shafts_on: bool = bool(settings.get("gfx_light_shafts", not mobile_profile))
-	var glow_on: bool = bool(settings.get("gfx_glow_enabled", not mobile_profile))
+	var shafts_on: bool = false if mobile_profile else bool(settings.get("gfx_light_shafts", true))
+	var glow_on: bool = false if mobile_profile else bool(settings.get("gfx_glow_enabled", true))
 	var crt_mode: int = clampi(int(settings.get("gfx_crt_mode", 1 if mobile_profile else 2)), 0, 2)
-	if mobile_profile and crt_mode == 2 and not bool(settings.get("gfx_crt_user_override", false)):
-		crt_mode = 1
+	if mobile_profile:
+		crt_mode = mini(crt_mode, 1)
 	var view_d: float = clampf(float(settings.get("gfx_view_distance", 36 if mobile_profile else 75)), float(DeviceParityManager.FAIR_PLAY_LOCKS["camera_far_min"]), 90.0)
-	var r_scale: float = clampf(float(settings.get("gfx_render_scale", 0.78 if mobile_profile else 0.90)), 0.55, 1.00)
+	var r_scale: float = clampf(float(settings.get("gfx_render_scale", 0.78 if mobile_profile else 0.90)), 0.50 if mobile_profile else 0.55, 1.00)
 	var fps_cap: int = int(settings.get("gfx_fps_limit", 60))
-	var vsync_on: bool = bool(settings.get("gfx_vsync_mode", true))
+	if mobile_profile and fps_cap > 0 and fps_cap < 60:
+		fps_cap = 60
+	var vsync_on: bool = false if mobile_profile else bool(settings.get("gfx_vsync_mode", true))
 	Engine.max_fps = fps_cap
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync_on else DisplayServer.VSYNC_DISABLED)
@@ -946,9 +959,14 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 	var is_forward_plus: bool = (renderer == "forward_plus")
 	var vp: Viewport = get_viewport()
 	if vp != null:
-		r_scale = DeviceParityManager.get_capped_3d_scale(r_scale, vp.get_visible_rect().size, mobile_profile)
+		if mobile_profile:
+			var q_preset: int = clampi(int(settings.get("graphics_quality", 1)), 0, 2)
+			var mob_target: float = DeviceParityManager.get_mobile_target_3d_scale(q_preset, vp.get_visible_rect().size, 1.0)
+			r_scale = minf(mob_target, DeviceParityManager.get_capped_3d_scale(r_scale, vp.get_visible_rect().size, true))
+		else:
+			r_scale = DeviceParityManager.get_capped_3d_scale(r_scale, vp.get_visible_rect().size, false)
 		vp.scaling_3d_scale = r_scale
-		if is_forward_plus and r_scale < 0.99:
+		if is_forward_plus and r_scale < 0.99 and not mobile_profile:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 		else:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
@@ -960,7 +978,7 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 			vp.use_debanding = false
 			vp.use_hdr_2d = false
 
-	if sh_mode <= 1:
+	if mobile_profile or sh_mode <= 1:
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 	elif sh_mode == 2:
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
@@ -968,6 +986,7 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 
 	ORMTextureBaker.set_texture_quality(tex_q)
+	ProceduralMaterials.set_mobile_mode(mobile_profile)
 	ProceduralMaterials.set_normal_maps_enabled(normal_detail)
 	ProceduralMaterials.set_high_detail(normal_detail)
 	AudioManager.set_mobile_reverb_enabled(not (mobile_profile and l_qual == 0))
@@ -1012,6 +1031,8 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 				for sn: Node in probe_root.find_children("*LightCone*", "GeometryInstance3D", true, false):
 					(sn as GeometryInstance3D).visible = false
 		var caps: Array[int] = [0, 8, 16, 28]
+		if mobile_profile:
+			caps[3] = 24
 		var max_particles: int = caps[part_lvl]
 		for n: Node in get_tree().get_nodes_in_group("decor_particles"):
 			if n is GPUParticles3D:

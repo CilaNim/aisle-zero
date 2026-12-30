@@ -30,6 +30,7 @@ var _uv_mark_positions: Array[Vector3] = []
 var _dynamic_task_nodes: Array[Node3D] = []
 var _roving_locker_nodes: Array[Node3D] = []
 var _dynamic_reset_nodes: Array[Node] = []
+var _next_crate_id: int = 1
 
 var _wall_parts: Array[Dictionary] = []
 var _metal_prop_parts: Array[Dictionary] = []
@@ -156,9 +157,12 @@ func reset_shift_dynamic_props(new_shift_level: int, new_layout: Dictionary) -> 
 	_light_breakers.clear()
 	_uv_mark_positions.clear()
 
-	# Reset ScanningDesk cleanly to 5.0s ready state
+	# Reset ScanningDesk cleanly to IDLE / 5.0s ready state
+	_next_crate_id = 1
 	var desk: Node = get_node_or_null("ScanningDesk")
-	if desk != null and desk.has_method("cancel_scan"):
+	if desk != null and desk.has_method("reset_desk_hard"):
+		desk.call("reset_desk_hard")
+	elif desk != null and desk.has_method("cancel_scan"):
 		desk.call("cancel_scan")
 
 	var pre_wb: Dictionary = {}
@@ -180,7 +184,7 @@ func reset_shift_dynamic_props(new_shift_level: int, new_layout: Dictionary) -> 
 	for cn_new: Node in nav_region.get_children():
 		if not pre_nav.has(cn_new.get_instance_id()):
 			_dynamic_reset_nodes.append(cn_new)
-	if not active_obstacles.is_empty():
+	if not active_obstacles.is_empty() and not nav_region.is_baking():
 		nav_region.bake_navigation_mesh(true)
 	call_deferred("_push_dynamic_uv_marks")
 
@@ -529,6 +533,7 @@ func _build_aisles_and_racks() -> void:
 func _build_packing_bay() -> void:
 	var desk: ScanningDesk = ScanningDesk.new()
 	desk.name = "ScanningDesk"
+	desk.desk_id = 1
 	desk.position = Vector3(42.0, 0.0, 12.0)
 	desk.rotation = Vector3(0.0, -PI * 0.5, 0.0)
 	desk.scan_math_requested.connect(func(d: ScanningDesk, c: CargoCrate) -> void: scan_math_requested.emit(d, c))
@@ -905,6 +910,8 @@ func _build_crates() -> void:
 	for i: int in range(decoy_positions.size()):
 		var decoy: CargoCrate = CargoCrate.new()
 		decoy.name = "DecoyCrate_%d" % (i + 1)
+		decoy.crate_id = _next_crate_id
+		_next_crate_id += 1
 		decoy.position = decoy_positions[i] as Vector3
 		add_child(decoy)
 
@@ -944,6 +951,8 @@ func _build_v50_dynamic_tasks_and_breakers() -> void:
 			"box":
 				var c: CargoCrate = CargoCrate.new()
 				c.name = "Crate_%s" % tid
+				c.crate_id = _next_crate_id
+				_next_crate_id += 1
 				c.task_id = tid
 				c.crate_code = str(td.get("code", lbl))
 				c.stripe_material_name = str(td.get("stripe", "target_stripe_a"))

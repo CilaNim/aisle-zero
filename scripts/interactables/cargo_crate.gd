@@ -1,13 +1,19 @@
 class_name CargoCrate
 extends RigidBody3D
 
+enum CrateState { FREE, CARRIED, MOUNTED_ON_SCANNER, DELIVERED }
+
 const CRATE_SIZE: Vector3 = Vector3(0.55, 0.45, 0.55)
 const THROW_IMPULSE: float = 9.0
 const IMPACT_SPEED_THRESHOLD: float = 2.5
 
+@export var crate_id: int = 0
 @export var task_id: String = ""
 @export var crate_code: String = ""
 @export var stripe_material_name: String = ""
+
+var state: CrateState = CrateState.FREE
+var mounted_desk: Node = null
 
 var is_carried: bool = false
 var is_placed_on_desk: bool = false
@@ -15,6 +21,9 @@ var is_scanned: bool = false
 var is_delivered: bool = false
 var holder_peer_id: int = 0
 
+var _carrier_anchor: Node3D = null
+var _floor_y: float = 0.0
+var _snap_on_first_follow: bool = false
 var _armed_for_throw: bool = false
 var _last_impact_time: float = -10.0
 var _last_speed: float = 0.0
@@ -24,12 +33,14 @@ var _interact_shape: CollisionShape3D
 
 
 func _ready() -> void:
+	add_to_group("cargo_crates")
 	collision_layer = 8 | 16
 	collision_mask = 1 | 16
 	mass = 2.0
 	contact_monitor = true
 	max_contacts_reported = 4
 	continuous_cd = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	body_entered.connect(_on_body_entered)
 	_build_visuals()
 
@@ -83,13 +94,139 @@ func _build_visuals() -> void:
 	add_child(_interact_area)
 
 
-func _physics_process(_delta: float) -> void:
-	if not freeze:
+func _physics_process(delta: float) -> void:
+	if state == CrateState.CARRIED:
+		if _carrier_anchor != null and is_instance_valid(_carrier_anchor):
+			if _snap_on_first_follow:
+				_snap_on_first_follow = false
+				global_transform = _carrier_anchor.global_transform
+				reset_physics_interpolation()
+			else:
+				var alpha: float = clampf(1.0 - exp(-28.0 * delta), 0.0, 1.0)
+				global_transform = global_transform.interpolate_with(_carrier_anchor.global_transform, alpha)
+		return
+	if state == CrateState.FREE and not freeze:
+		if global_position.y < _floor_y + 0.15:
+			global_position = Vector3(global_position.x, _floor_y + 0.25, global_position.z)
+			linear_velocity = Vector3(linear_velocity.x, maxf(0.0, linear_velocity.y), linear_velocity.z)
+			reset_physics_interpolation()
 		_last_speed = linear_velocity.length()
 
 
+func set_crate_state(
+	new_state: CrateState,
+	carrier_anchor: Node3D = null,
+	desk: Node = null,
+	world_xform: Transform3D = Transform3D.IDENTITY
+) -> void:
+	state = new_state
+	_armed_for_throw = false
+	match new_state:
+		CrateState.FREE:
+			is_carried = false
+			is_placed_on_desk = false
+			is_delivered = false
+			mounted_desk = null
+			_carrier_anchor = null
+			holder_peer_id = 0
+			visible = true
+			freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+			freeze = false
+			collision_layer = 8 | 16
+			collision_mask = 1 | 16
+			if _physics_col != null:
+				_physics_col.disabled = false
+			if _interact_shape != null:
+				_interact_shape.disabled = false
+			if _interact_area != null:
+				_interact_area.collision_layer = 8
+			if world_xform != Transform3D.IDENTITY:
+				var clamped_xf: Transform3D = world_xform
+				clamped_xf.origin.y = maxf(clamped_xf.origin.y, _floor_y + 0.25)
+				global_transform = clamped_xf
+				reset_physics_interpolation()
+		CrateState.CARRIED:
+			is_carried = true
+			is_placed_on_desk = false
+			is_delivered = false
+			mounted_desk = null
+			_carrier_anchor = carrier_anchor
+			_snap_on_first_follow = true
+			visible = true
+			freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+			freeze = true
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+			collision_layer = 0
+			collision_mask = 0
+			if _physics_col != null:
+				_physics_col.disabled = true
+			if _interact_shape != null:
+				_interact_shape.disabled = true
+			if _interact_area != null:
+				_interact_area.collision_layer = 0
+			if carrier_anchor != null and is_instance_valid(carrier_anchor):
+				global_transform = carrier_anchor.global_transform
+			reset_physics_interpolation()
+		CrateState.MOUNTED_ON_SCANNER:
+			is_carried = false
+			is_placed_on_desk = true
+			is_delivered = false
+			holder_peer_id = 0
+			mounted_desk = desk
+			_carrier_anchor = null
+			visible = true
+			freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+			freeze = true
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+			collision_layer = 0
+			collision_mask = 0
+			if _physics_col != null:
+				_physics_col.disabled = true
+			if _interact_shape != null:
+				_interact_shape.disabled = true
+			if _interact_area != null:
+				_interact_area.collision_layer = 0
+			if world_xform != Transform3D.IDENTITY:
+				global_transform = world_xform
+			reset_physics_interpolation()
+		CrateState.DELIVERED:
+			is_carried = false
+			is_placed_on_desk = false
+			is_delivered = true
+			holder_peer_id = 0
+			mounted_desk = null
+			_carrier_anchor = null
+			visible = false
+			freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+			freeze = true
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+			collision_layer = 0
+			collision_mask = 0
+			if _physics_col != null:
+				_physics_col.disabled = true
+			if _interact_shape != null:
+				_interact_shape.disabled = true
+			if _interact_area != null:
+				_interact_area.collision_layer = 0
+
+
+func reset_for_shift(spawn_pos: Vector3) -> void:
+	is_scanned = false
+	is_delivered = false
+	holder_peer_id = 0
+	_last_speed = 0.0
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	set_crate_state(CrateState.FREE, null, null, Transform3D(Basis.IDENTITY, spawn_pos))
+
+
 func get_prompt_text(player: Node) -> String:
-	if is_carried or is_delivered or (is_placed_on_desk and not is_scanned):
+	if state == CrateState.MOUNTED_ON_SCANNER and mounted_desk != null and is_instance_valid(mounted_desk):
+		return str(mounted_desk.call("get_prompt_text", player))
+	if state == CrateState.CARRIED or state == CrateState.DELIVERED:
 		return ""
 	if player.has_method("is_carrying_crate") and bool(player.call("is_carrying_crate")):
 		return ""
@@ -103,7 +240,9 @@ func get_prompt_text(player: Node) -> String:
 
 
 func can_interact(player: Node) -> bool:
-	if is_carried or is_delivered or (is_placed_on_desk and not is_scanned) or holder_peer_id != 0:
+	if state == CrateState.MOUNTED_ON_SCANNER and mounted_desk != null and is_instance_valid(mounted_desk):
+		return bool(mounted_desk.call("can_interact", player))
+	if state != CrateState.FREE or holder_peer_id != 0:
 		return false
 	if player.has_method("is_carrying_crate") and bool(player.call("is_carrying_crate")):
 		return false
@@ -113,15 +252,18 @@ func can_interact(player: Node) -> bool:
 
 
 func interact(player: Node) -> void:
+	if state == CrateState.MOUNTED_ON_SCANNER and mounted_desk != null and is_instance_valid(mounted_desk):
+		mounted_desk.call("interact", player)
+		return
 	if not can_interact(player):
 		return
 	var pid: int = int(player.get("peer_id")) if player != null else 1
 	if NetworkManager.is_online():
 		if NetworkManager.is_authority():
-			if holder_peer_id == 0:
-				_rpc_sync_carried.rpc(true, pid)
+			if holder_peer_id == 0 and state == CrateState.FREE:
+				_rpc_sync_carried.rpc(true, pid, crate_id)
 		else:
-			_rpc_req_pickup.rpc_id(1)
+			_rpc_req_pickup.rpc_id(1, crate_id)
 		return
 	holder_peer_id = pid
 	if player.has_method("pick_up_crate"):
@@ -129,24 +271,30 @@ func interact(player: Node) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _rpc_req_pickup() -> void:
-	if not multiplayer.is_server() or holder_peer_id != 0 or is_delivered or (is_placed_on_desk and not is_scanned):
+func _rpc_req_pickup(req_crate_id: int = 0) -> void:
+	if not multiplayer.is_server():
+		return
+	if req_crate_id > 0 and req_crate_id != crate_id:
+		return
+	if holder_peer_id != 0 or state != CrateState.FREE:
 		return
 	var sender_id: int = multiplayer.get_remote_sender_id()
-	_rpc_sync_carried.rpc(true, sender_id)
+	_rpc_sync_carried.rpc(true, sender_id, crate_id)
 
 
 @rpc("authority", "call_local", "reliable")
-func _rpc_sync_carried(carried: bool, owner_pid: int) -> void:
+func _rpc_sync_carried(carried: bool, owner_pid: int, sync_crate_id: int = 0) -> void:
+	if sync_crate_id > 0 and sync_crate_id != crate_id:
+		return
 	holder_peer_id = owner_pid if carried else 0
 	if carried:
 		for p: Node in get_tree().get_nodes_in_group("player"):
 			if int(p.get("peer_id")) == owner_pid and p.has_method("pick_up_crate"):
 				p.call("pick_up_crate", self)
 				return
-		set_carried_state(true)
+		set_crate_state(CrateState.CARRIED, null, null)
 	else:
-		set_carried_state(false)
+		set_crate_state(CrateState.FREE, null, null)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -154,11 +302,6 @@ func _rpc_sync_drop(world_pos: Vector3) -> void:
 	if NetworkManager.is_online() and multiplayer.get_remote_sender_id() != 1 and multiplayer.get_remote_sender_id() != 0:
 		return
 	holder_peer_id = 0
-	var root_n: Node = get_tree().current_scene
-	if root_n != null and get_parent() != root_n:
-		if get_parent() != null:
-			get_parent().remove_child(self)
-		root_n.add_child(self)
 	drop_gentle(world_pos)
 
 
@@ -171,65 +314,42 @@ func interact_release(_player: Node) -> void:
 
 
 func set_carried_state(carried: bool) -> void:
-	is_carried = carried
-	freeze = carried
-	_armed_for_throw = false
-	if _physics_col != null:
-		_physics_col.disabled = carried
-	if _interact_shape != null:
-		_interact_shape.disabled = carried
 	if carried:
-		linear_velocity = Vector3.ZERO
-		angular_velocity = Vector3.ZERO
-		collision_layer = 0
-		collision_mask = 0
-		reset_physics_interpolation()
+		set_crate_state(CrateState.CARRIED, _carrier_anchor, null)
 	else:
-		collision_layer = 8 | 16
-		collision_mask = 1 | 16
+		set_crate_state(CrateState.FREE, null, null)
 
 
-func place_on_desk(target_transform: Transform3D) -> void:
-	is_carried = false
-	is_placed_on_desk = true
-	freeze = true
-	_armed_for_throw = false
-	global_transform = target_transform
-	reset_physics_interpolation()
-	linear_velocity = Vector3.ZERO
-	angular_velocity = Vector3.ZERO
-	if _physics_col != null:
-		_physics_col.disabled = true
-	if _interact_shape != null:
-		_interact_shape.disabled = true
+func place_on_desk(target_transform: Transform3D, desk: Node = null) -> void:
+	set_crate_state(CrateState.MOUNTED_ON_SCANNER, null, desk, target_transform)
 
 
 func drop_gentle(world_pos: Vector3) -> void:
 	holder_peer_id = 0
-	set_carried_state(false)
-	global_position = world_pos
-	reset_physics_interpolation()
+	var clamped_pos: Vector3 = Vector3(world_pos.x, maxf(world_pos.y, _floor_y + 0.25), world_pos.z)
+	set_crate_state(CrateState.FREE, null, null, Transform3D(Basis.IDENTITY, clamped_pos))
 	linear_velocity = Vector3(0.0, -0.5, 0.0)
+	angular_velocity = Vector3.ZERO
 	AudioManager.play_sfx_3d("crate_drop", global_position, 16.0, -6.0, randf_range(0.92, 1.08))
 	NoiseBus.emit_noise(global_position, 6.0, 30.0, "crate_drop")
 
 
 func throw_crate(world_pos: Vector3, direction: Vector3) -> void:
 	holder_peer_id = 0
-	set_carried_state(false)
-	global_position = world_pos
-	reset_physics_interpolation()
+	var clamped_pos: Vector3 = Vector3(world_pos.x, maxf(world_pos.y, _floor_y + 0.25), world_pos.z)
+	set_crate_state(CrateState.FREE, null, null, Transform3D(Basis.IDENTITY, clamped_pos))
 	var dir: Vector3 = direction.normalized()
 	if dir.length_squared() < 0.01:
 		dir = Vector3.FORWARD
 	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
 	apply_central_impulse(dir * (THROW_IMPULSE * mass))
 	_armed_for_throw = true
 	_last_speed = THROW_IMPULSE
 
 
 func _on_body_entered(_body: Node) -> void:
-	if freeze or is_carried:
+	if state != CrateState.FREE or freeze:
 		return
 	var now: float = Time.get_ticks_msec() / 1000.0
 	if now - _last_impact_time < 0.35:

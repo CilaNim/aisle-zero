@@ -3,9 +3,9 @@ extends Node
 
 const SAMPLE_WINDOW_SEC: float = 1.00
 const RING_SIZE: int = 90
-const MIN_SCALE_FLOOR: float = 0.55
-const STEP_DOWN: float = 0.05
-const STEP_UP: float = 0.05
+const MIN_SCALE_FLOOR: float = 0.50
+const STEP_DOWN: float = 0.04
+const STEP_UP: float = 0.04
 const MAX_LOD_THRESHOLD: float = 4.0
 const LOD_STEP_UP: float = 0.45
 const LOD_STEP_DOWN: float = 0.40

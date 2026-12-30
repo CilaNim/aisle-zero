@@ -16,7 +16,7 @@ const FAIR_PLAY_LOCKS: Dictionary = {
 	"flashlight_attenuation": 1.35,
 	"flashlight_energy": 3.85,
 	"net_replication_interval": 0.05,
-	"mobile_max_3d_short_side": 840.0,
+	"mobile_max_3d_short_side": 760.0,
 }
 
 var current_device_class: DeviceClass = DeviceClass.PC
@@ -54,8 +54,27 @@ static func damp_vec3(a: Vector3, b: Vector3, speed: float, delta: float) -> Vec
 	return a.lerp(b, 1.0 - exp(-speed * delta))
 
 
+static func get_mobile_target_3d_scale(quality_preset: int, vp_size: Vector2, user_mult: float = 1.0) -> float:
+	var short_side: float = minf(vp_size.x, vp_size.y)
+	if short_side <= 0.0:
+		short_side = 1080.0
+	var target_h: float = 660.0
+	var min_c: float = 0.52
+	var max_c: float = 0.85
+	if quality_preset <= 0:
+		target_h = 540.0
+		min_c = 0.45
+		max_c = 0.75
+	elif quality_preset >= 2:
+		target_h = 760.0
+		min_c = 0.58
+		max_c = 0.85
+	var raw: float = (target_h / short_side) * clampf(user_mult, 0.75, 1.15)
+	return clampf(raw, min_c, max_c)
+
+
 static func get_capped_3d_scale(requested_scale: float, vp_size: Vector2, is_mobile: bool) -> float:
-	var clamped: float = clampf(requested_scale, 0.55, 1.0)
+	var clamped: float = clampf(requested_scale, 0.50 if is_mobile else 0.55, 1.0)
 	if not is_mobile:
 		return clamped
 	var short_side: float = minf(vp_size.x, vp_size.y)
@@ -63,8 +82,8 @@ static func get_capped_3d_scale(requested_scale: float, vp_size: Vector2, is_mob
 		return clamped
 	var max_short: float = float(FAIR_PLAY_LOCKS["mobile_max_3d_short_side"])
 	if short_side * clamped > max_short:
-		clamped = maxf(0.55, max_short / short_side)
-	return clampf(clamped, 0.55, requested_scale if requested_scale > 0.55 else 0.55)
+		clamped = maxf(0.50, max_short / short_side)
+	return clampf(clamped, 0.50, maxf(0.50, requested_scale))
 
 
 static func get_normalized_touch_scale(vp_size: Vector2) -> float:
@@ -90,8 +109,8 @@ static func get_fair_play_preset(is_mobile: bool) -> Dictionary:
 		"render_scale": 0.78 if is_mobile else 0.90,
 		"gfx_fps_limit": 60,
 		"fps_limit": 60,
-		"gfx_vsync_mode": true,
-		"vsync": true,
+		"gfx_vsync_mode": not is_mobile,
+		"vsync": not is_mobile,
 		"dynamic_res_enabled": true,
 	}
 

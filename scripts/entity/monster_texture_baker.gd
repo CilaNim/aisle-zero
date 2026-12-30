@@ -29,10 +29,23 @@ static var _horror_stage: float = 0.0
 static var bake_count: int = 0
 
 
+static func get_hero_texture_size_for_quality(is_mobile: bool, quality: int) -> int:
+	if not is_mobile:
+		return 1024
+	return 768 if quality >= 2 else 512
+
+
 static func get_hero_texture_size() -> int:
-	if OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile"):
-		return 512
-	return 1024
+	var is_mob: bool = OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile")
+	var q: int = 1
+	var ml: MainLoop = Engine.get_main_loop()
+	if ml is SceneTree:
+		var gm: Node = (ml as SceneTree).root.get_node_or_null("GameManager")
+		if gm != null:
+			var s_v: Variant = gm.get("settings")
+			if s_v is Dictionary:
+				q = int((s_v as Dictionary).get("graphics_quality", 1))
+	return get_hero_texture_size_for_quality(is_mob, q)
 
 
 static func get_expected_cache_keys() -> Array[String]:

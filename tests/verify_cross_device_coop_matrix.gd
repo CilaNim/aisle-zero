@@ -285,14 +285,18 @@ func _scenario_2_phone_host_fps_desk_voice() -> void:
 	_check(mid_prog > 0.1 and mid_prog < 0.9, "S2: ScanningDesk progress advances smoothly", "prog=%.2f" % mid_prog)
 	desk.call("cancel_scan")
 	_check(not bool(desk.get("_is_scanning_now")) and float(desk.get("_scan_progress")) == 0.0, "S2: ScanningDesk early cancel resets cleanly")
+	# Re-mount crate after hard cancel (new FSM clears mounted_crate on cancel)
+	crate.call("place_on_desk", desk.global_transform, desk)
+	desk.set("_placed_crate", crate)
 	desk.call("start_laser_scan")
 	desk.call("_process", sdur + 0.1)
+	desk.call("on_math_solved")
 	_check(bool(crate.get("is_scanned")) and not bool(desk.get("_is_scanning_now")), "S2: ScanningDesk completes scan and marks crate scanned")
 	_check(
-		desk.has_method("_rpc_sync_place_crate")
-		and desk.has_method("_rpc_sync_start_scan")
-		and desk.has_method("_rpc_sync_cancel_scan")
-		and desk.has_method("_rpc_sync_complete_scan"),
+		desk.has_method("_rpc_sync_mount_and_scan")
+		and desk.has_method("_rpc_sync_cancel_scan_return")
+		and desk.has_method("_rpc_sync_confirm_scanned")
+		and desk.has_method("_rpc_sync_pickup_scanned"),
 		"S2: ScanningDesk exposes multiplayer sync RPCs"
 	)
 	var recv_script: GDScript = load("res://scripts/interactables/cargo_receiver.gd") as GDScript

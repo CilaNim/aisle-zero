@@ -54,6 +54,8 @@ var _joystick_pos: Vector2 = Vector2.ZERO
 var _look_touch_idx: int = -1
 var _button_touch_indices: Dictionary = {}
 var _blocked_zone_touch_indices: Dictionary = {}
+var _action_btn_touch_idx: int = -1
+var _last_action_touch_ms: int = -1000
 
 var _flash_holding: bool = false
 var _flash_hold_timer: float = 0.0
@@ -264,6 +266,8 @@ func _wire_buttons() -> void:
 	)
 
 	action_btn.button_down.connect(func() -> void:
+		if _action_btn_touch_idx != -1 or (Time.get_ticks_msec() - _last_action_touch_ms) < 350:
+			return
 		hold_interact = true
 		if _player != null:
 			if _player.has_method("trigger_mobile_interact_press"):
@@ -272,6 +276,8 @@ func _wire_buttons() -> void:
 				_player.call("set_mobile_hold_interact", true)
 	)
 	action_btn.button_up.connect(func() -> void:
+		if _action_btn_touch_idx != -1 or (Time.get_ticks_msec() - _last_action_touch_ms) < 350:
+			return
 		hold_interact = false
 		if _player != null and _player.has_method("set_mobile_hold_interact"):
 			_player.call("set_mobile_hold_interact", false)
@@ -634,10 +640,21 @@ func _input(event: InputEvent) -> void:
 				if vp != null:
 					vp.set_input_as_handled()
 				return
-			# 2. On-screen buttons
+			# 2. On-screen buttons (strictly deduplicated touch-first path for ActionBtn)
 			var hit_btn: Button = _get_button_at_point(st.position)
 			if hit_btn != null:
 				_button_touch_indices[st.index] = hit_btn
+				if hit_btn == action_btn and _action_btn_touch_idx == -1:
+					_action_btn_touch_idx = st.index
+					_last_action_touch_ms = Time.get_ticks_msec()
+					hold_interact = true
+					if _player != null:
+						if _player.has_method("trigger_mobile_interact_press"):
+							_player.call("trigger_mobile_interact_press")
+						if _player.has_method("set_mobile_hold_interact"):
+							_player.call("set_mobile_hold_interact", true)
+					if vp != null:
+						vp.set_input_as_handled()
 				return
 			# 3. Entire blocked camera zone (blacklisted by finger ID — can NEVER spin camera even if dragged out)
 			if is_point_in_blocked_camera_zone(st.position):
@@ -658,6 +675,14 @@ func _input(event: InputEvent) -> void:
 					vp.set_input_as_handled()
 			elif _button_touch_indices.has(st.index):
 				_button_touch_indices.erase(st.index)
+				if st.index == _action_btn_touch_idx:
+					_action_btn_touch_idx = -1
+					_last_action_touch_ms = Time.get_ticks_msec()
+					hold_interact = false
+					if _player != null and _player.has_method("set_mobile_hold_interact"):
+						_player.call("set_mobile_hold_interact", false)
+					if vp != null:
+						vp.set_input_as_handled()
 			elif _blocked_zone_touch_indices.has(st.index):
 				_blocked_zone_touch_indices.erase(st.index)
 				if vp != null:
@@ -837,6 +862,7 @@ func set_spectator_mode(info: Dictionary) -> void:
 func reset_all_touches() -> void:
 	_joystick_touch_idx = -1
 	_look_touch_idx = -1
+	_action_btn_touch_idx = -1
 	_button_touch_indices.clear()
 	_blocked_zone_touch_indices.clear()
 	_flash_holding = false

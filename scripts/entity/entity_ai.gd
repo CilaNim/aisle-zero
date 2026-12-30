@@ -1205,7 +1205,7 @@ func _set_nav_target(pos: Vector3) -> void:
 	if _nav_recalc_cooldown > 0.0 and flat_pos.distance_squared_to(_last_nav_target) < 2.25:
 		return
 	_last_nav_target = flat_pos
-	_nav_recalc_cooldown = 0.22
+	_nav_recalc_cooldown = 0.25 if (GameManager != null and GameManager.is_mobile_ui()) else 0.22
 	nav_agent.target_position = flat_pos
 
 

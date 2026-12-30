@@ -417,7 +417,7 @@ func _process(delta: float) -> void:
 			var avg_ms: float = (_fps_accum_sec * 1000.0) / maxf(1.0, float(_fps_accum_frames))
 			_fps_accum_frames = 0
 			_fps_accum_sec = 0.0
-			fps_label.modulate = Color("#5fd987") if fps_int >= 50 else (Color("#f5c256") if fps_int >= 30 else Color("#ff5252"))
+			fps_label.modulate = Color("#5fd987") if fps_int >= 55 else (Color("#f5c256") if fps_int >= 40 else Color("#ff5252"))
 			var vp_cur: Viewport = get_viewport()
 			var sc: float = vp_cur.scaling_3d_scale if vp_cur != null else 1.0
 			var next_fps_str: String = "FPS: %d | %.1f ms" % [fps_int, avg_ms]

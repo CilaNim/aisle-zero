@@ -140,8 +140,8 @@ func _run_all() -> void:
 	gm.set("launch_cutscene_played_this_run", true)
 
 	# 1. Version & Engine Physics Parity
-	_check(str(gm.get("APP_VERSION")) == "5.7.1", "GameManager APP_VERSION == 5.7.1", str(gm.get("APP_VERSION")))
-	_check(int(gm.get("APP_VERSION_CODE")) == 5710, "GameManager APP_VERSION_CODE == 5710", str(gm.get("APP_VERSION_CODE")))
+	_check(str(gm.get("APP_VERSION")) == "5.7.2", "GameManager APP_VERSION == 5.7.2", str(gm.get("APP_VERSION")))
+	_check(int(gm.get("APP_VERSION_CODE")) == 5720, "GameManager APP_VERSION_CODE == 5720", str(gm.get("APP_VERSION_CODE")))
 	_check(int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 0)) == 60, "project.godot 60 Hz physics ticks")
 	_check(int(ProjectSettings.get_setting("physics/common/max_physics_steps_per_frame", 0)) == 4, "project.godot max_physics_steps_per_frame == 4")
 	_check(bool(ProjectSettings.get_setting("physics/common/physics_interpolation", false)), "project.godot physics_interpolation == true")

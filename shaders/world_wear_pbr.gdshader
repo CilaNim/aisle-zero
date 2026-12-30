@@ -17,6 +17,7 @@ uniform float wear_strength : hint_range(0.0, 1.0) = 0.18;
 uniform float decay_level : hint_range(0.0, 1.0) = 0.0;
 uniform float bio_residue_strength : hint_range(0.0, 1.0) = 0.0;
 uniform bool high_detail = true;
+uniform bool mobile_mode = false;
 
 varying vec2 v_world_uv;
 varying float v_is_floor;
@@ -130,6 +131,11 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = mix(0.46, 0.78, 1.0 - rough);
-	AO = contact_ao;
-	AO_LIGHT_AFFECT = 0.42;
+	if (mobile_mode) {
+		AO = 1.0;
+		AO_LIGHT_AFFECT = 0.0;
+	} else {
+		AO = contact_ao;
+		AO_LIGHT_AFFECT = 0.42;
+	}
 }

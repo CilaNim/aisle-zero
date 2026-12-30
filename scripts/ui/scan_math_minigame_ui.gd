@@ -33,8 +33,14 @@ func _ready() -> void:
 	_apply_styles()
 	GameManager.apply_mobile_touch_sizing(self)
 	LocalizationManager.language_changed.connect(func(_loc: String) -> void: refresh_texts())
+	GameManager.state_changed.connect(_on_game_state_changed)
 	close_btn.pressed.connect(close_minigame)
 	refresh_texts()
+
+
+func _on_game_state_changed(new_state: GameManager.GameState) -> void:
+	if new_state == GameManager.GameState.JUMPSCARE or new_state == GameManager.GameState.GAME_OVER or new_state == GameManager.GameState.VICTORY or new_state == GameManager.GameState.MENU:
+		force_close_on_death()
 
 
 func _build_keypad() -> void:
@@ -95,6 +101,18 @@ func close_minigame() -> void:
 	_typed = ""
 	if GameManager.current_state == GameManager.GameState.MINIGAME:
 		GameManager.set_state(GameManager.GameState.PLAYING)
+
+
+func close_minigame_for_desk(desk: ScanningDesk) -> void:
+	if visible and _active_desk == desk:
+		close_minigame()
+
+
+func force_close_on_death() -> void:
+	visible = false
+	_active_desk = null
+	_active_crate = null
+	_typed = ""
 
 
 func _generate_level(lvl: int) -> void:

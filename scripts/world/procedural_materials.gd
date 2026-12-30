@@ -7,6 +7,7 @@ static var _world_pbr_mats: Array[ShaderMaterial] = []
 static var _biomech_mats: Array[ShaderMaterial] = []
 static var _normal_maps_enabled: bool = true
 static var _high_detail_enabled: bool = true
+static var _mobile_mode: bool = false
 static var _current_decay: float = 0.0
 static var _current_bio_residue: float = 0.0
 static var _light_shaft_shader: Shader = null
@@ -58,6 +59,19 @@ static func set_high_detail(enabled: bool) -> void:
 	for sm: ShaderMaterial in _world_pbr_mats:
 		if sm != null:
 			sm.set_shader_parameter("high_detail", enabled)
+
+
+static func set_mobile_mode(enabled: bool) -> void:
+	_mobile_mode = enabled
+	for sm: ShaderMaterial in _world_pbr_mats:
+		if sm != null:
+			sm.set_shader_parameter("mobile_mode", enabled)
+	for mat: StandardMaterial3D in _normal_map_mats:
+		if mat != null and enabled:
+			mat.ao_enabled = false
+			mat.rim_enabled = false
+			mat.clearcoat_enabled = false
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 static func set_normal_maps_enabled(enabled: bool) -> void:
@@ -170,6 +184,7 @@ static func _make_world_pbr(
 	sm.set_shader_parameter("decay_level", _current_decay)
 	sm.set_shader_parameter("bio_residue_strength", _current_bio_residue)
 	sm.set_shader_parameter("high_detail", _high_detail_enabled)
+	sm.set_shader_parameter("mobile_mode", _mobile_mode)
 	_world_pbr_mats.append(sm)
 	return sm
 
