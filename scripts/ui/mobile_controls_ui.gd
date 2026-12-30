@@ -721,7 +721,8 @@ func simulate_joystick_vector(vec: Vector2) -> void:
 
 
 func simulate_look_delta(delta_px: Vector2) -> void:
-	var scaled: Vector2 = delta_px * GameManager.touch_sensitivity
+	var norm_scale: float = DeviceParityManager.get_normalized_touch_scale(get_viewport_rect().size)
+	var scaled: Vector2 = delta_px * GameManager.touch_sensitivity * norm_scale
 	if _spectator_active:
 		if _spectator != null and _spectator.has_method("apply_mobile_look_delta"):
 			_spectator.call("apply_mobile_look_delta", scaled)

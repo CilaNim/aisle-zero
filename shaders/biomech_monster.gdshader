@@ -11,8 +11,8 @@ uniform float tissue_bias : hint_range(0.0, 1.0) = 0.0;
 uniform float pulse_energy : hint_range(0.0, 4.0) = 0.22;
 uniform float horror_stage : hint_range(0.0, 1.0) = 0.0;
 uniform int surface_part = 0;
-uniform sampler2D orm_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D orm_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 rim_color : source_color = vec4(0.36, 0.46, 0.60, 1.0);
 uniform float rim_strength : hint_range(0.0, 2.0) = 0.48;
 

@@ -1,15 +1,16 @@
 class_name MobilePerfGovernor
 extends Node
 
-const SAMPLE_WINDOW_SEC: float = 1.50
+const SAMPLE_WINDOW_SEC: float = 1.00
 const RING_SIZE: int = 90
-const MIN_SCALE_FLOOR: float = 0.50
+const MIN_SCALE_FLOOR: float = 0.55
 const STEP_DOWN: float = 0.05
-const STEP_UP: float = 0.03
-const MAX_LOD_THRESHOLD: float = 4.5
+const STEP_UP: float = 0.05
+const MAX_LOD_THRESHOLD: float = 4.0
 const LOD_STEP_UP: float = 0.45
 const LOD_STEP_DOWN: float = 0.40
 const MIN_PARTICLE_RATIO: float = 0.40
+const RECOVER_HYSTERESIS_SEC: float = 5.0
 
 var dynamic_res_enabled: bool = true
 var target_fps: int = 60
@@ -25,6 +26,7 @@ var _sample_sort: PackedFloat32Array = PackedFloat32Array()
 var _ring_idx: int = 0
 var _ring_count: int = 0
 var _accum_time: float = 0.0
+var _cool_time: float = 0.0
 var _cool_windows: int = 0
 
 
@@ -52,6 +54,7 @@ func configure(target: int, base: float, enabled: bool) -> void:
 	_ring_idx = 0
 	_ring_count = 0
 	_accum_time = 0.0
+	_cool_time = 0.0
 	_cool_windows = 0
 	_apply_to_engine()
 
@@ -83,42 +86,47 @@ func _apply_to_engine() -> void:
 				(n as GPUParticles3D).amount_ratio = current_particle_ratio
 
 
-func evaluate_frame_time_ms(avg_ms: float, p95_ms: float = -1.0) -> float:
+func evaluate_frame_time_ms(avg_ms: float, p95_ms: float = -1.0, window_sec: float = SAMPLE_WINDOW_SEC) -> float:
 	if not dynamic_res_enabled:
 		return current_scale
 	var eff_p95: float = avg_ms if p95_ms < 0.0 else p95_ms
 	var budget_ms: float = 1000.0 / float(maxi(30, target_fps))
-	var s1_thresh: float = budget_ms * 1.11
-	var s2_thresh: float = budget_ms * 1.20
-	var recover_thresh: float = budget_ms * 0.83
+	var s1_thresh: float = budget_ms / 0.90  # < target_fps * 0.90
+	var s2_thresh: float = budget_ms / 0.83
+	var recover_thresh: float = budget_ms / 0.98  # > target_fps * 0.98
 	var changed: bool = false
 
 	if avg_ms > s1_thresh or eff_p95 > budget_ms * 1.25:
 		_cool_windows = 0
+		_cool_time = 0.0
 		if current_scale > min_scale + 0.005:
-			# Stage 1: lower 3D render scale while keeping 2D UI crisp at 100%
+			# Stage 1: lower 3D render scale by 0.05 down to 0.55 while keeping 2D UI 100% native
 			current_scale = maxf(min_scale, current_scale - STEP_DOWN)
 			current_stage = 1
 			changed = true
 		elif avg_ms > s2_thresh or eff_p95 > budget_ms * 1.30:
-			# Stage 2: sustained thermal throttling — aggressive LOD & particle ratio drop
+			# Stage 2: sustained overload — raise mesh_lod_threshold up to 4.0 & trim particles
 			current_lod_threshold = minf(MAX_LOD_THRESHOLD, current_lod_threshold + LOD_STEP_UP)
 			current_particle_ratio = maxf(MIN_PARTICLE_RATIO, current_particle_ratio - 0.20)
 			current_stage = 2
 			changed = true
 	elif avg_ms < recover_thresh:
 		_cool_windows += 1
-		if current_lod_threshold > 1.005 or current_particle_ratio < 0.995:
-			current_lod_threshold = maxf(1.0, current_lod_threshold - LOD_STEP_DOWN)
-			current_particle_ratio = minf(1.0, current_particle_ratio + 0.20)
-			current_stage = 1 if current_scale < base_scale - 0.005 else 0
-			changed = true
-		elif current_scale < base_scale - 0.005 and (_cool_windows >= 1):
-			current_scale = minf(base_scale, current_scale + STEP_UP)
-			current_stage = 0 if current_scale >= base_scale - 0.005 else 1
-			changed = true
+		_cool_time += maxf(0.0, window_sec)
+		if _cool_time >= RECOVER_HYSTERESIS_SEC:
+			_cool_time = 0.0
+			if current_lod_threshold > 1.005 or current_particle_ratio < 0.995:
+				current_lod_threshold = maxf(1.0, current_lod_threshold - LOD_STEP_DOWN)
+				current_particle_ratio = minf(1.0, current_particle_ratio + 0.20)
+				current_stage = 1 if current_scale < base_scale - 0.005 else 0
+				changed = true
+			elif current_scale < base_scale - 0.005:
+				current_scale = minf(base_scale, current_scale + STEP_UP)
+				current_stage = 0 if current_scale >= base_scale - 0.005 else 1
+				changed = true
 	else:
 		_cool_windows = 0
+		_cool_time = 0.0
 
 	if changed:
 		_apply_to_engine()
@@ -140,6 +148,7 @@ func _process(delta: float) -> void:
 		_ring_count += 1
 	_accum_time += delta
 	if _accum_time >= SAMPLE_WINDOW_SEC and _ring_count > 0:
+		var win_sec: float = _accum_time
 		_accum_time = 0.0
 		var sum: float = 0.0
 		for i: int in range(_ring_count):
@@ -157,4 +166,4 @@ func _process(delta: float) -> void:
 				hi_1 = sv
 			elif sv > hi_2:
 				hi_2 = sv
-		evaluate_frame_time_ms(avg_ms, hi_2)
+		evaluate_frame_time_ms(avg_ms, hi_2, win_sec)

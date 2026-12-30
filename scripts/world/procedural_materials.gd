@@ -73,6 +73,7 @@ static func set_entity_pulse_energy(energy: float) -> void:
 	for sm: ShaderMaterial in _biomech_mats:
 		if sm != null:
 			sm.set_shader_parameter("pulse_energy", clamped)
+	MonsterTextureBaker.set_pulse_energy(clamped)
 
 
 static func set_entity_horror_stage(stage: float) -> void:
@@ -80,6 +81,7 @@ static func set_entity_horror_stage(stage: float) -> void:
 	for sm: ShaderMaterial in _biomech_mats:
 		if sm != null:
 			sm.set_shader_parameter("horror_stage", clamped)
+	MonsterTextureBaker.set_horror_stage(clamped)
 
 
 static func refresh_orm_textures() -> void:
@@ -125,7 +127,7 @@ static func get_material(mat_name: String) -> Material:
 		return _cache[canonical] as Material
 
 	var mat: Material = _build_material(canonical)
-	if mat is StandardMaterial3D:
+	if mat is StandardMaterial3D and not canonical.begins_with("entity_"):
 		var std: StandardMaterial3D = mat as StandardMaterial3D
 		if std.normal_texture != null:
 			_normal_map_mats.append(std)
@@ -268,15 +270,17 @@ static func _build_material(mat_name: String) -> Material:
 		"locker_metal":
 			return _make_world_pbr(mat_name, Color("#2b3634"), 0.56, 0.58, 0.44, 0.44, 0.0, 0.0, 0.60, 0.70, Color(0.22, 0.15, 0.10, 1.0), 0.22, "industrial_metal")
 		"entity_biomech_carapace":
-			return _make_biomech(mat_name, 0.0, 0.52, 0)
+			return MonsterTextureBaker.get_material("mat_unit_armor")
 		"entity_wet_tissue":
-			return _make_biomech(mat_name, 0.85, 0.36, 1)
+			return MonsterTextureBaker.get_material("mat_unit_biomech")
 		"entity_face_mask":
-			return _make_biomech(mat_name, 0.08, 0.42, 2)
+			return MonsterTextureBaker.get_material("mat_unit_bone")
 		"entity_chrome_piston":
-			return _make_biomech(mat_name, 0.0, 0.65, 3)
+			return MonsterTextureBaker.get_material("mat_unit_hydraulics")
 		"entity_face_lens":
-			return _make_biomech(mat_name, 0.0, 0.82, 4)
+			return MonsterTextureBaker.get_material("mat_unit_optics_glass")
+		"entity_eye":
+			return MonsterTextureBaker.get_material("mat_unit_optics_glow")
 
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.resource_name = mat_name
@@ -362,12 +366,6 @@ static func _build_material(mat_name: String) -> Material:
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mat.disable_receive_shadows = true
 			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		"entity_eye":
-			mat.albedo_color = Color("#ff1e1e")
-			mat.emission_enabled = true
-			mat.emission = Color("#ff1010")
-			mat.emission_energy_multiplier = 6.2
-			mat.roughness = 0.1
 		_:
 			mat.albedo_color = Color("#555a64")
 			mat.roughness = 0.8

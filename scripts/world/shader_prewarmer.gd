@@ -61,12 +61,10 @@ func _mount_prewarm_rig() -> void:
 	var quad_mesh: BoxMesh = BoxMesh.new()
 	quad_mesh.size = Vector3(0.08, 0.08, 0.08)
 
-	# Prebake all 4 ORM+NormalMap pairs and warm all world PBR + 5 UNIT-00 surface_part materials
+	# Prebake all 4 ORM+NormalMap pairs + Hero UNIT-00 PBR materials and warm all world PBR materials
 	ORMTextureBaker.prebake_all()
 	var mat_names: Array[String] = [
 		"concrete_floor", "concrete_wall", "rack_beam_orange_rust", "wood_pallet",
-		"entity_biomech_carapace", "entity_wet_tissue",
-		"entity_face_mask", "entity_chrome_piston", "entity_face_lens",
 	]
 	for i: int in range(mat_names.size()):
 		var mi: MeshInstance3D = MeshInstance3D.new()
@@ -75,6 +73,14 @@ func _mount_prewarm_rig() -> void:
 		mi.material_override = ProceduralMaterials.get_material(mat_names[i])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_prewarm_rig.add_child(mi)
+	var hero_mats: Array[StandardMaterial3D] = MonsterTextureBaker.get_all_hero_materials()
+	for hi: int in range(hero_mats.size()):
+		var hmi: MeshInstance3D = MeshInstance3D.new()
+		hmi.mesh = quad_mesh
+		hmi.position = Vector3(-0.36 + float(hi) * 0.12, 0.14, -1.6)
+		hmi.material_override = hero_mats[hi]
+		hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_prewarm_rig.add_child(hmi)
 
 	var shaft_mi: MeshInstance3D = MeshInstance3D.new()
 	shaft_mi.mesh = quad_mesh

@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="AISLE ZERO"
-config/version="5.6.0"
+config/version="5.7.0"
 run/main_scene="res://scenes/cutscene/engine_intro_cutscene.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://assets/branding/aisle_zero_icon.png"
@@ -26,6 +26,7 @@ boot_splash/image=""
 [autoload]
 
 LocalizationManager="*res://scripts/autoload/localization_manager.gd"
+DeviceParityManager="*res://scripts/autoload/device_parity_manager.gd"
 NetworkManager="*res://scripts/autoload/network_manager.gd"
 NoiseBus="*res://scripts/autoload/noise_bus.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
@@ -189,6 +190,7 @@ driver/output_latency=45
 
 [physics]
 
+common/physics_ticks_per_second=60
 common/physics_interpolation=true
 common/max_physics_steps_per_frame=4
 3d/physics_engine="Jolt Physics"
@@ -198,6 +200,7 @@ common/max_physics_steps_per_frame=4
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=2
 rendering_device/pipeline_cache/enable=true
 rendering_device/vsync/swapchain_image_count=3
 occlusion_culling/use_occlusion_culling=true

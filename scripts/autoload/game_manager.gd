@@ -7,8 +7,8 @@ enum CameraBlockZone { LEFT_HALF = 0, LEFT_WIDE = 1, RIGHT_HALF = 2, CONTROLS_ON
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const DEFAULT_RELAY_URL: String = "wss://aisle-zero-relay.onrender.com/ws"
-const APP_VERSION: String = "5.6.0"
-const APP_VERSION_CODE: int = 5600
+const APP_VERSION: String = "5.7.0"
+const APP_VERSION_CODE: int = 5700
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -454,12 +454,15 @@ func load_settings() -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	var err: Error = cfg.load(SETTINGS_PATH)
 	if err != OK:
-		if is_mobile_platform():
-			first_launch_mobile_init = true
-			settings["graphics_quality"] = 1
-			settings["render_scale"] = 0.75
-			settings["fps_limit"] = 60
-			mobile_fps_limit = 60
+		var mob_init: bool = is_mobile_platform()
+		first_launch_mobile_init = mob_init
+		var parity_init: Dictionary = DeviceParityManager.get_fair_play_preset(mob_init)
+		for pk: Variant in parity_init.keys():
+			if str(pk) == "dynamic_res_enabled":
+				dynamic_res_enabled = bool(parity_init[pk])
+			else:
+				settings[str(pk)] = parity_init[pk]
+		mobile_fps_limit = int(parity_init.get("gfx_fps_limit", 60))
 	else:
 		settings["volume"] = clampf(float(cfg.get_value("settings", "volume", 0.85)), 0.0, 1.0)
 		settings["sensitivity"] = clampf(float(cfg.get_value("settings", "sensitivity", 0.0022)), 0.0008, 0.006)
@@ -809,7 +812,7 @@ func set_graphics_quality(quality: GraphicsQuality, override_render_scale: bool 
 		settings["gfx_light_shafts"] = false
 		settings["gfx_glow_enabled"] = false
 		settings["gfx_crt_mode"] = 1 if mob else 1
-		settings["gfx_view_distance"] = 26 if mob else 36
+		settings["gfx_view_distance"] = 36
 		if override_render_scale:
 			settings["render_scale"] = 0.75
 			settings["gfx_render_scale"] = 0.60 if mob else 0.75
@@ -846,13 +849,21 @@ func set_graphics_quality(quality: GraphicsQuality, override_render_scale: bool 
 	save_settings()
 
 
-func auto_configure_graphics_for_device() -> void:
-	set_graphics_quality(GraphicsQuality.MEDIUM, true)
-	settings["dynamic_res_enabled"] = is_mobile_ui()
-	settings["gfx_fps_limit"] = 60
-	settings["gfx_vsync_mode"] = true
-	dynamic_res_enabled = is_mobile_ui()
+func apply_fair_play_preset() -> void:
+	var preset: Dictionary = DeviceParityManager.get_fair_play_preset(is_mobile_ui())
+	for pk: Variant in preset.keys():
+		var k: String = str(pk)
+		if k == "dynamic_res_enabled":
+			dynamic_res_enabled = bool(preset[pk])
+		else:
+			settings[k] = preset[pk]
+	mobile_fps_limit = int(preset.get("gfx_fps_limit", 60))
 	save_settings()
+	apply_custom_graphics()
+
+
+func auto_configure_graphics_for_device() -> void:
+	apply_fair_play_preset()
 
 
 func apply_max_fps_turbo_preset() -> void:
@@ -869,7 +880,7 @@ func apply_max_fps_turbo_preset() -> void:
 	settings["gfx_glow_enabled"] = false
 	settings["gfx_crt_mode"] = 0
 	settings["gfx_crt_user_override"] = true
-	settings["gfx_view_distance"] = 26
+	settings["gfx_view_distance"] = 36
 	settings["gfx_render_scale"] = 0.65
 	settings["render_scale"] = 0.65
 	settings["gfx_vsync_mode"] = false
@@ -898,8 +909,8 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 	var crt_mode: int = clampi(int(settings.get("gfx_crt_mode", 1 if mobile_profile else 2)), 0, 2)
 	if mobile_profile and crt_mode == 2 and not bool(settings.get("gfx_crt_user_override", false)):
 		crt_mode = 1
-	var view_d: float = clampf(float(settings.get("gfx_view_distance", 36 if mobile_profile else 75)), 22.0, 90.0)
-	var r_scale: float = clampf(float(settings.get("gfx_render_scale", 0.75 if mobile_profile else 0.90)), 0.50, 1.00)
+	var view_d: float = clampf(float(settings.get("gfx_view_distance", 36 if mobile_profile else 75)), float(DeviceParityManager.FAIR_PLAY_LOCKS["camera_far_min"]), 90.0)
+	var r_scale: float = clampf(float(settings.get("gfx_render_scale", 0.78 if mobile_profile else 0.90)), 0.55, 1.00)
 	var fps_cap: int = int(settings.get("gfx_fps_limit", 60))
 	var vsync_on: bool = bool(settings.get("gfx_vsync_mode", true))
 	Engine.max_fps = fps_cap
@@ -910,11 +921,7 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 	var is_forward_plus: bool = (renderer == "forward_plus")
 	var vp: Viewport = get_viewport()
 	if vp != null:
-		if mobile_profile:
-			var vsz: Vector2 = vp.get_visible_rect().size
-			var px_area: float = vsz.x * vsz.y
-			if px_area > 1500000.0:
-				r_scale = minf(r_scale, clampf(sqrt(1440000.0 / px_area), 0.55, 1.0))
+		r_scale = DeviceParityManager.get_capped_3d_scale(r_scale, vp.get_visible_rect().size, mobile_profile)
 		vp.scaling_3d_scale = r_scale
 		if is_forward_plus and r_scale < 0.99:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
@@ -990,10 +997,13 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 		for pn: Node in get_tree().get_nodes_in_group("player"):
 			var cam: Camera3D = pn.find_child("Camera3D", true, false) as Camera3D
 			if cam != null:
-				cam.far = view_d
+				cam.far = maxf(view_d, float(DeviceParityManager.FAIR_PLAY_LOCKS["camera_far_min"]))
 			var fl: SpotLight3D = pn.find_child("SpotLight3D", true, false) as SpotLight3D
 			if fl != null:
 				fl.shadow_enabled = sh_mode >= 1
+		DeviceParityManager.apply_fair_parity_locks(probe_root, world_env)
+		var gov_target: int = fps_cap if fps_cap > 0 else 60
+		get_tree().call_group("mobile_perf_governor", "configure", gov_target, r_scale, dynamic_res_enabled)
 	graphics_settings_applied.emit(clampi(l_qual, 0, 2) as GraphicsQuality)
 
 
@@ -1070,14 +1080,10 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 
 func apply_display_settings() -> void:
 	var mobile_profile: bool = is_mobile_ui()
-	var r_scale: float = clampf(float(settings.get("gfx_render_scale", settings.get("render_scale", 0.75 if mobile_profile else 0.90))), 0.50, 1.0)
+	var r_scale: float = clampf(float(settings.get("gfx_render_scale", settings.get("render_scale", 0.78 if mobile_profile else 0.90))), 0.55, 1.0)
 	var u_scale: float = clampf(float(settings.get("ui_scale", 1.0)), 0.85, 1.20)
 	if get_viewport() != null:
-		if mobile_profile:
-			var vsz: Vector2 = get_viewport().get_visible_rect().size
-			var px_area: float = vsz.x * vsz.y
-			if px_area > 1500000.0:
-				r_scale = minf(r_scale, clampf(sqrt(1440000.0 / px_area), 0.55, 1.0))
+		r_scale = DeviceParityManager.get_capped_3d_scale(r_scale, get_viewport().get_visible_rect().size, mobile_profile)
 		get_viewport().scaling_3d_scale = r_scale
 	if get_tree() != null and get_tree().root != null:
 		get_tree().root.content_scale_factor = u_scale

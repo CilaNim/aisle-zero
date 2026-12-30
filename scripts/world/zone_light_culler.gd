@@ -1,7 +1,7 @@
 class_name ZoneLightCuller
 extends Node
 
-const UPDATE_INTERVAL_SEC: float = 0.20
+const UPDATE_INTERVAL_SEC: float = 0.15
 const MOBILE_LOW_CULL_DIST: float = 18.5
 const MOBILE_LOW_MAX_LIGHTS: int = 3
 const MOBILE_MED_CULL_DIST: float = 18.5

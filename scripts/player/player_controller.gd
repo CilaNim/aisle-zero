@@ -163,6 +163,8 @@ var _last_emitted_stealth_state: int = -1
 var _last_emitted_floor_surface: String = ""
 var _cached_zone_culler: Node = null
 var _cached_lighting_ctrl: Node = null
+var _cached_uv_nodes: Array[Node] = []
+var _uv_cache_timer: float = 0.0
 var _peek_ray_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 var _current_locker: Node = null
 var _locker_base_yaw: float = 0.0
@@ -490,8 +492,8 @@ func _process(delta: float) -> void:
 			AudioManager.play_sfx_2d("heartbeat", -2.5, 1.04)
 
 	var target_sprint_fov: float = 4.5 if (_is_sprinting_now and _current_locker == null and GameManager.current_state == GameManager.GameState.PLAYING) else 0.0
-	_sprint_fov_offset = lerpf(_sprint_fov_offset, target_sprint_fov, minf(1.0, delta * 5.5))
-	_fov_punch = lerpf(_fov_punch, 0.0, minf(1.0, delta * 5.0))
+	_sprint_fov_offset = DeviceParityManager.damp(_sprint_fov_offset, target_sprint_fov, 5.5, delta)
+	_fov_punch = DeviceParityManager.damp(_fov_punch, 0.0, 5.0, delta)
 	camera.fov = float(GameManager.settings.get("fov", 78.0)) + _fov_punch + _sprint_fov_offset
 
 	if _capture_active:
@@ -568,7 +570,7 @@ func _update_remote_avatar(delta: float) -> void:
 	if _avatar_root != null:
 		_avatar_root.visible = net_is_alive and (not net_in_locker)
 		var target_sy: float = 0.62 if net_crouching else 1.0
-		_avatar_root.scale.y = lerpf(_avatar_root.scale.y, target_sy, minf(1.0, delta * 10.0))
+		_avatar_root.scale.y = DeviceParityManager.damp(_avatar_root.scale.y, target_sy, 10.0, delta)
 	if _remote_fl != null:
 		_remote_fl.visible = net_is_alive and (not net_in_locker) and net_flashlight_on
 		_remote_fl.rotation.x = net_pitch
@@ -768,25 +770,25 @@ func _update_crouch_shape(delta: float, crouch: bool) -> void:
 	head.position.y = target_cam_y
 	if absf(_crouch_blend - prev_blend) > 0.001:
 		var nod_dir: float = -1.0 if _crouch_blend > prev_blend else 1.0
-		_crouch_nod = lerpf(_crouch_nod, nod_dir * deg_to_rad(1.2), minf(1.0, delta * 12.0))
+		_crouch_nod = DeviceParityManager.damp(_crouch_nod, nod_dir * deg_to_rad(1.2), 12.0, delta)
 
 
 func _update_locomotion_camera(delta: float) -> void:
 	if _current_locker != null or GameManager.current_state != GameManager.GameState.PLAYING:
 		_stop_continuous_footsteps()
-		camera.position = camera.position.lerp(Vector3.ZERO, minf(1.0, delta * 14.0))
-		_cam_roll = lerpf(_cam_roll, 0.0, minf(1.0, delta * 14.0))
-		_crouch_nod = lerpf(_crouch_nod, 0.0, minf(1.0, delta * 14.0))
-		_landing_dip = lerpf(_landing_dip, 0.0, minf(1.0, delta * 14.0))
+		camera.position = DeviceParityManager.damp_vec3(camera.position, Vector3.ZERO, 14.0, delta)
+		_cam_roll = DeviceParityManager.damp(_cam_roll, 0.0, 14.0, delta)
+		_crouch_nod = DeviceParityManager.damp(_crouch_nod, 0.0, 14.0, delta)
+		_landing_dip = DeviceParityManager.damp(_landing_dip, 0.0, 14.0, delta)
 		camera.rotation.z = _cam_roll
 		camera.rotation.x = 0.0
-		_fl_bob_offset = _fl_bob_offset.lerp(Vector3.ZERO, minf(1.0, delta * 12.0))
+		_fl_bob_offset = DeviceParityManager.damp_vec3(_fl_bob_offset, Vector3.ZERO, 12.0, delta)
 		return
 
 	_idle_breath_time += delta
 	_bob_step_cooldown = maxf(0.0, _bob_step_cooldown - delta)
-	_crouch_nod = lerpf(_crouch_nod, 0.0, minf(1.0, delta * 9.0))
-	_landing_dip = lerpf(_landing_dip, 0.0, minf(1.0, delta * 10.5))
+	_crouch_nod = DeviceParityManager.damp(_crouch_nod, 0.0, 9.0, delta)
+	_landing_dip = DeviceParityManager.damp(_landing_dip, 0.0, 10.5, delta)
 
 	var target_bob_x: float = 0.0
 	var target_bob_y: float = 0.0
@@ -823,7 +825,7 @@ func _update_locomotion_camera(delta: float) -> void:
 		target_bob_y = sin(_idle_breath_time * TAU * breath_hz) * breath_amp
 		target_bob_x = cos(_idle_breath_time * PI * breath_hz) * breath_amp * 0.35
 		_bob_prev_sin = 0.0
-		_fl_bob_offset = _fl_bob_offset.lerp(Vector3(0.0, target_bob_y * 0.6, 0.0), minf(1.0, delta * 8.0))
+		_fl_bob_offset = DeviceParityManager.damp_vec3(_fl_bob_offset, Vector3(0.0, target_bob_y * 0.6, 0.0), 8.0, delta)
 
 	var peek_raw: float = 0.0
 	if _current_locker == null and GameManager.current_state == GameManager.GameState.PLAYING:
@@ -842,15 +844,15 @@ func _update_locomotion_camera(delta: float) -> void:
 			var hp: Vector3 = phit["position"] as Vector3
 			max_peek_shift = clampf(head.global_position.distance_to(hp) - 0.18, 0.0, 0.42)
 	var target_peek: float = peek_raw * (max_peek_shift / 0.42)
-	peek_amount = lerpf(peek_amount, target_peek, minf(1.0, delta * 10.0))
+	peek_amount = DeviceParityManager.damp(peek_amount, target_peek, 10.0, delta)
 
-	camera.position.x = lerpf(camera.position.x, target_bob_x + peek_amount * 0.42, minf(1.0, delta * 12.0))
-	camera.position.y = lerpf(camera.position.y, target_bob_y + _landing_dip, minf(1.0, delta * 14.0))
+	camera.position.x = DeviceParityManager.damp(camera.position.x, target_bob_x + peek_amount * 0.42, 12.0, delta)
+	camera.position.y = DeviceParityManager.damp(camera.position.y, target_bob_y + _landing_dip, 14.0, delta)
 
 	var target_roll: float = -_strafe_input * deg_to_rad(1.35) - peek_amount * deg_to_rad(8.5)
-	_cam_roll = lerpf(_cam_roll, target_roll, minf(1.0, delta * 8.0))
+	_cam_roll = DeviceParityManager.damp(_cam_roll, target_roll, 8.0, delta)
 	camera.rotation.z = _cam_roll
-	camera.rotation.x = lerpf(camera.rotation.x, _crouch_nod + forward_lean, minf(1.0, delta * 10.0))
+	camera.rotation.x = DeviceParityManager.damp(camera.rotation.x, _crouch_nod + forward_lean, 10.0, delta)
 
 
 func _update_carry_spring(delta: float) -> void:
@@ -861,7 +863,7 @@ func _update_carry_spring(delta: float) -> void:
 	_prev_yaw = rotation.y
 	_prev_pitch = _pitch
 	if (_carried_crate == null and _carried_beacon == null and _carried_canister == null) or _current_locker != null or GameManager.current_state != GameManager.GameState.PLAYING:
-		_carry_lag_pos = _carry_lag_pos.lerp(Vector3.ZERO, minf(1.0, delta * 12.0))
+		_carry_lag_pos = DeviceParityManager.damp_vec3(_carry_lag_pos, Vector3.ZERO, 12.0, delta)
 		carry_point.position = _carry_base_pos
 		return
 	var sway: Vector3 = Vector3(
@@ -869,7 +871,7 @@ func _update_carry_spring(delta: float) -> void:
 		clampf(-pitch_vel * 0.018, -0.06, 0.06) + _fl_bob_offset.y * 1.15,
 		0.0
 	)
-	_carry_lag_pos = _carry_lag_pos.lerp(sway, minf(1.0, delta * 7.5))
+	_carry_lag_pos = DeviceParityManager.damp_vec3(_carry_lag_pos, sway, 7.5, delta)
 	carry_point.position = _carry_base_pos + _carry_lag_pos
 
 
@@ -1188,14 +1190,15 @@ func _update_flashlight(delta: float) -> void:
 		var crank_recoil: Vector3 = Vector3(sin(_crank_phase) * 0.025, cos(_crank_phase * 2.0) * 0.022, 0.0) if _crank_active else Vector3.ZERO
 		var crank_roll: float = sin(_crank_phase) * deg_to_rad(5.0) if _crank_active else 0.0
 		flashlight_pivot.global_position = head.global_position + camera.global_transform.basis * (Vector3(0.18, -0.14, -0.12) + _fl_bob_offset + crank_recoil)
-		_fl_yaw = lerp_angle(_fl_yaw, rotation.y, minf(1.0, 12.0 * delta))
-		_fl_pitch = lerp_angle(_fl_pitch, _pitch, minf(1.0, 12.0 * delta))
+		_fl_yaw = DeviceParityManager.damp_angle(_fl_yaw, rotation.y, 12.0, delta)
+		_fl_pitch = DeviceParityManager.damp_angle(_fl_pitch, _pitch, 12.0, delta)
 		flashlight_pivot.rotation = Vector3(_fl_pitch, _fl_yaw, _cam_roll * 1.4 + crank_roll)
 
 	var uv_switch_dur: float = clampf(AudioManager.get_sfx_duration("flashlight_uv_toggle", 0.5), 0.18, 1.25)
 	_uv_color_blend = move_toward(_uv_color_blend, 1.0 if is_uv_mode else 0.0, delta / uv_switch_dur)
 
 	var uv_beam_on: bool = false
+	var fair_fl_range: float = float(DeviceParityManager.FAIR_PLAY_LOCKS["flashlight_range"])
 	if flashlight != null:
 		if _overload_strobe_timer > 0.0:
 			var strobe_t: float = clampf(_overload_strobe_timer / maxf(0.1, _strobe_duration), 0.0, 1.0)
@@ -1203,7 +1206,7 @@ func _update_flashlight(delta: float) -> void:
 			flashlight.visible = true
 			flashlight.light_color = Color("#dceeff")
 			flashlight.light_energy = pulse_e
-			flashlight.spot_range = 22.0
+			flashlight.spot_range = fair_fl_range
 			if flashlight_spill != null:
 				flashlight_spill.visible = true
 				flashlight_spill.light_color = Color("#dceeff")
@@ -1218,7 +1221,7 @@ func _update_flashlight(delta: float) -> void:
 				flashlight_spill.visible = true
 			uv_beam_on = is_uv_mode
 			flashlight.light_color = Color("#fff2dc").lerp(Color("#7b38ff"), _uv_color_blend)
-			flashlight.spot_range = lerpf(22.0, FLASHLIGHT_UV_RANGE, _uv_color_blend)
+			flashlight.spot_range = lerpf(fair_fl_range, FLASHLIGHT_UV_RANGE, _uv_color_blend)
 			if flashlight_spill != null:
 				flashlight_spill.light_color = Color("#ffe8c2").lerp(Color("#4b1d9e"), _uv_color_blend)
 			var base_e: float = lerpf(FLASHLIGHT_BASE_ENERGY, FLASHLIGHT_UV_ENERGY, _uv_color_blend)
@@ -1241,12 +1244,17 @@ func _update_flashlight(delta: float) -> void:
 				if flashlight_spill != null:
 					flashlight_spill.light_energy = spill_e
 
-	# Sync UVRevealSystem strictly to existing MainBeam (0 new lights!)
+	# Sync UVRevealSystem strictly to existing MainBeam (0 new lights, cached group!)
 	if flashlight_pivot != null:
+		_uv_cache_timer -= delta
+		if _uv_cache_timer <= 0.0:
+			_uv_cache_timer = 1.0
+			if get_tree() != null:
+				_cached_uv_nodes = get_tree().get_nodes_in_group("uv_reveal")
 		var uv_orig: Vector3 = flashlight_pivot.global_position
 		var uv_dir: Vector3 = (-flashlight_pivot.global_transform.basis.z).normalized()
-		for uvn: Node in get_tree().get_nodes_in_group("uv_reveal"):
-			if uvn.has_method("update_uv_beam"):
+		for uvn: Node in _cached_uv_nodes:
+			if is_instance_valid(uvn) and uvn.has_method("update_uv_beam"):
 				uvn.call("update_uv_beam", uv_beam_on, uv_orig, uv_dir)
 
 	# Throttled 20 Hz indirect floor/wall bounce light (disabled on mobile LOW/MEDIUM to save fill-rate & raycast)
@@ -1843,7 +1851,7 @@ func _update_capture_sequence(delta: float) -> void:
 					vis.call("play_capture_animation", 3)
 		var fall_span: float = maxf(0.45, _capture_duration - phase2_end)
 		var fall_t: float = clampf((_capture_timer - phase2_end) / fall_span, 0.0, 1.0)
-		camera.rotation.z = lerpf(camera.rotation.z, 0.58, minf(1.0, delta * 9.0))
+		camera.rotation.z = DeviceParityManager.damp(camera.rotation.z, 0.58, 9.0, delta)
 		head.position.y = lerpf(_capture_base_head_y, 0.65, fall_t)
 		_dread_aberration = 1.0
 		_signal_lost = fall_t

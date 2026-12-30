@@ -19,7 +19,7 @@ const SEARCH_DURATION: float = 5.0
 const SEARCH_RADIUS: float = 6.0
 const CAPTURE_DISTANCE: float = 1.48
 const STEP_INTERVAL: float = 0.65
-const VISION_INTERVAL: float = 0.12
+const VISION_INTERVAL: float = 0.10
 const VISION_HALF_ANGLE_RAD: float = deg_to_rad(70.0)
 const ANTI_CAMP_TIMEOUT: float = 8.0
 
@@ -114,6 +114,7 @@ var _post_capture_pause_timer: float = 0.0
 var _nav_recalc_cooldown: float = 0.0
 var _last_nav_target: Vector3 = Vector3(9999.0, 0.0, 9999.0)
 var _cached_shutters: Array[Node] = []
+var _cached_uv_nodes: Array[Node] = []
 var _group_cache_timer: float = 0.0
 
 
@@ -327,9 +328,8 @@ func _physics_process(delta: float) -> void:
 	_tick_horror_audio_and_aura(delta)
 
 	_vision_timer += delta
-	var v_int: float = 0.15 if GameManager.is_mobile_ui() else VISION_INTERVAL
-	if _vision_timer >= v_int:
-		_vision_timer -= v_int
+	if _vision_timer >= VISION_INTERVAL:
+		_vision_timer -= VISION_INTERVAL
 		_update_vision()
 
 	_update_anti_camping(delta)
@@ -370,7 +370,7 @@ func _physics_process(delta: float) -> void:
 		_servo_sfx_timer = maxf(0.0, _servo_sfx_timer - delta)
 	if is_moving_active:
 		var target_yaw: float = atan2(-velocity.x, -velocity.z)
-		rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 7.5))
+		rotation.y = DeviceParityManager.damp_angle(rotation.y, target_yaw, 7.5, delta)
 		var step_vol: float = -7.5 if current_state == State.STALK else 0.5
 		if AudioManager.is_sfx_continuous("robot_move_step"):
 			if _move_sfx_handle == -1 or not AudioManager.is_managed_sfx_playing(_move_sfx_handle):
@@ -388,8 +388,8 @@ func _physics_process(delta: float) -> void:
 			if not AudioManager.is_sfx_continuous("robot_move_step"):
 				AudioManager.play_sfx_3d("robot_move_step", global_position, 26.0, step_vol, 1.0)
 			var fwd_dir: Vector3 = -global_transform.basis.z
-			for uvn: Node in get_tree().get_nodes_in_group("uv_reveal"):
-				if uvn.has_method("record_monster_step"):
+			for uvn: Node in _cached_uv_nodes:
+				if is_instance_valid(uvn) and uvn.has_method("record_monster_step"):
 					uvn.call("record_monster_step", global_position, fwd_dir)
 	else:
 		if _move_sfx_handle != -1:
@@ -618,7 +618,7 @@ func _pick_heat_weighted_patrol_index() -> int:
 
 
 func _tick_patrol(delta: float) -> void:
-	_look_yaw_offset = lerpf(_look_yaw_offset, 0.0, delta * 5.0)
+	_look_yaw_offset = DeviceParityManager.damp(_look_yaw_offset, 0.0, 5.0, delta)
 	if _waypoint_pause_timer > 0.0:
 		_waypoint_pause_timer -= delta
 		velocity.x = 0.0
@@ -851,7 +851,7 @@ func _tick_check_locker(delta: float) -> void:
 	velocity.z = 0.0
 	var to_lk: Vector3 = _target_locker.global_position - global_position
 	if to_lk.length_squared() > 0.01:
-		rotation.y = lerp_angle(rotation.y, atan2(-to_lk.x, -to_lk.z), minf(1.0, delta * 9.0))
+		rotation.y = DeviceParityManager.damp_angle(rotation.y, atan2(-to_lk.x, -to_lk.z), 9.0, delta)
 	_locker_check_timer += delta
 	var compromised_now: bool = _target_locker.has_method("is_player_compromised") and bool(_target_locker.call("is_player_compromised"))
 	if compromised_now and _locker_check_timer >= 0.45:
@@ -891,7 +891,7 @@ func _tick_alert(delta: float) -> void:
 	if player != null:
 		var dir: Vector3 = player.global_position - global_position
 		if dir.length_squared() > 0.01:
-			rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(1.0, delta * 10.0))
+			rotation.y = DeviceParityManager.damp_angle(rotation.y, atan2(-dir.x, -dir.z), 10.0, delta)
 	_state_timer -= delta
 	if _state_timer <= 0.0:
 		current_state = State.CHASE
@@ -1205,7 +1205,7 @@ func _set_nav_target(pos: Vector3) -> void:
 	if _nav_recalc_cooldown > 0.0 and flat_pos.distance_squared_to(_last_nav_target) < 2.25:
 		return
 	_last_nav_target = flat_pos
-	_nav_recalc_cooldown = 0.25
+	_nav_recalc_cooldown = 0.22
 	nav_agent.target_position = flat_pos
 
 
@@ -1215,9 +1215,10 @@ func _move_along_nav(speed: float) -> void:
 		_nav_recalc_cooldown = maxf(0.0, _nav_recalc_cooldown - dt)
 	_group_cache_timer -= dt
 	if _group_cache_timer <= 0.0:
-		_group_cache_timer = 1.5
+		_group_cache_timer = 0.5
 		if get_tree() != null:
 			_cached_shutters = get_tree().get_nodes_in_group("fire_shutter")
+			_cached_uv_nodes = get_tree().get_nodes_in_group("uv_reveal")
 	# React to closed FireShutter doors by slamming and rerouting around AISLE 00
 	if _shutter_slam_cooldown <= 0.0:
 		for sh_n: Node in _cached_shutters:

@@ -418,12 +418,14 @@ func _process(delta: float) -> void:
 			_fps_accum_frames = 0
 			_fps_accum_sec = 0.0
 			fps_label.modulate = Color("#5fd987") if fps_int >= 50 else (Color("#f5c256") if fps_int >= 30 else Color("#ff5252"))
-			var next_fps_str: String = "FPS: %d  (%.1f ms)" % [fps_int, avg_ms]
+			var vp_cur: Viewport = get_viewport()
+			var sc: float = vp_cur.scaling_3d_scale if vp_cur != null else 1.0
+			var next_fps_str: String = "FPS: %d | %.1f ms" % [fps_int, avg_ms]
+			if sc < 0.99:
+				next_fps_str += " | 3D: %d%%" % int(round(sc * 100.0))
 			if GameManager.detailed_perf_overlay or GameManager.is_mobile_ui():
 				var dc: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 				var tris_k: float = float(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000.0
-				var vp_cur: Viewport = get_viewport()
-				var sc: float = vp_cur.scaling_3d_scale if vp_cur != null else 1.0
 				var crt_tag: String = "MOB" if (GameManager.is_mobile_ui() and int(GameManager.settings.get("graphics_quality", 1)) <= 1) else "FULL"
 				next_fps_str += "\n" + LocalizationManager.t("hud_perf_line2", [dc, tris_k, sc, crt_tag])
 			if next_fps_str != _last_fps_str:

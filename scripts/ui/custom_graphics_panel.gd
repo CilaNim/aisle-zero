@@ -138,6 +138,21 @@ func _build_ui() -> void:
 	)
 	top_btns.add_child(auto_btn)
 
+	var fair_btn: Button = Button.new()
+	fair_btn.name = "FairPlayStandardBtn"
+	fair_btn.text = LocalizationManager.t("gfx_fair_play_btn")
+	fair_btn.tooltip_text = LocalizationManager.t("gfx_fair_play_desc")
+	fair_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fair_btn.custom_minimum_size.y = _row_height()
+	fair_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	fair_btn.add_theme_color_override("font_color", Color("#6be0ff"))
+	fair_btn.pressed.connect(func() -> void:
+		GameManager.apply_fair_play_preset()
+		sync_from_game_manager()
+		settings_changed.emit()
+	)
+	top_btns.add_child(fair_btn)
+
 	var turbo_btn: Button = Button.new()
 	turbo_btn.name = "MaxFpsTurboBtn"
 	turbo_btn.text = LocalizationManager.t("gfx_max_fps_turbo")
@@ -169,7 +184,7 @@ func _build_ui() -> void:
 	_add_opt_row("gfx_crt_mode", "gfx_opt_crt", [LocalizationManager.t("gfx_off"), LocalizationManager.t("gfx_crt_lite"), LocalizationManager.t("gfx_crt_full")], [0, 1, 2])
 
 	_add_section("gfx_sec_screen")
-	_add_opt_row("gfx_view_distance", "gfx_opt_view_dist", ["26 m", "36 m", "55 m", "75 m"], [26, 36, 55, 75])
+	_add_opt_row("gfx_view_distance", "gfx_opt_view_dist", ["36 m", "45 m", "55 m", "75 m"], [36, 45, 55, 75])
 	_add_scale_slider()
 	_add_check_row("dynamic_res_enabled", "gfx_opt_dynres")
 	_add_opt_row("gfx_fps_limit", "gfx_opt_fps", ["30 FPS", "60 FPS", "90 FPS", "120 FPS", LocalizationManager.t("fps_unlimited")], [30, 60, 90, 120, 0])

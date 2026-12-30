@@ -52,9 +52,9 @@ func _process(delta: float) -> void:
 	# Smooth brownout dip to 25% without affecting player flashlight
 	if _brownout_timer > 0.0:
 		_brownout_timer = maxf(0.0, _brownout_timer - delta)
-		_brownout_mult = lerpf(_brownout_mult, 0.25, minf(1.0, delta * 8.0))
+		_brownout_mult = DeviceParityManager.damp(_brownout_mult, 0.25, 8.0, delta)
 	else:
-		_brownout_mult = lerpf(_brownout_mult, 1.0, minf(1.0, delta * 3.5))
+		_brownout_mult = DeviceParityManager.damp(_brownout_mult, 1.0, 3.5, delta)
 
 	# Synchronized failing-ballast flicker (0.0 on Shift 01 = completely steady clean lighting!)
 	if _flicker_intensity <= 0.001:

@@ -4,7 +4,8 @@ extends InteractableBase
 signal console_requested(console: SecurityConsole)
 
 const INTERCOM_COOLDOWN_SEC: float = 45.0
-const RADAR_INTERVAL: float = 0.20 # 5 FPS
+const RADAR_INTERVAL: float = 0.10 # 10 FPS when player is near monitor
+const RADAR_MAX_DIST_SQ: float = 81.0 # 9.0 m squared
 
 const INTERCOM_TARGETS: Dictionary = {
 	"sector_a": Vector3(18.0, 5.2, 9.0),
@@ -165,9 +166,9 @@ func _process(delta: float) -> void:
 	_radar_timer += delta
 	if _radar_timer >= RADAR_INTERVAL:
 		_radar_timer -= RADAR_INTERVAL
-		# Only update SubViewport when player is inside SECURITY POST (0 wasted GPU cost elsewhere)
+		# Only update SubViewport when player is inside SECURITY POST and within 9.0 m
 		var p_pos: Vector3 = _cached_player.global_position if (_cached_player != null and is_instance_valid(_cached_player)) else Vector3(42.0, 0.0, 42.0)
-		if not is_player_in_security_post(p_pos):
+		if not is_player_in_security_post(p_pos) or global_position.distance_squared_to(p_pos) > RADAR_MAX_DIST_SQ:
 			last_radar_updated = false
 			if radar_viewport != null and radar_viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 				radar_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED

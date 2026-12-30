@@ -777,6 +777,12 @@ func _build_background_corridor() -> void:
 func _build_apparition_rig() -> void:
 	_apparition_rig = MeshFactory.create_unit_00_rig()
 	_apparition_rig.name = "ApparitionUnit00"
+	var lod2_mm: MeshInstance3D = _apparition_rig.find_child("Unit00Lod2Silhouette", true, false) as MeshInstance3D
+	if lod2_mm != null:
+		lod2_mm.visible = false
+	for mi_v: Node in _apparition_rig.find_children("*", "MeshInstance3D", true, false):
+		if mi_v.name != "Unit00Lod2Silhouette":
+			(mi_v as MeshInstance3D).visibility_range_end = 0.0
 	_apparition_rig.position = Vector3(-0.35, 0.0, -11.0)
 	_apparition_rig.rotation = Vector3(0.0, PI, 0.0)
 	_apparition_rig.visible = true

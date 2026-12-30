@@ -171,6 +171,7 @@ func _build_world_and_prewarm() -> void:
 	# Instantiate real gameplay UNIT-00 via EntityVisuals (0 shadow lights!)
 	_unit_visuals = ENTITY_VISUALS_SCRIPT.new() as Node3D
 	_unit_visuals.name = "EntityVisuals"
+	_unit_visuals.call_deferred("set_showcase_lod0", true)
 	unit_anchor.add_child(_unit_visuals)
 	_disable_light_shadows_recursive(_unit_visuals)
 	if _unit_visuals.has_method("apply_graphics_quality"):

@@ -28,6 +28,9 @@ var _micro_eye_right: MeshInstance3D
 var _eye_light: OmniLight3D
 var _eye_spot: SpotLight3D
 var _aura_particles: GPUParticles3D
+var _lod2_mesh: MeshInstance3D = null
+var _lod0_meshes: Array[MeshInstance3D] = []
+var _showcase_lod0: bool = false
 
 var _gait_phase: float = 0.0
 var _breath_time: float = 0.0
@@ -78,7 +81,25 @@ func _ready() -> void:
 	_eye_light = rig.find_child("EyeLight", true, false) as OmniLight3D
 	_eye_spot = rig.find_child("EyeSpotLight", true, false) as SpotLight3D
 	_aura_particles = rig.find_child("EntityAuraParticles", true, false) as GPUParticles3D
+	_lod2_mesh = rig.find_child("Unit00Lod2Silhouette", true, false) as MeshInstance3D
+	_collect_lod0_meshes(rig)
 	_set_trails_emitting(false)
+
+
+func _collect_lod0_meshes(node: Node) -> void:
+	if node is MeshInstance3D and node.name != "Unit00Lod2Silhouette":
+		_lod0_meshes.append(node as MeshInstance3D)
+	for ch: Node in node.get_children():
+		_collect_lod0_meshes(ch)
+
+
+func set_showcase_lod0(enabled: bool) -> void:
+	_showcase_lod0 = enabled
+	for mi: MeshInstance3D in _lod0_meshes:
+		if is_instance_valid(mi):
+			mi.visibility_range_end = 0.0 if enabled else 22.0
+	if _lod2_mesh != null and is_instance_valid(_lod2_mesh):
+		_lod2_mesh.visible = not enabled
 
 
 func set_horror_stage(stage: float) -> void:
@@ -216,7 +237,7 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 		return
 
 	if _stun_pose_active or state_name == "STUNNED":
-		var sp: float = minf(1.0, delta * 14.0)
+		var sp: float = 1.0 - exp(-14.0 * delta)
 		_torso_pivot.rotation.x = lerpf(_torso_pivot.rotation.x, deg_to_rad(18.0), sp)
 		_body_pivot.position.y = lerpf(_body_pivot.position.y, -0.14, sp)
 		if _left_arm != null:
@@ -269,7 +290,7 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 		target_pulse = 1.45
 	elif is_alert or is_chasing or _eye_react_timer > 0.0:
 		target_pulse = 2.8
-	_pulse_energy = lerpf(_pulse_energy, target_pulse, minf(1.0, delta * 6.0))
+	_pulse_energy = DeviceParityManager.damp(_pulse_energy, target_pulse, 6.0, delta)
 	ProceduralMaterials.set_entity_pulse_energy(_pulse_energy)
 
 	var base_y: float = -0.25 if is_stalk else 0.0
@@ -296,52 +317,59 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 			_right_arm.rotation.x = wobble * arm_amp + arm_raise + limp * 0.35
 		# Delayed forearm & claw inertia drag
 		var fore_bend: float = -0.58 if is_chasing else (-0.34 if is_stalk else -0.20)
+		var d9: float = 1.0 - exp(-9.0 * delta)
+		var d8: float = 1.0 - exp(-8.0 * delta)
+		var d10: float = 1.0 - exp(-10.0 * delta)
+		var d12: float = 1.0 - exp(-12.0 * delta)
 		if _left_forearm != null:
-			_left_forearm.rotation.x = lerpf(_left_forearm.rotation.x, fore_bend + sin(_gait_phase - 0.5) * 0.12, minf(1.0, delta * 9.0))
+			_left_forearm.rotation.x = lerpf(_left_forearm.rotation.x, fore_bend + sin(_gait_phase - 0.5) * 0.12, d9)
 		if _right_forearm != null:
-			_right_forearm.rotation.x = lerpf(_right_forearm.rotation.x, fore_bend - sin(_gait_phase - 0.5) * 0.12, minf(1.0, delta * 9.0))
+			_right_forearm.rotation.x = lerpf(_right_forearm.rotation.x, fore_bend - sin(_gait_phase - 0.5) * 0.12, d9)
 		if _left_hand != null:
-			_left_hand.rotation.x = lerpf(_left_hand.rotation.x, sin(_gait_phase - 0.85) * 0.18, minf(1.0, delta * 8.0))
+			_left_hand.rotation.x = lerpf(_left_hand.rotation.x, sin(_gait_phase - 0.85) * 0.18, d8)
 		if _right_hand != null:
-			_right_hand.rotation.x = lerpf(_right_hand.rotation.x, -sin(_gait_phase - 0.85) * 0.18, minf(1.0, delta * 8.0))
+			_right_hand.rotation.x = lerpf(_right_hand.rotation.x, -sin(_gait_phase - 0.85) * 0.18, d8)
 		# Weight transfer + shoulder counter-twist
 		var bob_amp: float = 0.032 if is_stalk else 0.075
-		_body_pivot.position.y = lerpf(_body_pivot.position.y, base_y + absf(step_sin) * bob_amp * move_factor - limp * 0.32, minf(1.0, delta * 12.0))
-		_torso_pivot.rotation.z = lerpf(_torso_pivot.rotation.z, (step_sin * (0.03 if is_stalk else 0.068) - limp * 0.25) * move_factor, minf(1.0, delta * 10.0))
-		_torso_pivot.rotation.y = lerpf(_torso_pivot.rotation.y, -step_sin * 0.095 * move_factor, minf(1.0, delta * 9.0))
+		_body_pivot.position.y = lerpf(_body_pivot.position.y, base_y + absf(step_sin) * bob_amp * move_factor - limp * 0.32, d12)
+		_torso_pivot.rotation.z = lerpf(_torso_pivot.rotation.z, (step_sin * (0.03 if is_stalk else 0.068) - limp * 0.25) * move_factor, d10)
+		_torso_pivot.rotation.y = lerpf(_torso_pivot.rotation.y, -step_sin * 0.095 * move_factor, d9)
 	elif is_checking_locker:
 		# Leaning straight into locker louvers, claws poised cm away, head snapped 38 deg
+		var d8c: float = 1.0 - exp(-8.0 * delta)
+		var d6c: float = 1.0 - exp(-6.0 * delta)
 		if _left_leg != null:
-			_left_leg.rotation.x = lerpf(_left_leg.rotation.x, 0.08, minf(1.0, delta * 8.0))
+			_left_leg.rotation.x = lerpf(_left_leg.rotation.x, 0.08, d8c)
 		if _right_leg != null:
-			_right_leg.rotation.x = lerpf(_right_leg.rotation.x, -0.06, minf(1.0, delta * 8.0))
+			_right_leg.rotation.x = lerpf(_right_leg.rotation.x, -0.06, d8c)
 		if _left_arm != null:
-			_left_arm.rotation.x = lerpf(_left_arm.rotation.x, -1.02, minf(1.0, delta * 8.0))
+			_left_arm.rotation.x = lerpf(_left_arm.rotation.x, -1.02, d8c)
 		if _right_arm != null:
-			_right_arm.rotation.x = lerpf(_right_arm.rotation.x, -1.16, minf(1.0, delta * 8.0))
+			_right_arm.rotation.x = lerpf(_right_arm.rotation.x, -1.16, d8c)
 		if _left_forearm != null:
-			_left_forearm.rotation.x = lerpf(_left_forearm.rotation.x, -0.42, minf(1.0, delta * 8.0))
+			_left_forearm.rotation.x = lerpf(_left_forearm.rotation.x, -0.42, d8c)
 		if _right_forearm != null:
-			_right_forearm.rotation.x = lerpf(_right_forearm.rotation.x, -0.34, minf(1.0, delta * 8.0))
-		_body_pivot.position.y = lerpf(_body_pivot.position.y, -0.06 + breath_wave * 0.015, minf(1.0, delta * 6.0))
-		_torso_pivot.rotation.z = lerpf(_torso_pivot.rotation.z, 0.09, minf(1.0, delta * 6.0))
-		_torso_pivot.rotation.y = lerpf(_torso_pivot.rotation.y, 0.0, minf(1.0, delta * 6.0))
+			_right_forearm.rotation.x = lerpf(_right_forearm.rotation.x, -0.34, d8c)
+		_body_pivot.position.y = lerpf(_body_pivot.position.y, -0.06 + breath_wave * 0.015, d6c)
+		_torso_pivot.rotation.z = lerpf(_torso_pivot.rotation.z, 0.09, d6c)
+		_torso_pivot.rotation.y = lerpf(_torso_pivot.rotation.y, 0.0, d6c)
 	else:
+		var d8i: float = 1.0 - exp(-8.0 * delta)
 		if _left_leg != null:
-			_left_leg.rotation.x = lerpf(_left_leg.rotation.x, 0.0, minf(1.0, delta * 8.0))
+			_left_leg.rotation.x = lerpf(_left_leg.rotation.x, 0.0, d8i)
 		if _right_leg != null:
-			_right_leg.rotation.x = lerpf(_right_leg.rotation.x, 0.0, minf(1.0, delta * 8.0))
+			_right_leg.rotation.x = lerpf(_right_leg.rotation.x, 0.0, d8i)
 		if _left_arm != null:
-			_left_arm.rotation.x = lerpf(_left_arm.rotation.x, -0.10 + breath_wave * 0.025, minf(1.0, delta * 8.0))
+			_left_arm.rotation.x = lerpf(_left_arm.rotation.x, -0.10 + breath_wave * 0.025, d8i)
 		if _right_arm != null:
-			_right_arm.rotation.x = lerpf(_right_arm.rotation.x, -0.14 - breath_wave * 0.025, minf(1.0, delta * 8.0))
+			_right_arm.rotation.x = lerpf(_right_arm.rotation.x, -0.14 - breath_wave * 0.025, d8i)
 		if _left_forearm != null:
-			_left_forearm.rotation.x = lerpf(_left_forearm.rotation.x, -0.22, minf(1.0, delta * 8.0))
+			_left_forearm.rotation.x = lerpf(_left_forearm.rotation.x, -0.22, d8i)
 		if _right_forearm != null:
-			_right_forearm.rotation.x = lerpf(_right_forearm.rotation.x, -0.22, minf(1.0, delta * 8.0))
-		_body_pivot.position.y = lerpf(_body_pivot.position.y, base_y + breath_wave * 0.018, minf(1.0, delta * 8.0))
-		_torso_pivot.rotation.z = lerpf(_torso_pivot.rotation.z, 0.0, minf(1.0, delta * 8.0))
-		_torso_pivot.rotation.y = lerpf(_torso_pivot.rotation.y, 0.0, minf(1.0, delta * 8.0))
+			_right_forearm.rotation.x = lerpf(_right_forearm.rotation.x, -0.22, d8i)
+		_body_pivot.position.y = lerpf(_body_pivot.position.y, base_y + breath_wave * 0.018, d8i)
+		_torso_pivot.rotation.z = lerpf(_torso_pivot.rotation.z, 0.0, d8i)
+		_torso_pivot.rotation.y = lerpf(_torso_pivot.rotation.y, 0.0, d8i)
 
 	# State lean on hunched torso (progressive +0 -> +11 deg hunch + Stage 3+ spine shiver)
 	var torso_lean: float = deg_to_rad(-12.0)
@@ -352,15 +380,15 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 	elif is_checking_locker:
 		torso_lean = deg_to_rad(-28.0)
 	var spine_shiver: float = sin(_breath_time * 34.0) * 0.014 * horror_stage if horror_stage >= 0.44 else 0.0
-	_torso_pivot.rotation.x = lerpf(_torso_pivot.rotation.x, torso_lean - deg_to_rad(11.0 * horror_stage) + breath_wave * 0.015 + spine_shiver, minf(1.0, delta * 9.0))
+	_torso_pivot.rotation.x = DeviceParityManager.damp(_torso_pivot.rotation.x, torso_lean - deg_to_rad(11.0 * horror_stage) + breath_wave * 0.015 + spine_shiver, 9.0, delta)
 
 	# Head tracking + scanning sway + twitch snaps + 38 deg locker peer
 	if _head_pivot != null:
 		var scan_sway: float = sin(_breath_time * 0.9) * 0.16 if (state_name == "PATROL" and move_factor <= 0.6) else 0.0
 		var target_yaw: float = _eye_react_yaw if _eye_react_timer > 0.0 else (look_yaw_offset + _twitch_yaw_target + scan_sway)
 		var target_roll: float = _twitch_roll_target + (deg_to_rad(38.0) if is_checking_locker else 0.0)
-		_head_pivot.rotation.y = lerp_angle(_head_pivot.rotation.y, target_yaw, minf(1.0, delta * 11.0))
-		_head_pivot.rotation.z = lerpf(_head_pivot.rotation.z, target_roll, minf(1.0, delta * (18.0 if _twitch_active_timer > 0.0 else 9.0)))
+		_head_pivot.rotation.y = DeviceParityManager.damp_angle(_head_pivot.rotation.y, target_yaw, 11.0, delta)
+		_head_pivot.rotation.z = DeviceParityManager.damp(_head_pivot.rotation.z, target_roll, 18.0 if _twitch_active_timer > 0.0 else 9.0, delta)
 
 	# Jaw animation + eyelids + mandibles (16 -> 38 deg flare scale with horror_stage) + micro-eye darts
 	var lid_deg: float = -24.0
@@ -391,16 +419,16 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 		jaw_deg = 3.0 + horror_stage * 6.0 + breath_wave * 1.6
 
 	if _jaw_pivot != null:
-		_jaw_pivot.rotation.x = lerpf(_jaw_pivot.rotation.x, deg_to_rad(jaw_deg), minf(1.0, delta * 12.0))
+		_jaw_pivot.rotation.x = DeviceParityManager.damp(_jaw_pivot.rotation.x, deg_to_rad(jaw_deg), 12.0, delta)
 		_update_mouth_tendons(_jaw_pivot.rotation.x)
 	if _left_eyelid != null:
-		_left_eyelid.rotation.x = lerpf(_left_eyelid.rotation.x, deg_to_rad(lid_deg), minf(1.0, delta * 16.0))
+		_left_eyelid.rotation.x = DeviceParityManager.damp(_left_eyelid.rotation.x, deg_to_rad(lid_deg), 16.0, delta)
 	if _right_eyelid != null:
-		_right_eyelid.rotation.x = lerpf(_right_eyelid.rotation.x, deg_to_rad(lid_deg), minf(1.0, delta * 16.0))
+		_right_eyelid.rotation.x = DeviceParityManager.damp(_right_eyelid.rotation.x, deg_to_rad(lid_deg), 16.0, delta)
 	if _left_mandible != null:
-		_left_mandible.rotation.y = lerpf(_left_mandible.rotation.y, deg_to_rad(-mand_deg), minf(1.0, delta * 14.0))
+		_left_mandible.rotation.y = DeviceParityManager.damp(_left_mandible.rotation.y, deg_to_rad(-mand_deg), 14.0, delta)
 	if _right_mandible != null:
-		_right_mandible.rotation.y = lerpf(_right_mandible.rotation.y, deg_to_rad(mand_deg), minf(1.0, delta * 14.0))
+		_right_mandible.rotation.y = DeviceParityManager.damp(_right_mandible.rotation.y, deg_to_rad(mand_deg), 14.0, delta)
 	if _eye_array_pivot != null:
 		var dart_spd: float = 11.0 if (is_chasing or is_checking_locker) else 2.4
 		var dart_amp: float = 0.045 if (is_chasing or _eye_react_timer > 0.0) else 0.025
@@ -429,14 +457,14 @@ func update_animation_state(delta: float, speed: float, state_name: String, look
 		micro_energy = 1.8
 
 	if _eye_light != null:
-		_eye_light.light_energy = lerpf(_eye_light.light_energy, target_omni, minf(1.0, delta * 10.0))
+		_eye_light.light_energy = DeviceParityManager.damp(_eye_light.light_energy, target_omni, 10.0, delta)
 	if _eye_spot != null:
-		_eye_spot.light_energy = lerpf(_eye_spot.light_energy, target_spot, minf(1.0, delta * 10.0))
+		_eye_spot.light_energy = DeviceParityManager.damp(_eye_spot.light_energy, target_spot, 10.0, delta)
 	_set_micro_eyes(micro_energy)
 
 
 func _apply_capture_pose(delta: float) -> void:
-	var spd: float = minf(1.0, delta * 18.0)
+	var spd: float = 1.0 - exp(-18.0 * delta)
 	if _capture_phase == 1:
 		# Phase 1: lunge forward, claws flared wide across view
 		_torso_pivot.rotation.x = lerpf(_torso_pivot.rotation.x, deg_to_rad(-28.0), spd)

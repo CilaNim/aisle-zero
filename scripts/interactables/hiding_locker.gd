@@ -16,6 +16,7 @@ var batch_body: bool = false
 var _breath_compromised: bool = false
 var _unheld_timer: float = 0.0
 var _occupant: Node = null
+var _seen_ray_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 var _noise_inside_db: float = 0.0
 var _inside_marker: Marker3D
 var _exit_marker: Marker3D
@@ -260,11 +261,12 @@ func _check_entered_unseen(player: Node) -> bool:
 			continue
 		var e3d: Node3D = ent as Node3D
 		var eye_pos: Vector3 = e3d.global_position + Vector3(0.0, 2.1, 0.0)
-		var dist: float = eye_pos.distance_to(target_pos)
-		if dist >= SEEN_DISTANCE:
+		if eye_pos.distance_squared_to(target_pos) >= SEEN_DISTANCE * SEEN_DISTANCE:
 			continue
-		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye_pos, target_pos, 1)
-		var hit: Dictionary = space_state.intersect_ray(query)
+		_seen_ray_query.from = eye_pos
+		_seen_ray_query.to = target_pos
+		_seen_ray_query.collision_mask = 1
+		var hit: Dictionary = space_state.intersect_ray(_seen_ray_query)
 		if hit.is_empty():
 			return false
 	return true
