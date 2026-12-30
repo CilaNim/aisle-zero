@@ -4,7 +4,8 @@ extends InteractableBase
 signal console_requested(console: SecurityConsole)
 
 const INTERCOM_COOLDOWN_SEC: float = 45.0
-const RADAR_INTERVAL: float = 0.125 # 8 FPS max when player is near monitor
+const RADAR_INTERVAL: float = 0.125 # 8 FPS max on PC when player is near monitor
+const MOBILE_RADAR_INTERVAL: float = 0.167 # 6 FPS max on mobile
 const RADAR_MAX_DIST_SQ: float = 81.0 # 9.0 m squared
 
 const INTERCOM_TARGETS: Dictionary = {
@@ -171,9 +172,10 @@ func _process(delta: float) -> void:
 				radar_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 			return
 
+	var cur_interval: float = MOBILE_RADAR_INTERVAL if (GameManager != null and GameManager.is_mobile_ui()) else RADAR_INTERVAL
 	_radar_timer += delta
-	if _radar_timer >= RADAR_INTERVAL:
-		_radar_timer -= RADAR_INTERVAL
+	if _radar_timer >= cur_interval:
+		_radar_timer -= cur_interval
 		# Only update SubViewport when player is inside SECURITY POST and within 9.0 m
 		var p_pos: Vector3 = _cached_player.global_position if (_cached_player != null and is_instance_valid(_cached_player)) else Vector3(42.0, 0.0, 42.0)
 		if not is_player_in_security_post(p_pos) or global_position.distance_squared_to(p_pos) > RADAR_MAX_DIST_SQ:

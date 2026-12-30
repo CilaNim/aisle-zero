@@ -70,9 +70,10 @@ jobs:
           rm -rf /tmp/godot/godot.zip /tmp/godot/templates.tpz /tmp/godot/tpl
           ls -lh "$HOME/.local/share/godot/export_templates/${GODOT_TPL_DIR}/"
 
-      - name: Import project and run v5.5 verification gate
+      - name: Import project and run v5.7.3 verification gate
         run: |
           /tmp/godot/godot --headless --path . --import --quit
+          /tmp/godot/godot --headless --path . --script res://tests/verify_dual_platform_crossplay_tutorial.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_scanner_box_fsm_and_mobile60.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_instant_shift_and_precompile.gd
           /tmp/godot/godot --headless --path . --script res://tests/verify_global_parity_and_hd_unit00.gd

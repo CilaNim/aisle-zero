@@ -3,8 +3,6 @@ extends Control
 
 signal closed()
 
-const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/ui/mobile_controls_ui.tscn")
-
 @onready var card: PanelContainer = $SafeAreaMargin/TopCenterAnchor/Card
 @onready var title_label: Label = $SafeAreaMargin/TopCenterAnchor/Card/Margin/VBox/TitleLabel
 @onready var preset_compact_btn: Button = $SafeAreaMargin/TopCenterAnchor/Card/Margin/VBox/PresetRow/CompactBtn
@@ -31,8 +29,8 @@ const MOBILE_CONTROLS_SCENE: PackedScene = preload("res://scenes/ui/mobile_contr
 @onready var reset_btn: Button = $SafeAreaMargin/TopCenterAnchor/Card/Margin/VBox/ActionRow/ResetBtn
 @onready var done_btn: Button = $SafeAreaMargin/TopCenterAnchor/Card/Margin/VBox/ActionRow/DoneBtn
 
-var _own_preview: MobileControlsUI = null
-var _external_preview: MobileControlsUI = null
+var _own_preview: Control = null
+var _external_preview: Control = null
 var _syncing: bool = false
 var _zone_row: HBoxContainer = null
 var _zone_lbl: Label = null
@@ -220,18 +218,26 @@ func open_customizer() -> void:
 	var existing: Array[Node] = get_tree().get_nodes_in_group("mobile_controls_ui")
 	_external_preview = null
 	for n: Node in existing:
-		if n != _own_preview and n is MobileControlsUI:
-			_external_preview = n as MobileControlsUI
+		if n != _own_preview and n is Control and n.has_method("set_preview_showcase"):
+			_external_preview = n as Control
 			break
 	if _external_preview != null:
-		_external_preview.set_preview_showcase(true)
+		_external_preview.call("set_preview_showcase", true)
 	else:
 		if _own_preview == null:
-			_own_preview = MOBILE_CONTROLS_SCENE.instantiate() as MobileControlsUI
-			_own_preview.name = "LocalPreviewMobileControls"
-			add_child(_own_preview)
-			move_child(_own_preview, 0)
-		_own_preview.set_preview_showcase(true)
+			var pr: Node = get_node_or_null("/root/PlatformRouter")
+			if pr != null and pr.has_method("instantiate_ui"):
+				_own_preview = pr.call("instantiate_ui", "mobile_controls", self, "LocalPreviewMobileControls", 1) as Control
+			if _own_preview == null:
+				var fb_ps: PackedScene = load("res://scenes/ui/mobile_controls_ui.tscn") as PackedScene
+				if fb_ps != null:
+					_own_preview = fb_ps.instantiate() as Control
+					_own_preview.name = "LocalPreviewMobileControls"
+					add_child(_own_preview)
+			if _own_preview != null:
+				move_child(_own_preview, 0)
+		if _own_preview != null:
+			_own_preview.call("set_preview_showcase", true)
 
 
 func close_customizer() -> void:
@@ -239,9 +245,9 @@ func close_customizer() -> void:
 		return
 	visible = false
 	if _external_preview != null and is_instance_valid(_external_preview):
-		_external_preview.set_preview_showcase(false)
+		_external_preview.call("set_preview_showcase", false)
 		_external_preview = null
 	if _own_preview != null and is_instance_valid(_own_preview):
-		_own_preview.set_preview_showcase(false)
+		_own_preview.call("set_preview_showcase", false)
 		_own_preview.visible = false
 	closed.emit()

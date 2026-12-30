@@ -301,17 +301,18 @@ func _flush_batched_static_geometry() -> void:
 				vault.call("set_cached_mesh", "batched_metal_props", m_mesh)
 		metal_mi.mesh = m_mesh
 		add_child(metal_mi)
-	if not _decor_crate_transforms.is_empty():
+	var is_mob_decor: bool = GameManager.is_mobile_ui()
+	if not is_mob_decor and not _decor_crate_transforms.is_empty():
 		var mmi_dc: MultiMeshInstance3D = _create_multimesh("MultiMesh_DecorCrates", MeshFactory.get_decor_crate_mesh(), _decor_crate_transforms)
 		mmi_dc.visibility_range_end = 36.0
 		mmi_dc.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		mmi_dc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if not _plastic_crate_transforms.is_empty():
+	if not is_mob_decor and not _plastic_crate_transforms.is_empty():
 		var mmi_pc: MultiMeshInstance3D = _create_multimesh("MultiMesh_PlasticCrates", MeshFactory.get_plastic_crate_mesh(), _plastic_crate_transforms)
 		mmi_pc.visibility_range_end = 36.0
 		mmi_pc.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		mmi_pc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if not _drum_transforms.is_empty():
+	if not is_mob_decor and not _drum_transforms.is_empty():
 		var mmi_dr: MultiMeshInstance3D = _create_multimesh("MultiMesh_IndustrialDrums", MeshFactory.get_industrial_drum_mesh(), _drum_transforms)
 		mmi_dr.visibility_range_end = 36.0
 		mmi_dr.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
@@ -611,83 +612,85 @@ func _build_architecture_multimeshes() -> void:
 	var mmi_col: MultiMeshInstance3D = _create_multimesh("MultiMesh_StructuralColumns", MeshFactory.get_i_beam_column_mesh(), col_xforms)
 	mmi_col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Industrial cooling/ventilation pipes with ring flanges along COLD STORAGE & BREAKER ROOM walls
-	var pipe_xforms: Array[Transform3D] = [
-		Transform3D(Basis.IDENTITY, Vector3(31.0, 4.9, 47.30)),
-		Transform3D(Basis.IDENTITY, Vector3(31.0, 4.2, 47.30)),
-		Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(47.30, 4.9, 34.0)),
-		Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.72, 4.7, 34.0)),
-	]
-	var mmi_pipes: MultiMeshInstance3D = _create_multimesh("MultiMesh_IndustrialPipes", MeshFactory.get_flanged_pipe_mesh(28.0), pipe_xforms)
-	mmi_pipes.visibility_range_end = 36.0
-	mmi_pipes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Industrial cooling/ventilation pipes with ring flanges along COLD STORAGE & BREAKER ROOM walls (skipped on mobile TBDR)
+	if not GameManager.is_mobile_ui():
+		var pipe_xforms: Array[Transform3D] = [
+			Transform3D(Basis.IDENTITY, Vector3(31.0, 4.9, 47.30)),
+			Transform3D(Basis.IDENTITY, Vector3(31.0, 4.2, 47.30)),
+			Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(47.30, 4.9, 34.0)),
+			Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.72, 4.7, 34.0)),
+		]
+		var mmi_pipes: MultiMeshInstance3D = _create_multimesh("MultiMesh_IndustrialPipes", MeshFactory.get_flanged_pipe_mesh(28.0), pipe_xforms)
+		mmi_pipes.visibility_range_end = 36.0
+		mmi_pipes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_zone_details() -> void:
-	# Corner bumper bollards protecting rack ends & doorway jambs
-	var bollard_xforms: Array[Transform3D] = []
-	for rz: float in [6.0, 12.0, 18.0, 24.0, 30.0]:
-		bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(22.0, 0.0, rz - 0.9)))
-		bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(24.0, 0.0, rz - 0.9)))
-	bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(10.7, 0.0, 6.9)))
-	bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(10.7, 0.0, 9.3)))
-	bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(14.7, 0.0, 36.9)))
-	bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(14.7, 0.0, 40.1)))
-	var mmi_bol: MultiMeshInstance3D = _create_multimesh("MultiMesh_Bollards", MeshFactory.get_bollard_mesh(), bollard_xforms)
-	mmi_bol.visibility_range_end = 36.0
-	mmi_bol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not GameManager.is_mobile_ui():
+		# Corner bumper bollards protecting rack ends & doorway jambs
+		var bollard_xforms: Array[Transform3D] = []
+		for rz: float in [6.0, 12.0, 18.0, 24.0, 30.0]:
+			bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(22.0, 0.0, rz - 0.9)))
+			bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(24.0, 0.0, rz - 0.9)))
+		bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(10.7, 0.0, 6.9)))
+		bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(10.7, 0.0, 9.3)))
+		bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(14.7, 0.0, 36.9)))
+		bollard_xforms.append(Transform3D(Basis.IDENTITY, Vector3(14.7, 0.0, 40.1)))
+		var mmi_bol: MultiMeshInstance3D = _create_multimesh("MultiMesh_Bollards", MeshFactory.get_bollard_mesh(), bollard_xforms)
+		mmi_bol.visibility_range_end = 36.0
+		mmi_bol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Drainage floor grates along AISLE 00 & COLD STORAGE
-	var grate_xforms: Array[Transform3D] = []
-	for gz: float in [6.0, 12.0, 18.0, 24.0, 30.0]:
-		grate_xforms.append(Transform3D(Basis.IDENTITY, Vector3(23.0, 0.0, gz)))
-	for gx: float in [20.0, 27.0, 34.0]:
-		grate_xforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(gx, 0.0, 45.2)))
-	var mmi_grate: MultiMeshInstance3D = _create_multimesh("MultiMesh_FloorGrates", MeshFactory.get_floor_grate_mesh(), grate_xforms)
-	mmi_grate.visibility_range_end = 34.0
-	mmi_grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Drainage floor grates along AISLE 00 & COLD STORAGE
+		var grate_xforms: Array[Transform3D] = []
+		for gz: float in [6.0, 12.0, 18.0, 24.0, 30.0]:
+			grate_xforms.append(Transform3D(Basis.IDENTITY, Vector3(23.0, 0.0, gz)))
+		for gx: float in [20.0, 27.0, 34.0]:
+			grate_xforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(gx, 0.0, 45.2)))
+		var mmi_grate: MultiMeshInstance3D = _create_multimesh("MultiMesh_FloorGrates", MeshFactory.get_floor_grate_mesh(), grate_xforms)
+		mmi_grate.visibility_range_end = 34.0
+		mmi_grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Wall conduit boxes & twin pipes
-	var cond_xforms: Array[Transform3D] = [
-		Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.32, 0.0, 12.0)),
-		Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.32, 0.0, 28.0)),
-		Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(47.68, 0.0, 16.0)),
-		Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(47.68, 0.0, 28.0)),
-		Transform3D(Basis.IDENTITY, Vector3(14.0, 0.0, 0.32)),
-		Transform3D(Basis.IDENTITY, Vector3(34.0, 0.0, 0.32)),
-	]
-	var mmi_cond: MultiMeshInstance3D = _create_multimesh("MultiMesh_WallConduits", MeshFactory.get_wall_conduit_box_mesh(), cond_xforms)
-	mmi_cond.visibility_range_end = 36.0
-	mmi_cond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Wall conduit boxes & twin pipes
+		var cond_xforms: Array[Transform3D] = [
+			Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.32, 0.0, 12.0)),
+			Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.32, 0.0, 28.0)),
+			Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(47.68, 0.0, 16.0)),
+			Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(47.68, 0.0, 28.0)),
+			Transform3D(Basis.IDENTITY, Vector3(14.0, 0.0, 0.32)),
+			Transform3D(Basis.IDENTITY, Vector3(34.0, 0.0, 0.32)),
+		]
+		var mmi_cond: MultiMeshInstance3D = _create_multimesh("MultiMesh_WallConduits", MeshFactory.get_wall_conduit_box_mesh(), cond_xforms)
+		mmi_cond.visibility_range_end = 36.0
+		mmi_cond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Overhead ventilation ducts
-	var duct_xforms: Array[Transform3D] = [
-		Transform3D(Basis.IDENTITY, Vector3(18.0, 5.72, 24.0)),
-		Transform3D(Basis.IDENTITY, Vector3(28.0, 5.72, 24.0)),
-	]
-	var mmi_duct: MultiMeshInstance3D = _create_multimesh("MultiMesh_OverheadDucts", MeshFactory.get_overhead_duct_mesh(44.0), duct_xforms)
-	mmi_duct.visibility_range_end = 38.0
-	mmi_duct.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Overhead ventilation ducts
+		var duct_xforms: Array[Transform3D] = [
+			Transform3D(Basis.IDENTITY, Vector3(18.0, 5.72, 24.0)),
+			Transform3D(Basis.IDENTITY, Vector3(28.0, 5.72, 24.0)),
+		]
+		var mmi_duct: MultiMeshInstance3D = _create_multimesh("MultiMesh_OverheadDucts", MeshFactory.get_overhead_duct_mesh(44.0), duct_xforms)
+		mmi_duct.visibility_range_end = 38.0
+		mmi_duct.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Wall fire extinguisher cabinets
-	var ext_xforms: Array[Transform3D] = [
-		Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.42, 1.35, 7.2)),
-		Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(47.58, 1.35, 9.0)),
-		Transform3D(Basis(Vector3.UP, PI), Vector3(12.2, 1.35, 33.74)),
-		Transform3D(Basis(Vector3.UP, PI), Vector3(28.0, 1.35, 47.58)),
-	]
-	var mmi_ext: MultiMeshInstance3D = _create_multimesh("MultiMesh_Extinguishers", MeshFactory.get_extinguisher_cabinet_mesh(), ext_xforms)
-	mmi_ext.visibility_range_end = 34.0
-	mmi_ext.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Wall fire extinguisher cabinets
+		var ext_xforms: Array[Transform3D] = [
+			Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.42, 1.35, 7.2)),
+			Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(47.58, 1.35, 9.0)),
+			Transform3D(Basis(Vector3.UP, PI), Vector3(12.2, 1.35, 33.74)),
+			Transform3D(Basis(Vector3.UP, PI), Vector3(28.0, 1.35, 47.58)),
+		]
+		var mmi_ext: MultiMeshInstance3D = _create_multimesh("MultiMesh_Extinguishers", MeshFactory.get_extinguisher_cabinet_mesh(), ext_xforms)
+		mmi_ext.visibility_range_end = 34.0
+		mmi_ext.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# 2 parked manual pallet jacks (clear of NavMesh main lanes)
-	var jack_xforms: Array[Transform3D] = [
-		Transform3D(Basis(Vector3.UP, deg_to_rad(18.0)), Vector3(36.2, 0.0, 8.2)),
-		Transform3D(Basis(Vector3.UP, deg_to_rad(-14.0)), Vector3(12.5, 0.0, 31.2)),
-	]
-	var mmi_jack: MultiMeshInstance3D = _create_multimesh("MultiMesh_PalletJacks", MeshFactory.get_pallet_jack_mesh(), jack_xforms)
-	mmi_jack.visibility_range_end = 34.0
-	mmi_jack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# 2 parked manual pallet jacks (clear of NavMesh main lanes)
+		var jack_xforms: Array[Transform3D] = [
+			Transform3D(Basis(Vector3.UP, deg_to_rad(18.0)), Vector3(36.2, 0.0, 8.2)),
+			Transform3D(Basis(Vector3.UP, deg_to_rad(-14.0)), Vector3(12.5, 0.0, 31.2)),
+		]
+		var mmi_jack: MultiMeshInstance3D = _create_multimesh("MultiMesh_PalletJacks", MeshFactory.get_pallet_jack_mesh(), jack_xforms)
+		mmi_jack.visibility_range_end = 34.0
+		mmi_jack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# 1 merged multi-surface ArrayMesh combining all 4 unique zone furniture sets (saves 3 MIs)
 	var zp_merged_st_groups: Array[Dictionary] = []
@@ -1527,6 +1530,12 @@ func _build_occluders() -> void:
 	_add_box_occluder("Occ_ColdDivider_W", Vector3(21.0, 3.25, 34.0), Vector3(8.0, 6.4, 0.24))
 	_add_box_occluder("Occ_ColdDivider_E", Vector3(41.0, 3.25, 34.0), Vector3(10.0, 6.4, 0.24))
 	_add_box_occluder("Occ_PackingWall_W", Vector3(36.0, 3.25, 16.0), Vector3(0.24, 6.4, 12.0))
+
+	# 4 additional interior solid occluders (total = 22 >= 20)
+	_add_box_occluder("Occ_ColdPillar_1", Vector3(24.0, 3.25, 39.0), Vector3(1.4, 6.4, 1.4))
+	_add_box_occluder("Occ_ColdPillar_2", Vector3(36.0, 3.25, 40.0), Vector3(1.4, 6.4, 1.4))
+	_add_box_occluder("Occ_SecWall_Mid", Vector3(10.0, 3.25, 6.5), Vector3(0.24, 6.4, 0.95))
+	_add_box_occluder("Occ_Conveyor", Vector3(46.5, 0.45, 12.0), Vector3(1.0, 0.85, 15.8))
 
 	# 10 rack core occluders (bottom at Y = 1.35 so low shelf sightlines stay clean)
 	var row_zs: Array[float] = [6.0, 12.0, 18.0, 24.0, 30.0]

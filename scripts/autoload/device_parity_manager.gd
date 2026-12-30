@@ -58,23 +58,23 @@ static func get_mobile_target_3d_scale(quality_preset: int, vp_size: Vector2, us
 	var short_side: float = minf(vp_size.x, vp_size.y)
 	if short_side <= 0.0:
 		short_side = 1080.0
-	var target_h: float = 660.0
-	var min_c: float = 0.52
-	var max_c: float = 0.85
+	var target_h: float = 600.0
+	var min_c: float = 0.46
+	var max_c: float = 0.72
 	if quality_preset <= 0:
-		target_h = 540.0
-		min_c = 0.45
-		max_c = 0.75
+		target_h = 500.0
+		min_c = 0.42
+		max_c = 0.60
 	elif quality_preset >= 2:
-		target_h = 760.0
+		target_h = 720.0
 		min_c = 0.58
-		max_c = 0.85
+		max_c = 0.78
 	var raw: float = (target_h / short_side) * clampf(user_mult, 0.75, 1.15)
 	return clampf(raw, min_c, max_c)
 
 
 static func get_capped_3d_scale(requested_scale: float, vp_size: Vector2, is_mobile: bool) -> float:
-	var clamped: float = clampf(requested_scale, 0.50 if is_mobile else 0.55, 1.0)
+	var clamped: float = clampf(requested_scale, 0.42 if is_mobile else 0.55, 1.0)
 	if not is_mobile:
 		return clamped
 	var short_side: float = minf(vp_size.x, vp_size.y)
@@ -82,8 +82,8 @@ static func get_capped_3d_scale(requested_scale: float, vp_size: Vector2, is_mob
 		return clamped
 	var max_short: float = float(FAIR_PLAY_LOCKS["mobile_max_3d_short_side"])
 	if short_side * clamped > max_short:
-		clamped = maxf(0.50, max_short / short_side)
-	return clampf(clamped, 0.50, maxf(0.50, requested_scale))
+		clamped = maxf(0.42, max_short / short_side)
+	return clampf(clamped, 0.42, maxf(0.42, requested_scale))
 
 
 static func get_normalized_touch_scale(vp_size: Vector2) -> float:
@@ -96,17 +96,17 @@ static func get_fair_play_preset(is_mobile: bool) -> Dictionary:
 		"graphics_quality": 1,
 		"gfx_lighting_quality": 1,
 		"gfx_shadows_mode": 1 if is_mobile else 2,
-		"gfx_shadow_resolution": 1024,
+		"gfx_shadow_resolution": 512 if is_mobile else 1024,
 		"gfx_texture_quality": 1,
-		"gfx_normal_wear_detail": true,
+		"gfx_normal_wear_detail": not is_mobile,
 		"gfx_reflections_enabled": not is_mobile,
-		"gfx_particles_level": 1 if is_mobile else 2,
+		"gfx_particles_level": 0 if is_mobile else 2,
 		"gfx_light_shafts": not is_mobile,
 		"gfx_glow_enabled": not is_mobile,
 		"gfx_crt_mode": 1 if is_mobile else 2,
 		"gfx_view_distance": 36 if is_mobile else 55,
-		"gfx_render_scale": 0.78 if is_mobile else 0.90,
-		"render_scale": 0.78 if is_mobile else 0.90,
+		"gfx_render_scale": 0.60 if is_mobile else 0.90,
+		"render_scale": 0.60 if is_mobile else 0.90,
 		"gfx_fps_limit": 60,
 		"fps_limit": 60,
 		"gfx_vsync_mode": not is_mobile,

@@ -1,9 +1,9 @@
 class_name MobilePerfGovernor
 extends Node
 
-const SAMPLE_WINDOW_SEC: float = 1.00
+const SAMPLE_WINDOW_SEC: float = 0.75
 const RING_SIZE: int = 90
-const MIN_SCALE_FLOOR: float = 0.50
+const MIN_SCALE_FLOOR: float = 0.42
 const STEP_DOWN: float = 0.04
 const STEP_UP: float = 0.04
 const MAX_LOD_THRESHOLD: float = 4.0
@@ -91,7 +91,7 @@ func evaluate_frame_time_ms(avg_ms: float, p95_ms: float = -1.0, window_sec: flo
 		return current_scale
 	var eff_p95: float = avg_ms if p95_ms < 0.0 else p95_ms
 	var budget_ms: float = 1000.0 / float(maxi(30, target_fps))
-	var s1_thresh: float = budget_ms / 0.90  # < target_fps * 0.90
+	var s1_thresh: float = (1000.0 / 58.0) if target_fps == 60 else (budget_ms / 0.90)
 	var s2_thresh: float = budget_ms / 0.83
 	var recover_thresh: float = budget_ms / 0.98  # > target_fps * 0.98
 	var changed: bool = false

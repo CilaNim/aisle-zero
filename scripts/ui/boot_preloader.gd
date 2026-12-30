@@ -15,14 +15,9 @@ enum BootStage {
 	DONE = 9,
 }
 
-const PRELOAD_SCENE_PATHS: Array[String] = [
-	"res://scenes/main_menu.tscn",
-	"res://scenes/game.tscn",
-	"res://scenes/cutscene/engine_intro_cutscene.tscn",
-]
-
 @export var auto_transition_on_complete: bool = true
 
+var _scene_paths: Array[String] = []
 var _stage: BootStage = BootStage.START_CACHE_OR_BAKE
 var _boot_t0_usec: int = 0
 var _tex_task_id: int = -1
@@ -225,18 +220,29 @@ func _process(delta: float) -> void:
 				_meshes_built = true
 				return
 			# Load strictly ONE scene per frame synchronously to avoid Godot 4.8 threaded preload() deadlock
-			if _scene_load_idx >= PRELOAD_SCENE_PATHS.size():
+			if _scene_paths.is_empty():
+				var pr: Node = get_node_or_null("/root/PlatformRouter")
+				if pr != null and pr.has_method("get_preload_scene_paths"):
+					for rp_v: Variant in pr.call("get_preload_scene_paths"):
+						_scene_paths.append(str(rp_v))
+				else:
+					_scene_paths = [
+						"res://scenes/main_menu.tscn",
+						"res://scenes/game.tscn",
+						"res://scenes/cutscene/engine_intro_cutscene.tscn",
+					]
+			if _scene_load_idx >= _scene_paths.size():
 				_audio_idx = 0
 				_set_stage_text("BOOT_STAGE_AUDIO", 65.0)
 				_stage = BootStage.PREWARM_AUDIO
 				return
-			var sp: String = PRELOAD_SCENE_PATHS[_scene_load_idx]
+			var sp: String = _scene_paths[_scene_load_idx]
 			if not GlobalAssetVault.cached_scenes.has(sp):
 				var loaded_ps: PackedScene = load(sp) as PackedScene
 				if loaded_ps != null:
 					GlobalAssetVault.cached_scenes[sp] = loaded_ps
 			_scene_load_idx += 1
-			_target_progress = 48.0 + (float(_scene_load_idx) / float(PRELOAD_SCENE_PATHS.size())) * 17.0
+			_target_progress = 48.0 + (float(_scene_load_idx) / float(maxi(1, _scene_paths.size()))) * 17.0
 			return
 
 		BootStage.PREWARM_AUDIO:

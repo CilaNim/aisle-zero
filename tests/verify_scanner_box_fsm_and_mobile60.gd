@@ -62,7 +62,10 @@ func _run_all() -> void:
 	gm.set("shift_level", 1)
 	gm.set("current_shift_seed", 101)
 	gm.set("current_shift_layout", {})
-	gm.call("set_mobile_preview_mode", false)
+	var pr: Node = root.get_node_or_null("PlatformRouter")
+	if pr != null:
+		pr.call("set_platform_override", 1, true)
+	gm.call("set_mobile_preview_mode", true)
 
 	var game_ps: PackedScene = load("res://scenes/game.tscn") as PackedScene
 	var g: Node = game_ps.instantiate()
@@ -90,6 +93,8 @@ func _run_all() -> void:
 	root.remove_child(g)
 	g.queue_free()
 	await _wait_frames(3)
+	if pr != null:
+		pr.call("set_platform_override", -1, true)
 	_restore_gm(gm)
 	print("SUMMARY: %d passed, %d failed" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -227,7 +232,7 @@ func _test_part_b_mobile60(gm: Node, g: Node, wb: Node, pl: Node3D) -> void:
 	print("--- PART B: MOBILE 60 FPS PIPELINE AUDIT ---")
 	# 1. project.godot .mobile overrides
 	_check(str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile", "")) == "mobile", "rendering_method.mobile == mobile")
-	_check(int(ProjectSettings.get_setting("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", 0)) == 1024, "atlas_size.mobile == 1024")
+	_check(int(ProjectSettings.get_setting("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", 0)) == 512, "atlas_size.mobile == 512")
 	_check(bool(ProjectSettings.get_setting("rendering/lights_and_shadows/positional_shadow/atlas_16_bits.mobile", false)), "atlas_16_bits.mobile == true")
 	_check(int(ProjectSettings.get_setting("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality.mobile", -1)) == 0, "soft_shadow_filter_quality.mobile == 0 (Hard 1-tap)")
 	_check(int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d.mobile", -1)) == 0, "msaa_3d.mobile == 0")

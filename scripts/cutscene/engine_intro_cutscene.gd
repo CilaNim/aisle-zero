@@ -4,7 +4,6 @@ extends Node3D
 const DURATION_SEC: float = 27.6
 const SKIP_HOLD_DURATION: float = 0.60
 const ANIM_NAME: String = "opening_descent"
-const MAIN_MENU_PATH: String = "res://scenes/main_menu.tscn"
 const ENTITY_VISUALS_SCRIPT: Script = preload("res://scripts/entity/entity_visuals.gd")
 
 @export var test_force_play: bool = false

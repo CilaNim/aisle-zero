@@ -139,11 +139,11 @@ func _apply_mobile_lod_ranges() -> void:
 		if is_mob:
 			var nm: String = mi.name.to_lower()
 			var is_fine: bool = ("tooth" in nm) or ("teeth" in nm) or ("mandible" in nm) or ("cable" in nm) or ("bolt" in nm) or ("tendon" in nm) or ("lens" in nm) or ("claw" in nm)
-			mi.visibility_range_end = 8.0 if is_fine else 18.0
+			mi.visibility_range_end = 6.5 if is_fine else 15.0
 		else:
 			mi.visibility_range_end = 22.0
 	if _lod2_mesh != null and is_instance_valid(_lod2_mesh):
-		_lod2_mesh.visibility_range_begin = 18.0 if is_mob else 22.0
+		_lod2_mesh.visibility_range_begin = 15.0 if is_mob else 22.0
 		_lod2_mesh.visibility_range_end = 45.0
 
 

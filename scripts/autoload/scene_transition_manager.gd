@@ -73,7 +73,12 @@ func transition_to(scene_key_or_path: String, _params: Dictionary = {}) -> void:
 	_is_transitioning = true
 	var vault: Node = get_node_or_null("/root/GlobalAssetVault")
 	var target_path: String = scene_key_or_path
-	if vault != null:
+	var pr: Node = get_node_or_null("/root/PlatformRouter")
+	if pr != null and scene_key_or_path == "main_menu" and pr.has_method("get_ui_scene_path"):
+		var routed: String = str(pr.call("get_ui_scene_path", "main_menu"))
+		if routed != "":
+			target_path = routed
+	elif vault != null:
 		var sp_map: Dictionary = vault.get("SCENE_PATHS") as Dictionary
 		if sp_map.has(scene_key_or_path):
 			target_path = str(sp_map[scene_key_or_path])

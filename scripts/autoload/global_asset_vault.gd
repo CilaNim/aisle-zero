@@ -194,6 +194,11 @@ func wait_for_disk_write() -> void:
 
 func get_cached_scene(key_or_path: String) -> PackedScene:
 	var path: String = str(SCENE_PATHS.get(key_or_path, key_or_path))
+	var pr: Node = get_node_or_null("/root/PlatformRouter")
+	if pr != null and key_or_path == "main_menu" and pr.has_method("get_ui_scene_path"):
+		var routed: String = str(pr.call("get_ui_scene_path", "main_menu"))
+		if routed != "":
+			path = routed
 	if cached_scenes.has(path):
 		return cached_scenes[path] as PackedScene
 	var ps: PackedScene = load(path) as PackedScene
@@ -272,8 +277,15 @@ func ensure_ready_sync() -> void:
 	register_core_materials()
 	prebuild_warehouse_meshes()
 	prebuild_unit00_meshes()
-	for p_v: Variant in SCENE_PATHS.values():
-		var p: String = str(p_v)
+	var pr: Node = get_node_or_null("/root/PlatformRouter")
+	var preload_paths: Array[String] = []
+	if pr != null and pr.has_method("get_preload_scene_paths"):
+		for rp_v: Variant in pr.call("get_preload_scene_paths"):
+			preload_paths.append(str(rp_v))
+	else:
+		for p_v: Variant in SCENE_PATHS.values():
+			preload_paths.append(str(p_v))
+	for p: String in preload_paths:
 		if not cached_scenes.has(p) and ResourceLoader.exists(p):
 			cached_scenes[p] = load(p) as PackedScene
 	is_precompiled = true

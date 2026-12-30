@@ -1,13 +1,9 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/warehouse_builder.gd" id="1_wb"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/entity.tscn" id="3_entity"]
 [ext_resource type="Shader" path="res://shaders/aisle_zero_crt.gdshader" id="4_crt"]
-[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="5_hud"]
-[ext_resource type="PackedScene" path="res://scenes/ui/fuse_minigame_ui.tscn" id="6_fuse"]
-[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="7_pause"]
-[ext_resource type="PackedScene" path="res://scenes/ui/end_screen.tscn" id="8_end"]
 [ext_resource type="Script" path="res://scripts/world/lighting_controller.gd" id="9_lc"]
 [ext_resource type="Script" path="res://scripts/player/guidance_system.gd" id="10_gs"]
 [ext_resource type="Script" path="res://scripts/world/intro_scare_controller.gd" id="11_is"]
@@ -17,17 +13,13 @@
 [ext_resource type="Script" path="res://scripts/world/uv_reveal_system.gd" id="15_uv"]
 [ext_resource type="PackedScene" path="res://scenes/ui/security_console_ui.tscn" id="16_scui"]
 [ext_resource type="PackedScene" path="res://scenes/ui/vectra_upgrade_ui.tscn" id="17_vui"]
-[ext_resource type="PackedScene" path="res://scenes/ui/manual_book_ui.tscn" id="18_mbui"]
 [ext_resource type="Script" path="res://scripts/player/spectator_controller.gd" id="19_sc"]
 [ext_resource type="PackedScene" path="res://scenes/ui/spectator_ui.tscn" id="20_sui"]
 [ext_resource type="PackedScene" path="res://scenes/ui/achievement_toast.tscn" id="21_at"]
-[ext_resource type="PackedScene" path="res://scenes/ui/mobile_controls_ui.tscn" id="22_mc"]
 [ext_resource type="Script" path="res://scripts/world/mobile_perf_governor.gd" id="23_mpg"]
 [ext_resource type="Script" path="res://scripts/world/zone_light_culler.gd" id="24_zlc"]
-[ext_resource type="PackedScene" path="res://scenes/ui/touch_size_customizer_ui.tscn" id="25_tcu"]
-[ext_resource type="PackedScene" path="res://scenes/ui/scan_math_minigame_ui.tscn" id="26_smui"]
-[ext_resource type="PackedScene" path="res://scenes/ui/beacon_wire_cut_ui.tscn" id="27_bwui"]
 [ext_resource type="Script" path="res://scripts/world/dispatch_voice_system.gd" id="28_dvs"]
+[ext_resource type="Script" path="res://scripts/world/shift1_tutorial_controller.gd" id="29_tut"]
 
 [sub_resource type="GDScript" id="GDScript_game_root"]
 script/source = "extends Node3D
@@ -43,22 +35,27 @@ const PLAYER_SCENE: PackedScene = preload(\"res://scenes/player.tscn\")
 @onready var guidance_system: GuidanceSystem = $GuidanceSystem
 @onready var spectator_controller: SpectatorController = $SpectatorController
 @onready var crt_rect: ColorRect = $CrtLayer/CrtRect
-@onready var hud: HUDController = $UILayer/HUD
-@onready var fuse_ui: FuseMinigameUI = $UILayer/FuseMinigameUI
-@onready var scan_math_ui: ScanMathMinigameUI = $UILayer/ScanMathMinigameUI
-@onready var beacon_wire_ui: BeaconWireCutUI = $UILayer/BeaconWireCutUI
-@onready var pause_menu: PauseMenu = $UILayer/PauseMenu
+@onready var ui_layer: CanvasLayer = $UILayer
 @onready var lore_ui: LoreReaderUI = $UILayer/LoreReaderUI
-@onready var end_screen: EndScreen = $UILayer/EndScreen
 @onready var security_console_ui: SecurityConsoleUI = $UILayer/SecurityConsoleUI
 @onready var vectra_ui: VectraUpgradeUI = $UILayer/VectraUpgradeUI
-@onready var manual_book_ui: ManualBookUI = $UILayer/ManualBookUI
 @onready var spectator_ui: SpectatorUI = $UILayer/SpectatorUI
-@onready var mobile_controls: MobileControlsUI = $UILayer/MobileControlsUI
 @onready var prewarmer: ShaderPrewarmer = $ShaderPrewarmer
 @onready var shift_events: ShiftEventController = $ShiftEventController
 @onready var zone_light_culler: ZoneLightCuller = $ZoneLightCuller
 @onready var dispatch_vo: DispatchVoiceSystem = $DispatchVoiceSystem
+@onready var tutorial_ctrl: Shift1TutorialController = $Shift1TutorialController
+
+var hud: Control = null
+var fuse_ui: Control = null
+var scan_math_ui: Control = null
+var beacon_wire_ui: Control = null
+var pause_menu: Control = null
+var end_screen: Control = null
+var manual_book_ui: Control = null
+var mobile_controls: Control = null
+var touch_customizer_ui: Control = null
+var tutorial_banner: Control = null
 
 var player: PlayerController = null
 var acoustic_sensor: AcousticSensor = null
@@ -68,7 +65,43 @@ var _intro_pulse: float = 0.0
 var _local_wired: bool = false
 
 
+func _mount_platform_ui() -> void:
+	if ui_layer == null:
+		return
+	var is_mob: bool = PlatformRouter.is_mobile()
+	hud = PlatformRouter.instantiate_ui(\"hud\", ui_layer, \"HUD\") as Control
+	if is_mob:
+		mobile_controls = PlatformRouter.instantiate_ui(\"mobile_controls\", ui_layer, \"MobileControlsUI\") as Control
+	else:
+		mobile_controls = null
+	tutorial_banner = PlatformRouter.instantiate_ui(\"tutorial_banner\", ui_layer, \"TutorialBanner\") as Control
+	fuse_ui = PlatformRouter.instantiate_ui(\"fuse_minigame\", ui_layer, \"FuseMinigameUI\") as Control
+	scan_math_ui = PlatformRouter.instantiate_ui(\"scan_math_minigame\", ui_layer, \"ScanMathMinigameUI\") as Control
+	beacon_wire_ui = PlatformRouter.instantiate_ui(\"beacon_wire_cut\", ui_layer, \"BeaconWireCutUI\") as Control
+	manual_book_ui = PlatformRouter.instantiate_ui(\"manual_book\", ui_layer, \"ManualBookUI\") as Control
+	pause_menu = PlatformRouter.instantiate_ui(\"pause_menu\", ui_layer, \"PauseMenu\") as Control
+	end_screen = PlatformRouter.instantiate_ui(\"end_screen\", ui_layer, \"EndScreen\") as Control
+	if is_mob:
+		touch_customizer_ui = PlatformRouter.instantiate_ui(\"touch_size_customizer\", ui_layer, \"TouchSizeCustomizerUI\") as Control
+	else:
+		touch_customizer_ui = null
+	# Keep HUD/touch/tutorial under modal UIs and AchievementToast on top
+	var bottom_order: Array[Node] = []
+	if hud != null:
+		bottom_order.append(hud)
+	if mobile_controls != null:
+		bottom_order.append(mobile_controls)
+	if tutorial_banner != null:
+		bottom_order.append(tutorial_banner)
+	for bi: int in range(bottom_order.size()):
+		ui_layer.move_child(bottom_order[bi], bi)
+	var toast_n: Node = ui_layer.get_node_or_null(\"AchievementToast\")
+	if toast_n != null:
+		ui_layer.move_child(toast_n, ui_layer.get_child_count() - 1)
+
+
 func _ready() -> void:
+	_mount_platform_ui()
 	if crt_rect != null and crt_rect.material is ShaderMaterial:
 		_crt_mat = crt_rect.material as ShaderMaterial
 		_crt_mat.set_shader_parameter(\"crt_enabled\", bool(GameManager.settings.get(\"crt_enabled\", true)))
@@ -256,6 +289,9 @@ func _try_wire_local_player(node: Node) -> void:
 
 	if shift_events != null:
 		shift_events.setup(lighting_controller, $WorldEnvironment, acoustic_sensor, intro_scare)
+
+	if tutorial_ctrl != null:
+		tutorial_ctrl.setup(player, warehouse, tutorial_banner)
 
 	if player.has_method(\"apply_graphics_quality\"):
 		player.call(\"apply_graphics_quality\", int(GameManager.settings.get(\"graphics_quality\", 1)))
@@ -501,33 +537,15 @@ material = SubResource("ShaderMaterial_game_crt")
 [node name="UILayer" type="CanvasLayer" parent="."]
 layer = 2
 
-[node name="HUD" parent="UILayer" instance=ExtResource("5_hud")]
-
-[node name="MobileControlsUI" parent="UILayer" instance=ExtResource("22_mc")]
-
-[node name="FuseMinigameUI" parent="UILayer" instance=ExtResource("6_fuse")]
-
-[node name="ScanMathMinigameUI" parent="UILayer" instance=ExtResource("26_smui")]
-
-[node name="BeaconWireCutUI" parent="UILayer" instance=ExtResource("27_bwui")]
-
-[node name="PauseMenu" parent="UILayer" instance=ExtResource("7_pause")]
-
 [node name="LoreReaderUI" parent="UILayer" instance=ExtResource("12_lore")]
-
-[node name="EndScreen" parent="UILayer" instance=ExtResource("8_end")]
 
 [node name="SecurityConsoleUI" parent="UILayer" instance=ExtResource("16_scui")]
 
 [node name="VectraUpgradeUI" parent="UILayer" instance=ExtResource("17_vui")]
 
-[node name="ManualBookUI" parent="UILayer" instance=ExtResource("18_mbui")]
-
 [node name="SpectatorUI" parent="UILayer" instance=ExtResource("20_sui")]
 
 [node name="AchievementToast" parent="UILayer" instance=ExtResource("21_at")]
-
-[node name="TouchSizeCustomizerUI" parent="UILayer" instance=ExtResource("25_tcu")]
 
 [node name="ShaderPrewarmer" type="CanvasLayer" parent="."]
 script = ExtResource("13_pw")
@@ -540,3 +558,6 @@ script = ExtResource("24_zlc")
 
 [node name="DispatchVoiceSystem" type="Node" parent="."]
 script = ExtResource("28_dvs")
+
+[node name="Shift1TutorialController" type="Node3D" parent="."]
+script = ExtResource("29_tut")

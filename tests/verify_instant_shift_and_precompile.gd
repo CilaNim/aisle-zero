@@ -64,12 +64,12 @@ func _run_boot_cycle(boot_ps: PackedScene) -> Dictionary:
 
 
 func _run_all() -> void:
-	print("=== VERIFY INSTANT SHIFT & BOOT PRECOMPILE (v5.7.2) ===")
+	print("=== VERIFY INSTANT SHIFT & BOOT PRECOMPILE (v5.7.3) ===")
 	var gm: Node = root.get_node_or_null("GameManager")
 	var vault: Node = root.get_node_or_null("GlobalAssetVault")
 	var stm: Node = root.get_node_or_null("SceneTransitionManager")
 	var lm: Node = root.get_node_or_null("LocalizationManager")
-	_check(gm != null and vault != null and stm != null and lm != null, "All v5.7.2 autoloads present")
+	_check(gm != null and vault != null and stm != null and lm != null, "All v5.7.3 autoloads present")
 	if gm == null or vault == null or stm == null or lm == null:
 		quit(1)
 		return
@@ -81,8 +81,8 @@ func _run_all() -> void:
 	gm.call("set_mobile_preview_mode", false)
 
 	# 0. Version & project.godot main_scene
-	_check(str(gm.get("APP_VERSION")) == "5.7.2", "APP_VERSION == 5.7.2", str(gm.get("APP_VERSION")))
-	_check(int(gm.get("APP_VERSION_CODE")) == 5720, "APP_VERSION_CODE == 5720", str(gm.get("APP_VERSION_CODE")))
+	_check(str(gm.get("APP_VERSION")) == "5.7.3", "APP_VERSION == 5.7.3", str(gm.get("APP_VERSION")))
+	_check(int(gm.get("APP_VERSION_CODE")) == 5730, "APP_VERSION_CODE == 5730", str(gm.get("APP_VERSION_CODE")))
 	_check(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/boot_preloader.tscn", "main_scene == boot_preloader.tscn")
 
 	var boot_ps: PackedScene = load("res://scenes/boot_preloader.tscn") as PackedScene
@@ -183,7 +183,7 @@ func _run_all() -> void:
 	_check(missing.is_empty(), "RU/EN translation parity 100% (0 missing)", str(missing))
 	var ep_f: FileAccess = FileAccess.open("res://export_presets.cfg", FileAccess.READ)
 	var ep_txt: String = ep_f.get_as_text() if ep_f != null else ""
-	_check(ep_txt.contains("version/code=5720") and ep_txt.contains("raw_sfx") and ep_txt.contains("relay_server"), "export_presets.cfg v5.7.2 exclusions verified")
+	_check(ep_txt.contains("version/code=5730") and ep_txt.contains("raw_sfx") and ep_txt.contains("relay_server"), "export_presets.cfg v5.7.3 exclusions verified")
 
 	g.queue_free()
 	for _c: int in range(3):

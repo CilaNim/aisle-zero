@@ -18,6 +18,7 @@ uniform float decay_level : hint_range(0.0, 1.0) = 0.0;
 uniform float bio_residue_strength : hint_range(0.0, 1.0) = 0.0;
 uniform bool high_detail = true;
 uniform bool mobile_mode = false;
+uniform bool mobile_fast_1sampler = false;
 
 varying vec2 v_world_uv;
 varying float v_is_floor;
@@ -57,8 +58,23 @@ void vertex() {
 }
 
 void fragment() {
-	float d = clamp(decay_level, 0.0, 1.0);
 	vec4 orm1 = texture(orm_tex, v_world_uv * wear_scale);
+	if (mobile_fast_1sampler) {
+		float fast_ao = v_contact_ao * mix(0.78, 1.0, orm1.r);
+		float has_seam_f = step(0.001, seam_grid_scale);
+		vec2 gf = fract(v_world_uv * max(seam_grid_scale, 0.001));
+		vec2 ef = min(gf, 1.0 - gf);
+		float sf = (1.0 - smoothstep(0.004, 0.022, min(ef.x, ef.y))) * has_seam_f;
+		vec3 fast_col = base_color.rgb * mix(0.92, 1.12, orm1.a) * (1.0 - sf * 0.28);
+		fast_col *= mix(1.0, 0.50, v_dirt_factor * grime_strength * clamp(decay_level, 0.0, 1.0));
+		ALBEDO = fast_col * fast_ao;
+		ROUGHNESS = 0.85;
+		METALLIC = base_metallic;
+		SPECULAR = 0.40;
+		AO = 1.0;
+		AO_LIGHT_AFFECT = 0.0;
+	} else {
+	float d = clamp(decay_level, 0.0, 1.0);
 	float n1 = orm1.a;
 	float contact_ao = v_contact_ao * mix(0.76, 1.0, orm1.r);
 
@@ -137,5 +153,6 @@ void fragment() {
 	} else {
 		AO = contact_ao;
 		AO_LIGHT_AFFECT = 0.42;
+	}
 	}
 }

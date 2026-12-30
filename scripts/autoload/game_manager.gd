@@ -7,8 +7,8 @@ enum CameraBlockZone { LEFT_HALF = 0, LEFT_WIDE = 1, RIGHT_HALF = 2, CONTROLS_ON
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const DEFAULT_RELAY_URL: String = "wss://aisle-zero-relay.onrender.com/ws"
-const APP_VERSION: String = "5.7.2"
-const APP_VERSION_CODE: int = 5720
+const APP_VERSION: String = "5.7.3"
+const APP_VERSION_CODE: int = 5730
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -151,6 +151,9 @@ var mobile_fps_limit: int = 60
 var dynamic_res_enabled: bool = true
 var detailed_perf_overlay: bool = false
 var first_launch_mobile_init: bool = false
+var mobile_vibration_enabled: bool = true
+var mobile_flashlight_shadows: bool = true
+var tutorial_completed: bool = false
 var current_difficulty: DifficultyPreset = DifficultyPreset.STANDARD
 var shift_level: int = 1
 var current_shift_seed: int = 1
@@ -267,6 +270,29 @@ func set_mobile_settings(sens: float, ctrl_scale: float, gyro: bool, fps_cap: in
 	save_settings()
 	touch_layout_changed.emit()
 	mobile_ui_mode_changed.emit(is_mobile_ui())
+
+
+func set_mobile_render_profile(idx: int) -> void:
+	var q: int = clampi(idx, 0, 2)
+	set_graphics_quality(q as GraphicsQuality, true)
+	apply_custom_graphics()
+
+
+func set_mobile_vibration_enabled(enabled: bool) -> void:
+	mobile_vibration_enabled = enabled
+	save_settings()
+
+
+func set_mobile_flashlight_shadows(enabled: bool) -> void:
+	mobile_flashlight_shadows = enabled
+	save_settings()
+	apply_custom_graphics()
+
+
+func set_tutorial_completed(done: bool) -> void:
+	tutorial_completed = done
+	_save_extra_fields["tutorial_completed"] = done
+	save_settings()
 
 
 func set_detailed_perf_overlay(enabled: bool) -> void:
@@ -421,6 +447,7 @@ func flush_settings_now() -> void:
 
 
 func export_progress_dict() -> Dictionary:
+	_save_extra_fields["tutorial_completed"] = tutorial_completed
 	return {
 		"first_shift_completed": first_shift_completed,
 		"best_shift_completed": best_shift_completed,
@@ -469,6 +496,8 @@ func apply_progress_dict(d: Dictionary) -> void:
 	active_protocol_id = str(clean["active_protocol_id"])
 	current_difficulty = clampi(int(clean["difficulty_preset"]), int(DifficultyPreset.EASY), int(DifficultyPreset.NIGHTMARE)) as DifficultyPreset
 	_save_extra_fields = (clean["extra"] as Dictionary).duplicate(true) if clean["extra"] is Dictionary else {}
+	if _save_extra_fields.has("tutorial_completed"):
+		tutorial_completed = bool(_save_extra_fields["tutorial_completed"])
 	credits_changed.emit(credits)
 	upgrades_changed.emit()
 
@@ -525,6 +554,9 @@ func load_settings() -> void:
 		var m_fps: int = int(cfg.get_value("mobile", "mobile_fps_limit", 60))
 		mobile_fps_limit = 30 if m_fps <= 30 else (120 if m_fps >= 120 else 60)
 		dynamic_res_enabled = bool(cfg.get_value("mobile", "dynamic_res_enabled", true))
+		mobile_vibration_enabled = bool(cfg.get_value("mobile", "mobile_vibration_enabled", true))
+		mobile_flashlight_shadows = bool(cfg.get_value("mobile", "mobile_flashlight_shadows", true))
+		tutorial_completed = bool(cfg.get_value("progress", "tutorial_completed", false))
 		for gk: String in [
 			"gfx_lighting_quality", "gfx_shadows_mode", "gfx_shadow_resolution",
 			"gfx_texture_quality", "gfx_normal_wear_detail", "gfx_reflections_enabled",
@@ -581,6 +613,7 @@ func save_settings() -> void:
 	cfg.set_value("progress", "max_unlocked_shift", max_unlocked_shift)
 	cfg.set_value("progress", "campaign_completed", campaign_completed)
 	cfg.set_value("progress", "true_ending_unlocked", true_ending_unlocked)
+	cfg.set_value("progress", "tutorial_completed", tutorial_completed)
 	cfg.set_value("progress", "lore_collected", lore_collected_ids)
 	cfg.set_value("progression", "credits", credits)
 	cfg.set_value("progression", "purchased_upgrades", purchased_upgrades)
@@ -601,6 +634,8 @@ func save_settings() -> void:
 	cfg.set_value("mobile", "gyro_aim", gyro_aim)
 	cfg.set_value("mobile", "mobile_fps_limit", mobile_fps_limit)
 	cfg.set_value("mobile", "dynamic_res_enabled", dynamic_res_enabled)
+	cfg.set_value("mobile", "mobile_vibration_enabled", mobile_vibration_enabled)
+	cfg.set_value("mobile", "mobile_flashlight_shadows", mobile_flashlight_shadows)
 	for gk: String in [
 		"gfx_lighting_quality", "gfx_shadows_mode", "gfx_shadow_resolution",
 		"gfx_texture_quality", "gfx_normal_wear_detail", "gfx_reflections_enabled",
@@ -836,35 +871,49 @@ func set_graphics_quality(quality: GraphicsQuality, override_render_scale: bool 
 		settings["gfx_particles_level"] = 0
 		settings["gfx_light_shafts"] = false
 		settings["gfx_glow_enabled"] = false
-		settings["gfx_crt_mode"] = 1 if mob else 1
+		settings["gfx_crt_mode"] = 0 if mob else 1
 		settings["gfx_view_distance"] = 36
+		if mob:
+			settings["gfx_fps_limit"] = 60
+			settings["fps_limit"] = 60
+			mobile_fps_limit = 60
+			settings["gfx_vsync_mode"] = false
+			settings["vsync"] = false
+			dynamic_res_enabled = true
 		if override_render_scale:
-			settings["render_scale"] = 0.75
-			settings["gfx_render_scale"] = 0.60 if mob else 0.75
+			settings["render_scale"] = 0.52 if mob else 0.75
+			settings["gfx_render_scale"] = 0.52 if mob else 0.75
 	elif q == 1:
 		settings["gfx_lighting_quality"] = 1
-		settings["gfx_shadows_mode"] = 1 if mob else 2
+		settings["gfx_shadows_mode"] = (1 if mobile_flashlight_shadows else 0) if mob else 2
 		settings["gfx_shadow_resolution"] = 512 if mob else 1024
 		settings["gfx_texture_quality"] = 1
-		settings["gfx_normal_wear_detail"] = true
+		settings["gfx_normal_wear_detail"] = not mob
 		settings["gfx_reflections_enabled"] = not mob
-		settings["gfx_particles_level"] = 1 if mob else 2
+		settings["gfx_particles_level"] = 0 if mob else 2
 		settings["gfx_light_shafts"] = not mob
 		settings["gfx_glow_enabled"] = not mob
 		settings["gfx_crt_mode"] = 1 if mob else 2
 		settings["gfx_view_distance"] = 36 if mob else 55
+		if mob:
+			settings["gfx_fps_limit"] = 60
+			settings["fps_limit"] = 60
+			mobile_fps_limit = 60
+			settings["gfx_vsync_mode"] = false
+			settings["vsync"] = false
+			dynamic_res_enabled = true
 		if override_render_scale:
-			settings["render_scale"] = 0.85
-			settings["gfx_render_scale"] = 0.75 if mob else 0.85
+			settings["render_scale"] = 0.60 if mob else 0.85
+			settings["gfx_render_scale"] = 0.60 if mob else 0.85
 	else:
 		# MOBILE_HIGH_60: crisp textures, normal maps & flashlight shadows with TBDR 60 FPS budget
 		settings["gfx_lighting_quality"] = 2
-		settings["gfx_shadows_mode"] = 1 if mob else 3
-		settings["gfx_shadow_resolution"] = 1024 if mob else 2048
+		settings["gfx_shadows_mode"] = (1 if mobile_flashlight_shadows else 0) if mob else 3
+		settings["gfx_shadow_resolution"] = 512 if mob else 2048
 		settings["gfx_texture_quality"] = 2
 		settings["gfx_normal_wear_detail"] = true
 		settings["gfx_reflections_enabled"] = not mob
-		settings["gfx_particles_level"] = 2 if mob else 3
+		settings["gfx_particles_level"] = 0 if mob else 3
 		settings["gfx_light_shafts"] = not mob
 		settings["gfx_glow_enabled"] = not mob
 		settings["gfx_crt_mode"] = 1 if mob else 2
@@ -877,8 +926,8 @@ func set_graphics_quality(quality: GraphicsQuality, override_render_scale: bool 
 			settings["vsync"] = false
 			dynamic_res_enabled = true
 		if override_render_scale:
-			settings["render_scale"] = 0.78 if mob else 1.0
-			settings["gfx_render_scale"] = 0.78 if mob else 1.0
+			settings["render_scale"] = 0.72 if mob else 1.0
+			settings["gfx_render_scale"] = 0.72 if mob else 1.0
 	save_settings()
 
 
@@ -934,19 +983,19 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 	if sh_res != 512 and sh_res != 2048:
 		sh_res = 1024
 	if mobile_profile:
-		sh_res = mini(sh_res, 1024)
-		sh_mode = mini(sh_mode, 1)
+		sh_res = 512
+		sh_mode = mini(sh_mode, 1 if mobile_flashlight_shadows else 0)
 	var tex_q: int = clampi(int(settings.get("gfx_texture_quality", 1)), 0, 2)
 	var normal_detail: bool = bool(settings.get("gfx_normal_wear_detail", true))
 	var refl_on: bool = false if mobile_profile else bool(settings.get("gfx_reflections_enabled", true))
-	var part_lvl: int = clampi(int(settings.get("gfx_particles_level", 1 if mobile_profile else 2)), 0, 3)
+	var part_lvl: int = 0 if mobile_profile else clampi(int(settings.get("gfx_particles_level", 2)), 0, 3)
 	var shafts_on: bool = false if mobile_profile else bool(settings.get("gfx_light_shafts", true))
 	var glow_on: bool = false if mobile_profile else bool(settings.get("gfx_glow_enabled", true))
 	var crt_mode: int = clampi(int(settings.get("gfx_crt_mode", 1 if mobile_profile else 2)), 0, 2)
 	if mobile_profile:
 		crt_mode = mini(crt_mode, 1)
 	var view_d: float = clampf(float(settings.get("gfx_view_distance", 36 if mobile_profile else 75)), float(DeviceParityManager.FAIR_PLAY_LOCKS["camera_far_min"]), 90.0)
-	var r_scale: float = clampf(float(settings.get("gfx_render_scale", 0.78 if mobile_profile else 0.90)), 0.50 if mobile_profile else 0.55, 1.00)
+	var r_scale: float = clampf(float(settings.get("gfx_render_scale", 0.60 if mobile_profile else 0.90)), 0.42 if mobile_profile else 0.55, 1.00)
 	var fps_cap: int = int(settings.get("gfx_fps_limit", 60))
 	if mobile_profile and fps_cap > 0 and fps_cap < 60:
 		fps_cap = 60
@@ -987,6 +1036,7 @@ func apply_custom_graphics(world_env: WorldEnvironment = null, lighting_ctrl: No
 
 	ORMTextureBaker.set_texture_quality(tex_q)
 	ProceduralMaterials.set_mobile_mode(mobile_profile)
+	ProceduralMaterials.set_mobile_fast_1sampler(mobile_profile and clampi(int(settings.get("graphics_quality", 1)), 0, 2) <= 1)
 	ProceduralMaterials.set_normal_maps_enabled(normal_detail)
 	ProceduralMaterials.set_high_detail(normal_detail)
 	AudioManager.set_mobile_reverb_enabled(not (mobile_profile and l_qual == 0))
@@ -1126,7 +1176,7 @@ func apply_graphics_settings(world_env: WorldEnvironment = null, lighting_ctrl: 
 
 func apply_display_settings() -> void:
 	var mobile_profile: bool = is_mobile_ui()
-	var r_scale: float = clampf(float(settings.get("gfx_render_scale", settings.get("render_scale", 0.78 if mobile_profile else 0.90))), 0.55, 1.0)
+	var r_scale: float = clampf(float(settings.get("gfx_render_scale", settings.get("render_scale", 0.60 if mobile_profile else 0.90))), 0.42 if mobile_profile else 0.55, 1.0)
 	var u_scale: float = clampf(float(settings.get("ui_scale", 1.0)), 0.85, 1.20)
 	if get_viewport() != null:
 		r_scale = DeviceParityManager.get_capped_3d_scale(r_scale, get_viewport().get_visible_rect().size, mobile_profile)
