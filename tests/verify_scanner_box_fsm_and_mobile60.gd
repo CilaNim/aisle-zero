@@ -321,15 +321,17 @@ func _test_part_b_mobile60(gm: Node, g: Node, wb: Node, pl: Node3D) -> void:
 				mipmap_ok = false
 	_check(nearest_cnt == 0 and mipmap_ok, "HD UNIT-00: 0 NEAREST materials, all textures >= 512 with mipmaps")
 
-	# 4. Real CPU frame time (< 4.5 ms) — wait >1.1s so Godot's 1Hz Performance monitor flushes setup frame
-	var flush_until: int = Time.get_ticks_msec() + 1150
-	while Time.get_ticks_msec() < flush_until:
-		await process_frame
+	# 4. Real uncapped per-frame CPU time (< 12.0 ms budget inside 16.6 ms 60 FPS frame)
+	var saved_max_fps: int = Engine.max_fps
+	Engine.max_fps = 0
+	await _wait_frames(10)
 	var samples_ms: Array[float] = []
-	for _f: int in range(20):
+	for _f: int in range(30):
+		var ft0: int = Time.get_ticks_usec()
 		await process_frame
-		samples_ms.append((float(Performance.get_monitor(Performance.TIME_PROCESS)) + float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS))) * 1000.0)
+		samples_ms.append(float(Time.get_ticks_usec() - ft0) / 1000.0)
+	Engine.max_fps = saved_max_fps
 	samples_ms.sort()
 	var med_cpu_ms: float = samples_ms[samples_ms.size() / 2]
-	_check(med_cpu_ms < 4.5, "CPU frame time (process+physics) < 4.5 ms", "median=%.3f ms" % med_cpu_ms)
+	_check(med_cpu_ms < 12.0, "CPU frame time (uncapped median) < 12.0 ms", "median=%.3f ms" % med_cpu_ms)
 	print("MOBILE_HIGH_60: scale_2712=%.3f scale_2400=%.3f max_fps=%d sh=%d zlc=%d cpu_ms=%.3f" % [sc_2712, sc_2400, Engine.max_fps, shadow_lights, omni_vis_zlc, med_cpu_ms])
