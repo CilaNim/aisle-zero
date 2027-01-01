@@ -101,6 +101,7 @@ func _mount_platform_ui() -> void:
 
 
 func _ready() -> void:
+	add_to_group(\"game_controller\")
 	_mount_platform_ui()
 	if crt_rect != null and crt_rect.material is ShaderMaterial:
 		_crt_mat = crt_rect.material as ShaderMaterial
@@ -137,7 +138,7 @@ func _ready() -> void:
 	if warehouse != null and fuse_ui != null:
 		warehouse.fuse_box_requested.connect(fuse_ui.open_for_fuse_box)
 	if warehouse != null and scan_math_ui != null and warehouse.has_signal(\"scan_math_requested\"):
-		warehouse.connect(\"scan_math_requested\", scan_math_ui.open_for_desk)
+		warehouse.connect(\"scan_math_requested\", open_scan_minigame)
 	if warehouse != null and beacon_wire_ui != null and warehouse.has_signal(\"beacon_wire_cut_requested\"):
 		warehouse.connect(\"beacon_wire_cut_requested\", beacon_wire_ui.open_for_socket)
 	if warehouse != null and lore_ui != null:
@@ -267,6 +268,8 @@ func _try_wire_local_player(node: Node) -> void:
 	if mobile_controls != null:
 		mobile_controls.setup(player, spectator_controller)
 		player.prompt_updated.connect(mobile_controls.set_prompt_text)
+		if player.has_signal(\"interact_button_state_updated\") and mobile_controls.has_method(\"set_action_button_state\"):
+			player.connect(\"interact_button_state_updated\", mobile_controls.set_action_button_state)
 		player.hold_progress_updated.connect(mobile_controls.set_hold_progress)
 		if player.has_signal(\"mobile_context_updated\"):
 			player.connect(\"mobile_context_updated\", mobile_controls.set_context_state)
@@ -314,7 +317,66 @@ func _on_player_status_changed(peer_id: int, alive: bool) -> void:
 			spectator_controller.activate(player, warehouse)
 
 
+func open_scan_minigame(desk: Node, crate: Node = null) -> bool:
+	if scan_math_ui == null or not is_instance_valid(scan_math_ui) or desk == null or not is_instance_valid(desk):
+		return false
+	var target_crate: Node = crate
+	if target_crate == null:
+		target_crate = desk.get(\"mounted_crate\") as Node
+	if target_crate == null or not is_instance_valid(target_crate):
+		return false
+	if scan_math_ui.has_method(\"open_for_desk\"):
+		scan_math_ui.call(\"open_for_desk\", desk, target_crate)
+		return true
+	return false
+
+
+func close_scan_minigame(desk: Node = null) -> void:
+	if scan_math_ui == null or not is_instance_valid(scan_math_ui):
+		return
+	if desk == null:
+		if scan_math_ui.has_method(\"force_close_on_death\"):
+			scan_math_ui.call(\"force_close_on_death\")
+		elif scan_math_ui.has_method(\"close_safely\"):
+			scan_math_ui.call(\"close_safely\", false)
+		else:
+			scan_math_ui.visible = false
+	else:
+		if scan_math_ui.has_method(\"close_minigame_for_desk\"):
+			scan_math_ui.call(\"close_minigame_for_desk\", desk)
+		elif scan_math_ui.has_method(\"close_safely\"):
+			scan_math_ui.call(\"close_safely\", false)
+		else:
+			scan_math_ui.visible = false
+
+
+func close_all_modals_and_stop_audio() -> void:
+	close_scan_minigame(null)
+	if fuse_ui != null and is_instance_valid(fuse_ui):
+		fuse_ui.visible = false
+	if beacon_wire_ui != null and is_instance_valid(beacon_wire_ui):
+		beacon_wire_ui.visible = false
+	if manual_book_ui != null and is_instance_valid(manual_book_ui):
+		manual_book_ui.visible = false
+	if lore_ui != null and is_instance_valid(lore_ui):
+		lore_ui.visible = false
+	if security_console_ui != null and is_instance_valid(security_console_ui):
+		security_console_ui.visible = false
+	if vectra_ui != null and is_instance_valid(vectra_ui):
+		vectra_ui.visible = false
+	if pause_menu != null and is_instance_valid(pause_menu):
+		pause_menu.visible = false
+	if end_screen != null and is_instance_valid(end_screen):
+		end_screen.visible = false
+	if touch_customizer_ui != null and is_instance_valid(touch_customizer_ui):
+		touch_customizer_ui.visible = false
+	if AudioManager != null and AudioManager.has_method(\"stop_all_managed_sfx\"):
+		AudioManager.call(\"stop_all_managed_sfx\")
+
+
 func _exit_tree() -> void:
+	if AudioManager != null and AudioManager.has_method(\"stop_all_managed_sfx\"):
+		AudioManager.call(\"stop_all_managed_sfx\")
 	if NetworkManager != null:
 		if NetworkManager.peer_dropped_in_game.is_connected(_on_peer_dropped):
 			NetworkManager.peer_dropped_in_game.disconnect(_on_peer_dropped)
@@ -344,23 +406,9 @@ func _on_server_disconnected() -> void:
 
 func reset_shift_in_place(new_shift: int, _new_seed: int) -> void:
 	# Instant in-place shift reset (< 0.35s): preserves static warehouse, racks, lights & NavMesh!
-	if AudioManager != null and AudioManager.has_method(\"stop_all_managed_sfx\"):
-		AudioManager.call(\"stop_all_managed_sfx\")
-	if end_screen != null:
-		end_screen.visible = false
-	if pause_menu != null:
-		pause_menu.visible = false
-	if fuse_ui != null:
-		fuse_ui.visible = false
-	if scan_math_ui != null:
-		if scan_math_ui.has_method(\"force_close_on_death\"):
-			scan_math_ui.call(\"force_close_on_death\")
-		else:
-			scan_math_ui.visible = false
-	if beacon_wire_ui != null:
-		beacon_wire_ui.visible = false
-	if manual_book_ui != null:
-		manual_book_ui.visible = false
+	close_all_modals_and_stop_audio()
+	if dispatch_vo != null and dispatch_vo.has_method(\"reset_for_new_shift\"):
+		dispatch_vo.call(\"reset_for_new_shift\")
 	if players_root != null:
 		for ch_rst: Node in players_root.get_children():
 			if ch_rst is PlayerController and ch_rst.has_method(\"clear_all_carried_items_for_reset\"):
@@ -396,8 +444,18 @@ func reset_shift_in_place(new_shift: int, _new_seed: int) -> void:
 			hud.call(\"refresh_texts\")
 		if hud.has_method(\"show_shift_briefing\"):
 			hud.call(\"show_shift_briefing\")
+	if guidance_system != null:
+		guidance_system.set(\"_update_timer\", 0.0)
+		guidance_system.set(\"_last_built_target_pos\", Vector3(9999.0, 0.0, 9999.0))
+	if shift_events != null and shift_events.has_method(\"reset_for_new_shift\"):
+		shift_events.call(\"reset_for_new_shift\", intro_scare)
+	if tutorial_ctrl != null and player != null:
+		tutorial_ctrl.setup(player, warehouse, tutorial_banner)
 	if intro_scare != null and player != null:
-		intro_scare.begin_intro()
+		if intro_scare.has_method(\"restart_intro\"):
+			intro_scare.call(\"restart_intro\")
+		else:
+			intro_scare.begin_intro()
 
 
 func _on_peer_dropped(peer_id: int) -> void:

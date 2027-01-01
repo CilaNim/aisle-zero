@@ -2,11 +2,14 @@ class_name ScanningDesk
 extends InteractableBase
 
 signal scan_math_requested(desk: ScanningDesk, crate: CargoCrate)
+signal scan_minigame_requested(desk: Node)
+signal crate_scanned_ready(desk: Node, crate: Node)
 
 enum DeskState { IDLE, SCANNING, AWAITING_CONFIRM, SCANNED_READY }
 
 const SCAN_DURATION: float = 5.0
 const MINIGAME_MAX_DIST: float = 4.5
+const DESK_ACTION_DEBOUNCE: float = 0.30
 
 @export var desk_id: int = 1
 
@@ -24,6 +27,8 @@ var require_minigame: bool = true
 
 var _scan_progress: float = 0.0
 var _green_flash_timer: float = 0.0
+var _action_debounce_timer: float = 0.0
+var _clamp_next_delta: bool = false
 var _scan_sfx_handle: int = -1
 var _active_minigame_player: Node = null
 
@@ -40,6 +45,43 @@ func _ready() -> void:
 	scan_duration = get_effective_scan_duration()
 	_build_visuals()
 	set_process(false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_clamp_next_delta = true
+
+
+func _request_open_minigame() -> void:
+	if mounted_crate == null or not is_instance_valid(mounted_crate):
+		return
+	scan_math_requested.emit(self, mounted_crate)
+	scan_minigame_requested.emit(self)
+	if get_tree() == null:
+		return
+	var any_open: bool = false
+	for ui: Node in get_tree().get_nodes_in_group("scan_math_minigame_ui"):
+		if ui is CanvasItem and (ui as CanvasItem).visible:
+			any_open = true
+			break
+	if not any_open:
+		if not get_tree().get_nodes_in_group("game_controller").is_empty():
+			get_tree().call_group("game_controller", "open_scan_minigame", self, mounted_crate)
+		else:
+			get_tree().call_group("scan_math_minigame_ui", "open_for_desk", self, mounted_crate)
+
+
+func _request_close_minigame() -> void:
+	if get_tree() == null:
+		return
+	if not get_tree().get_nodes_in_group("game_controller").is_empty():
+		get_tree().call_group("game_controller", "close_scan_minigame", self)
+	else:
+		get_tree().call_group("scan_math_minigame_ui", "close_minigame_for_desk", self)
+
+
+func on_minigame_cancelled() -> void:
+	_active_minigame_player = null
 
 
 func _exit_tree() -> void:
@@ -153,32 +195,38 @@ func _build_visuals() -> void:
 	area.set_meta("interactable", self)
 	var acol: CollisionShape3D = CollisionShape3D.new()
 	var ashape: BoxShape3D = BoxShape3D.new()
-	ashape.size = Vector3(2.5, 2.0, 1.4)
+	ashape.size = Vector3(2.6, 2.2, 1.6)
 	acol.shape = ashape
-	acol.position = Vector3(0.0, 1.0, 0.0)
+	acol.position = Vector3(0.0, 1.05, 0.0)
 	area.add_child(acol)
 	add_child(area)
 
 
 func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05) if _clamp_next_delta else delta
+	_clamp_next_delta = false
+	if _action_debounce_timer > 0.0:
+		_action_debounce_timer = maxf(0.0, _action_debounce_timer - dt)
+
 	if _green_flash_timer > 0.0:
-		_green_flash_timer = maxf(0.0, _green_flash_timer - delta)
+		_green_flash_timer = maxf(0.0, _green_flash_timer - dt)
 		if _green_flash_timer <= 0.0 and desk_state == DeskState.IDLE:
 			_set_indicator(Color("#ff3b2f"), "emissive_red", 0.9)
-			set_process(false)
+			if _action_debounce_timer <= 0.0:
+				set_process(false)
 			return
 
 	if desk_state == DeskState.SCANNING:
 		if mounted_crate == null or not is_instance_valid(mounted_crate):
 			reset_desk_hard()
 			return
-		scan_timer += delta
+		scan_timer += dt
 		_scan_progress = clampf(scan_timer / maxf(0.1, scan_duration), 0.0, 1.0)
 		_is_scanning_now = true
 		if _scan_beam != null:
 			_scan_beam.visible = true
 			var sweep_speed: float = TAU / maxf(1.0, scan_duration * 0.5)
-			_beam_phase += delta * sweep_speed
+			_beam_phase += dt * sweep_speed
 			_scan_beam.position.z = sin(_beam_phase) * 0.24
 		if _scan_spot != null:
 			_scan_spot.light_energy = 1.65
@@ -197,12 +245,11 @@ func _process(delta: float) -> void:
 			if _active_minigame_player is Node3D:
 				too_far = global_position.distance_to((_active_minigame_player as Node3D).global_position) > MINIGAME_MAX_DIST
 			if not is_alive or too_far:
-				if get_tree() != null:
-					get_tree().call_group("scan_math_minigame_ui", "close_minigame_for_desk", self)
+				_request_close_minigame()
 				_active_minigame_player = null
 		return
 
-	if desk_state == DeskState.IDLE and _green_flash_timer <= 0.0:
+	if desk_state == DeskState.IDLE and _green_flash_timer <= 0.0 and _action_debounce_timer <= 0.0:
 		set_process(false)
 
 
@@ -225,7 +272,7 @@ func _on_laser_scan_finished() -> void:
 			var alive_v: Variant = local_p.get("net_is_alive")
 			if alive_v == null or bool(alive_v):
 				_active_minigame_player = local_p
-				scan_math_requested.emit(self, mounted_crate)
+				_request_open_minigame()
 	else:
 		_confirm_scanned()
 
@@ -324,6 +371,8 @@ func interact(player: Node) -> void:
 			_apply_mount_and_start_scan(carried, placer_pid)
 
 		DeskState.SCANNING:
+			if _action_debounce_timer > 0.0:
+				return
 			if mounted_crate == null or not is_instance_valid(mounted_crate):
 				reset_desk_hard()
 				return
@@ -336,7 +385,7 @@ func interact(player: Node) -> void:
 				reset_desk_hard()
 				return
 			_active_minigame_player = player
-			scan_math_requested.emit(self, mounted_crate)
+			_request_open_minigame()
 
 		DeskState.SCANNED_READY:
 			if mounted_crate == null or not is_instance_valid(mounted_crate):
@@ -371,6 +420,7 @@ func _apply_mount_and_start_scan(crate: CargoCrate, placer_pid: int) -> void:
 	_scan_progress = 0.0
 	_is_scanning_now = true
 	_beam_phase = 0.0
+	_action_debounce_timer = DESK_ACTION_DEBOUNCE
 	_set_indicator(Color("#24d8f2"), "emissive_cyan", 1.55)
 	if _scan_sfx_handle != -1:
 		AudioManager.stop_managed_sfx(_scan_sfx_handle, 0.0)
@@ -489,13 +539,14 @@ func reset_desk_hard() -> void:
 		_scan_beam.visible = false
 	if _scan_spot != null:
 		_scan_spot.light_energy = 0.0
-	if get_tree() != null:
-		get_tree().call_group("scan_math_minigame_ui", "close_minigame_for_desk", self)
+	_request_close_minigame()
 	mounted_crate = null
 	_active_minigame_player = null
 	scan_timer = 0.0
 	_scan_progress = 0.0
 	_green_flash_timer = 0.0
+	_action_debounce_timer = 0.0
+	_clamp_next_delta = false
 	_is_scanning_now = false
 	desk_state = DeskState.IDLE
 	_set_indicator(Color("#ff3b2f"), "emissive_red", 0.9)
@@ -548,6 +599,7 @@ func _apply_confirm_scanned_local() -> void:
 	NoiseBus.emit_noise(global_position, n_rad, 80.0, "scanner")
 	_set_indicator(Color("#26e06a"), "emissive_green", 2.1)
 	set_process(false)
+	crate_scanned_ready.emit(self, crate)
 
 
 @rpc("any_peer", "reliable")

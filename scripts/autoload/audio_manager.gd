@@ -237,7 +237,63 @@ var _next_2d: int = 0
 var _next_3d: int = 0
 var _last_variant_idx: Dictionary = {}
 var _last_slot_player: Dictionary = {}
+var _paused_players: Array[Node] = []
+var _ambient_paused_by_os: bool = false
 var _occlusion_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+
+
+func _exit_tree() -> void:
+	if LocalizationManager != null and LocalizationManager.language_changed.is_connected(_on_localization_language_changed):
+		LocalizationManager.language_changed.disconnect(_on_localization_language_changed)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_pause_active_audio_for_os()
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		on_app_resumed()
+
+
+func _pause_active_audio_for_os() -> void:
+	for p2: AudioStreamPlayer in _managed_pool_2d:
+		if is_instance_valid(p2) and p2.playing and not p2.stream_paused:
+			p2.stream_paused = true
+			if not (p2 in _paused_players):
+				_paused_players.append(p2)
+	for p3: AudioStreamPlayer3D in _managed_pool_3d:
+		if is_instance_valid(p3) and p3.playing and not p3.stream_paused:
+			p3.stream_paused = true
+			if not (p3 in _paused_players):
+				_paused_players.append(p3)
+	for s2: AudioStreamPlayer in _pool_2d:
+		if is_instance_valid(s2) and s2.playing and not s2.stream_paused:
+			s2.stream_paused = true
+			if not (s2 in _paused_players):
+				_paused_players.append(s2)
+	for s3: AudioStreamPlayer3D in _pool_3d:
+		if is_instance_valid(s3) and s3.playing and not s3.stream_paused:
+			s3.stream_paused = true
+			if not (s3 in _paused_players):
+				_paused_players.append(s3)
+	if _ambient_player != null and is_instance_valid(_ambient_player) and _ambient_player.playing and not _ambient_player.stream_paused:
+		_ambient_player.stream_paused = true
+		_ambient_paused_by_os = true
+
+
+func on_app_resumed() -> void:
+	for pl: Node in _paused_players:
+		if not is_instance_valid(pl):
+			continue
+		if pl is AudioStreamPlayer:
+			(pl as AudioStreamPlayer).stream_paused = false
+		elif pl is AudioStreamPlayer3D:
+			(pl as AudioStreamPlayer3D).stream_paused = false
+	_paused_players.clear()
+	if _ambient_paused_by_os and _ambient_player != null and is_instance_valid(_ambient_player):
+		_ambient_player.stream_paused = false
+	_ambient_paused_by_os = false
+	if GameManager != null:
+		set_master_volume(float(GameManager.settings.get("volume", 0.85)))
 
 
 func _ready() -> void:
@@ -694,6 +750,8 @@ func stop_all_managed_sfx() -> void:
 	var keys: Array = _managed_handles.keys().duplicate()
 	for k: Variant in keys:
 		stop_managed_sfx(int(k), 0.0)
+	_paused_players.clear()
+	_last_slot_player.clear()
 
 
 func get_managed_pool_count() -> int:

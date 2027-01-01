@@ -204,6 +204,11 @@ func _resolve_target_for_step(idx: int) -> void:
 	match idx:
 		Step.PICKUP_CRATE:
 			node = _warehouse.get_node_or_null("Crate_box_a14") as Node3D
+			if node == null and get_tree() != null:
+				for cc_n: Node in get_tree().get_nodes_in_group("cargo_crates"):
+					if is_instance_valid(cc_n) and str(cc_n.get("task_id")) == "box_a14" and cc_n is Node3D:
+						node = cc_n as Node3D
+						break
 		Step.SCAN_CRATE:
 			node = _warehouse.get_node_or_null("ScanningDesk") as Node3D
 		Step.DELIVER_CRATE:
@@ -249,7 +254,8 @@ func get_banner_text() -> String:
 func _process(delta: float) -> void:
 	if not active or current_step >= Step.COMPLETED:
 		return
-	_check_timer += delta
+	var dt: float = minf(delta, 0.05)
+	_check_timer += dt
 	if _check_timer < 0.125: # 8 Hz check (< 0.05 ms CPU!)
 		return
 	_check_timer = 0.0
@@ -276,10 +282,19 @@ func _process(delta: float) -> void:
 			if _player.has_method("get_carried_crate") and _player.call("get_carried_crate") != null:
 				_enter_step(Step.SCAN_CRATE)
 		Step.SCAN_CRATE:
-			if _warehouse != null:
+			var scanned_done: bool = false
+			if TaskManager.get_completed_count() >= 1:
+				scanned_done = true
+			elif _warehouse != null:
 				var desk: Node = _warehouse.get_node_or_null("ScanningDesk")
-				if desk != null and int(desk.get("desk_state")) >= 1:
-					_enter_step(Step.DELIVER_CRATE)
+				if desk != null and int(desk.get("desk_state")) == 3:
+					scanned_done = true
+			if not scanned_done and _player.has_method("get_carried_crate"):
+				var cc: Node = _player.call("get_carried_crate") as Node
+				if cc != null and bool(cc.get("is_scanned")):
+					scanned_done = true
+			if scanned_done:
+				_enter_step(Step.DELIVER_CRATE)
 		Step.DELIVER_CRATE:
 			if TaskManager.get_completed_count() >= 1:
 				_enter_step(Step.STEALTH_AND_LOCKER)

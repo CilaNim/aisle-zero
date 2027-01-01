@@ -37,10 +37,43 @@ func _ready() -> void:
 	_rng.randomize()
 
 
+var _intro_ref: Node = null
+
+
+func reset_for_new_shift(intro_scare: Node = null) -> void:
+	if _intro_ref != null and is_instance_valid(_intro_ref) and _intro_ref.has_signal("intro_finished"):
+		if _intro_ref.is_connected("intro_finished", _activate):
+			_intro_ref.disconnect("intro_finished", _activate)
+	_active = false
+	_brownout_active = false
+	_brownout_active_timer = 0.0
+	_glitch_active = false
+	_glitch_active_timer = 0.0
+	_countdown_expired = false
+	_countdown_beep_timer = 0.0
+	if _world_env != null and is_instance_valid(_world_env) and _world_env.environment != null:
+		_world_env.environment.fog_density = _base_fog_density
+		_world_env.environment.fog_light_color = _base_fog_color
+	if _lighting != null and is_instance_valid(_lighting) and _lighting.has_method("set_emergency_red_mode"):
+		_lighting.call("set_emergency_red_mode", false)
+	setup(_lighting, _world_env, _sensor, intro_scare if intro_scare != null else _intro_ref)
+
+
+func _exit_tree() -> void:
+	if _intro_ref != null and is_instance_valid(_intro_ref) and _intro_ref.has_signal("intro_finished"):
+		if _intro_ref.is_connected("intro_finished", _activate):
+			_intro_ref.disconnect("intro_finished", _activate)
+	_intro_ref = null
+
+
 func setup(lighting_node: Node, world_env: WorldEnvironment, sensor_node: Node, intro_scare: Node) -> void:
 	_lighting = lighting_node
 	_world_env = world_env
 	_sensor = sensor_node
+	if _intro_ref != null and is_instance_valid(_intro_ref) and _intro_ref != intro_scare and _intro_ref.has_signal("intro_finished"):
+		if _intro_ref.is_connected("intro_finished", _activate):
+			_intro_ref.disconnect("intro_finished", _activate)
+	_intro_ref = intro_scare
 	_mods = GameManager.get_effective_modifiers()
 
 	if _world_env != null and _world_env.environment != null:
@@ -75,7 +108,7 @@ func setup(lighting_node: Node, world_env: WorldEnvironment, sensor_node: Node, 
 	if intro_scare != null and intro_scare.has_signal("intro_finished"):
 		if intro_scare.has_method("is_done") and bool(intro_scare.call("is_done")):
 			_activate()
-		else:
+		elif not intro_scare.is_connected("intro_finished", _activate):
 			intro_scare.connect("intro_finished", _activate, CONNECT_ONE_SHOT)
 	else:
 		_activate()
@@ -96,6 +129,7 @@ func _activate() -> void:
 
 
 func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if not _active:
 		return
 	if GameManager.current_state != GameManager.GameState.PLAYING and GameManager.current_state != GameManager.GameState.MINIGAME:
@@ -103,9 +137,9 @@ func _process(delta: float) -> void:
 	if NetworkManager.is_online() and not NetworkManager.is_authority():
 		return
 
-	_tick_brownout(delta)
-	_tick_glitch(delta)
-	_tick_countdown(delta)
+	_tick_brownout(dt)
+	_tick_glitch(dt)
+	_tick_countdown(dt)
 
 
 func _tick_brownout(delta: float) -> void:

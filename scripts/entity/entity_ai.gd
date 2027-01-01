@@ -46,6 +46,7 @@ var grace_timer: float = GRACE_PERIOD
 var memory: EntityMemory = EntityMemory.new()
 var _patrol_points: Array[Vector3] = PATROL_POINTS.duplicate()
 var _intro_retreat_active: bool = false
+var _retreat_tween: Tween = null
 
 var _patrol_index: int = 7 # Start near COLD STORAGE waypoints
 var _state_timer: float = 0.0
@@ -219,6 +220,13 @@ func adjust_patrol_points_for_obstacles(obstacles: Array[Dictionary]) -> void:
 
 func _exit_tree() -> void:
 	_stop_entity_sfx()
+	if _retreat_tween != null and _retreat_tween.is_valid():
+		_retreat_tween.kill()
+		_retreat_tween = null
+	if NoiseBus != null and NoiseBus.noise_emitted.is_connected(_on_noise_emitted):
+		NoiseBus.noise_emitted.disconnect(_on_noise_emitted)
+	if TaskManager != null and TaskManager.task_updated.is_connected(_on_task_updated):
+		TaskManager.task_updated.disconnect(_on_task_updated)
 
 
 func _stop_entity_sfx() -> void:
@@ -256,6 +264,7 @@ func _get_state_name() -> String:
 
 
 func _physics_process(delta: float) -> void:
+	delta = minf(delta, 0.05)
 	_sim_time += delta
 
 	if NetworkManager.is_online() and not NetworkManager.is_authority():
@@ -1267,6 +1276,9 @@ func _get_player() -> Node3D:
 
 
 func enter_intro_scare(start_pos: Vector3) -> void:
+	if _retreat_tween != null and _retreat_tween.is_valid():
+		_retreat_tween.kill()
+		_retreat_tween = null
 	current_state = State.INTRO_SCARE
 	_intro_retreat_active = false
 	_can_see_player = false
@@ -1294,12 +1306,17 @@ func begin_intro_retreat(retreat_target: Vector3, duration: float = 0.9) -> void
 	var dir: Vector3 = retreat_target - global_position
 	if dir.length_squared() > 0.001:
 		rotation.y = atan2(-dir.x, -dir.z)
-	var tw: Tween = create_tween()
-	tw.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(self, "global_position", retreat_target, duration)
+	if _retreat_tween != null and _retreat_tween.is_valid():
+		_retreat_tween.kill()
+	_retreat_tween = create_tween()
+	_retreat_tween.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_retreat_tween.tween_property(self, "global_position", retreat_target, duration)
 
 
 func finish_intro_scare(patrol_spawn_pos: Vector3, grace_seconds: float) -> void:
+	if _retreat_tween != null and _retreat_tween.is_valid():
+		_retreat_tween.kill()
+		_retreat_tween = null
 	_intro_retreat_active = false
 	visuals.play_scare_pose(false)
 	global_position = patrol_spawn_pos

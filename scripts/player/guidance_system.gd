@@ -82,11 +82,20 @@ var _intro_finished: bool = false
 func _ready() -> void:
 	_build_visuals()
 	GameManager.assist_setting_changed.connect(_on_assist_setting_changed)
-	LocalizationManager.language_changed.connect(func(_loc: String) -> void:
-		_last_hint = ""
-		_refresh_guidance()
-	)
+	LocalizationManager.language_changed.connect(_on_language_changed)
 	_apply_active_state(GameManager.is_assist_active())
+
+
+func _exit_tree() -> void:
+	if GameManager != null and GameManager.assist_setting_changed.is_connected(_on_assist_setting_changed):
+		GameManager.assist_setting_changed.disconnect(_on_assist_setting_changed)
+	if LocalizationManager != null and LocalizationManager.language_changed.is_connected(_on_language_changed):
+		LocalizationManager.language_changed.disconnect(_on_language_changed)
+
+
+func _on_language_changed(_loc: String) -> void:
+	_last_hint = ""
+	_refresh_guidance()
 
 
 func _build_visuals() -> void:

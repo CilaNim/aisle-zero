@@ -95,6 +95,7 @@ func _build_visuals() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if state == CrateState.CARRIED:
 		if _carrier_anchor != null and is_instance_valid(_carrier_anchor):
 			if _snap_on_first_follow:
@@ -102,7 +103,7 @@ func _physics_process(delta: float) -> void:
 				global_transform = _carrier_anchor.global_transform
 				reset_physics_interpolation()
 			else:
-				var alpha: float = clampf(1.0 - exp(-28.0 * delta), 0.0, 1.0)
+				var alpha: float = clampf(1.0 - exp(-28.0 * dt), 0.0, 1.0)
 				global_transform = global_transform.interpolate_with(_carrier_anchor.global_transform, alpha)
 		return
 	if state == CrateState.FREE and not freeze:
@@ -326,6 +327,10 @@ func place_on_desk(target_transform: Transform3D, desk: Node = null) -> void:
 
 func drop_gentle(world_pos: Vector3) -> void:
 	holder_peer_id = 0
+	var prev_desk: Node = mounted_desk
+	mounted_desk = null
+	if prev_desk != null and is_instance_valid(prev_desk) and prev_desk.has_method("on_crate_taken_externally"):
+		prev_desk.call("on_crate_taken_externally", self)
 	var clamped_pos: Vector3 = Vector3(world_pos.x, maxf(world_pos.y, _floor_y + 0.25), world_pos.z)
 	set_crate_state(CrateState.FREE, null, null, Transform3D(Basis.IDENTITY, clamped_pos))
 	linear_velocity = Vector3(0.0, -0.5, 0.0)
@@ -336,6 +341,10 @@ func drop_gentle(world_pos: Vector3) -> void:
 
 func throw_crate(world_pos: Vector3, direction: Vector3) -> void:
 	holder_peer_id = 0
+	var prev_desk: Node = mounted_desk
+	mounted_desk = null
+	if prev_desk != null and is_instance_valid(prev_desk) and prev_desk.has_method("on_crate_taken_externally"):
+		prev_desk.call("on_crate_taken_externally", self)
 	var clamped_pos: Vector3 = Vector3(world_pos.x, maxf(world_pos.y, _floor_y + 0.25), world_pos.z)
 	set_crate_state(CrateState.FREE, null, null, Transform3D(Basis.IDENTITY, clamped_pos))
 	var dir: Vector3 = direction.normalized()

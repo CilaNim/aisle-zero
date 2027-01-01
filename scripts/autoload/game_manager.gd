@@ -7,8 +7,8 @@ enum CameraBlockZone { LEFT_HALF = 0, LEFT_WIDE = 1, RIGHT_HALF = 2, CONTROLS_ON
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const DEFAULT_RELAY_URL: String = "wss://aisle-zero-relay.onrender.com/ws"
-const APP_VERSION: String = "5.7.3"
-const APP_VERSION_CODE: int = 5730
+const APP_VERSION: String = "5.7.4"
+const APP_VERSION_CODE: int = 5740
 
 const RESOLUTIONS: Array[String] = [
 	"auto",
@@ -122,6 +122,7 @@ signal upgrades_changed()
 signal mutators_changed()
 signal achievement_unlocked(ach_id: String)
 signal app_focus_lost()
+signal app_focus_regained()
 signal mobile_ui_mode_changed(enabled: bool)
 signal back_button_pressed()
 signal touch_layout_changed()
@@ -376,6 +377,10 @@ func _notification(what: int) -> void:
 			set_state(GameState.PAUSED)
 			if get_tree() != null:
 				get_tree().call_group("pause_menu_ui", "open_from_os_pause")
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		if AudioManager != null and AudioManager.has_method("on_app_resumed"):
+			AudioManager.call("on_app_resumed")
+		app_focus_regained.emit()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		back_button_pressed.emit()
 		_handle_android_back()
@@ -428,10 +433,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if current_state == GameState.PLAYING or current_state == GameState.MINIGAME:
-		stats["elapsed_time"] = float(stats["elapsed_time"]) + delta
+		stats["elapsed_time"] = float(stats["elapsed_time"]) + dt
 	if _save_debounce_timer > 0.0:
-		_save_debounce_timer -= delta
+		_save_debounce_timer -= dt
 		if _save_debounce_timer <= 0.0:
 			flush_settings_now()
 

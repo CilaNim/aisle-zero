@@ -30,6 +30,11 @@ func _ready() -> void:
 	NoiseBus.noise_emitted.connect(_on_noise_emitted)
 
 
+func _exit_tree() -> void:
+	if NoiseBus != null and NoiseBus.noise_emitted.is_connected(_on_noise_emitted):
+		NoiseBus.noise_emitted.disconnect(_on_noise_emitted)
+
+
 func _process(delta: float) -> void:
 	if _noise_inside_db > 0.0:
 		_noise_inside_db = maxf(0.0, _noise_inside_db - 8.0 * delta)

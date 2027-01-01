@@ -31,6 +31,7 @@ var _dynamic_task_nodes: Array[Node3D] = []
 var _roving_locker_nodes: Array[Node3D] = []
 var _dynamic_reset_nodes: Array[Node] = []
 var _next_crate_id: int = 1
+var _shutter_tween: Tween = null
 
 var _wall_parts: Array[Dictionary] = []
 var _metal_prop_parts: Array[Dictionary] = []
@@ -99,7 +100,7 @@ func _ready() -> void:
 	_build_crawlways()
 	_build_sentinel_drones()
 	for _c2: Node in get_children():
-		if not _wb_pre_dyn.has(_c2.get_instance_id()) and _c2.name != "BatchedWalls" and _c2.name != "BatchedMetalProps" and _c2.name != "MultiMesh_DecorCrates" and _c2.name != "MultiMesh_PlasticCrates" and _c2.name != "MultiMesh_IndustrialDrums" and _c2.name != "ScanningDesk" and _c2.name != "ManualBook" and _c2.name != "ChargingDock" and _c2.name != "SecurityConsole" and _c2.name != "VectraGearTerminal" and _c2.name != "FireShutter_West" and _c2.name != "FireShutter_East" and not _c2.name.begins_with("Locker_") and not _c2.name.begins_with("Crawlway"):
+		if not _wb_pre_dyn.has(_c2.get_instance_id()) and not _is_static_preserved_node(_c2):
 			_dynamic_reset_nodes.append(_c2)
 	for _cn2: Node in nav_region.get_children():
 		if not _nav_pre_dyn.has(_cn2.get_instance_id()):
@@ -131,39 +132,82 @@ func _ready() -> void:
 	last_build_total_ms = float(Time.get_ticks_usec() - t_wb0) / 1000.0
 
 
+func _exit_tree() -> void:
+	if _shutter_tween != null and _shutter_tween.is_valid():
+		_shutter_tween.kill()
+		_shutter_tween = null
+
+
+func _is_static_preserved_node(n: Node) -> bool:
+	var nm: String = str(n.name)
+	return (
+		nm == "BatchedWalls"
+		or nm == "BatchedMetalProps"
+		or nm == "MultiMesh_DecorCrates"
+		or nm == "MultiMesh_PlasticCrates"
+		or nm == "MultiMesh_IndustrialDrums"
+		or nm == "MultiMesh_LockerBodies"
+		or nm == "MultiMesh_CrawlwayFrames"
+		or nm == "ScanningDesk"
+		or nm == "ManualBook"
+		or nm == "ChargingDock"
+		or nm == "SecurityConsole"
+		or nm == "VectraGearTerminal"
+		or nm == "FireShutter_West"
+		or nm == "FireShutter_East"
+		or nm.begins_with("Locker_")
+		or nm.begins_with("RovingLocker_")
+		or nm.begins_with("Crawlway")
+	)
+
+
 func reset_shift_dynamic_props(new_shift_level: int, new_layout: Dictionary) -> void:
 	_decay_cfg = ShiftDecayData.get_decay_config(new_shift_level)
 	ProceduralMaterials.apply_shift_decay(float(_decay_cfg.get("decay_level", 0.0)), float(_decay_cfg.get("bio_residue", 0.0)))
 	_shift_layout = new_layout
 	_shutter_open = false
-	if security_shutter != null:
+	if _shutter_tween != null and _shutter_tween.is_valid():
+		_shutter_tween.kill()
+		_shutter_tween = null
+	if security_shutter != null and is_instance_valid(security_shutter):
 		security_shutter.position.y = 0.0
 
-	# Free EXACTLY the tracked dynamic shift nodes; keep static warehouse, racks, lights & NavMesh!
-	for dn: Node in _dynamic_reset_nodes:
-		if is_instance_valid(dn):
-			dn.queue_free()
-	_dynamic_reset_nodes.clear()
-	for n: Node3D in _dynamic_task_nodes:
-		if is_instance_valid(n):
-			n.queue_free()
-	_dynamic_task_nodes.clear()
-	for lk: Node3D in _roving_locker_nodes:
-		if is_instance_valid(lk):
-			lk.queue_free()
-	_roving_locker_nodes.clear()
-	fuse_boxes.clear()
-	active_obstacles.clear()
-	_light_breakers.clear()
-	_uv_mark_positions.clear()
-
-	# Reset ScanningDesk cleanly to IDLE / 5.0s ready state
+	# Reset ScanningDesk and CargoReceiver nodes cleanly BEFORE freeing crates
 	_next_crate_id = 1
 	var desk: Node = get_node_or_null("ScanningDesk")
 	if desk != null and desk.has_method("reset_desk_hard"):
 		desk.call("reset_desk_hard")
 	elif desk != null and desk.has_method("cancel_scan"):
 		desk.call("cancel_scan")
+	for ch_r: Node in get_children():
+		if str(ch_r.name).begins_with("CargoReceiver_") and ch_r.has_method("reset_receiver_state"):
+			ch_r.call("reset_receiver_state")
+
+	# Detach and free dynamic nodes synchronously BEFORE respawning so names & crate_ids never collide!
+	var freed_ids: Dictionary = {}
+	for dn: Node in _dynamic_reset_nodes:
+		if is_instance_valid(dn) and not freed_ids.has(dn.get_instance_id()) and not _is_static_preserved_node(dn):
+			freed_ids[dn.get_instance_id()] = true
+			if dn.is_in_group("cargo_crates"):
+				dn.remove_from_group("cargo_crates")
+			if dn.get_parent() != null:
+				dn.get_parent().remove_child(dn)
+			dn.queue_free()
+	_dynamic_reset_nodes.clear()
+	for n: Node3D in _dynamic_task_nodes:
+		if is_instance_valid(n) and not freed_ids.has(n.get_instance_id()):
+			freed_ids[n.get_instance_id()] = true
+			if n.is_in_group("cargo_crates"):
+				n.remove_from_group("cargo_crates")
+			if n.get_parent() != null:
+				n.get_parent().remove_child(n)
+			n.queue_free()
+	_dynamic_task_nodes.clear()
+	fuse_boxes.clear()
+	active_obstacles.clear()
+	_light_breakers.clear()
+	_uv_mark_positions.clear()
+	_breaker_mmi = null
 
 	var pre_wb: Dictionary = {}
 	for c_old: Node in get_children():
@@ -176,10 +220,11 @@ func reset_shift_dynamic_props(new_shift_level: int, new_layout: Dictionary) -> 
 	_build_decay_decor()
 	_build_crates()
 	_build_v50_dynamic_tasks_and_breakers()
+	_build_floor_hazards()
 	_build_sentinel_drones()
 
 	for c_new: Node in get_children():
-		if not pre_wb.has(c_new.get_instance_id()):
+		if not pre_wb.has(c_new.get_instance_id()) and not _is_static_preserved_node(c_new):
 			_dynamic_reset_nodes.append(c_new)
 	for cn_new: Node in nav_region.get_children():
 		if not pre_nav.has(cn_new.get_instance_id()):
@@ -1100,6 +1145,8 @@ func _build_v50_dynamic_tasks_and_breakers() -> void:
 		var mmi_ped: MultiMeshInstance3D = _create_multimesh("MultiMesh_TaskPedestals", ped_box, extra_pedestals)
 		mmi_ped.visibility_range_end = 36.0
 		mmi_ped.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for pi: int in range(extra_pedestals.size()):
+			_add_collider_only(self, "TaskPedestalCol_%d" % pi, extra_pedestals[pi].origin, Vector3(0.95, 0.625, 0.90), 1)
 
 	# 3 permanent reusable CryoAirVentValve cooling stations (NOT quests!)
 	var cryo_defs: Array = _shift_layout.get("cryo_stations", []) as Array
@@ -1201,7 +1248,7 @@ func _push_dynamic_uv_marks() -> void:
 			uvn.call("add_dynamic_uv_marks", _uv_mark_positions)
 
 
-func _build_v25_systems() -> void:
+func _build_floor_hazards() -> void:
 	# 1. Noisy floor hazards (0 S01-02, 2 S03-04, 4 S05-06, 6 S07-08, 8 S09-10+)
 	var s: int = GameManager.shift_level
 	var hazard_count: int = 0
@@ -1231,6 +1278,10 @@ func _build_v25_systems() -> void:
 		var mmi_hz: MultiMeshInstance3D = _create_multimesh("MultiMesh_FloorHazards", MeshFactory.get_floor_hazard_debris_mesh(), hxforms)
 		mmi_hz.visibility_range_end = 34.0
 		mmi_hz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _build_v25_systems() -> void:
+	_build_floor_hazards()
 
 	# 2. FireShutter doors (STRICTLY OUTSIDE nav_region so NavMesh stays intact!)
 	var fs_w: FireShutter = FireShutter.new()
@@ -1309,9 +1360,11 @@ func open_security_shutter() -> void:
 		return
 	_shutter_open = true
 	AudioManager.play_sfx_3d("shutter_open", Vector3(10.0, 1.5, 8.1), 24.0, 1.0, 1.0)
-	var tw: Tween = create_tween()
-	tw.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(security_shutter, "position:y", 2.85, 0.85)
+	if _shutter_tween != null and _shutter_tween.is_valid():
+		_shutter_tween.kill()
+	_shutter_tween = create_tween()
+	_shutter_tween.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_shutter_tween.tween_property(security_shutter, "position:y", 2.85, 0.85)
 
 
 func _build_zone_labels() -> void:
@@ -1494,6 +1547,7 @@ func _build_crawlways() -> void:
 		xforms.append(Transform3D(Basis(Vector3.UP, ry), pos))
 
 		var grate: CrawlwayGrate = CrawlwayGrate.new()
+		grate.name = "CrawlwayGrate_%s" % str(cd["id"])
 		grate.crawlway_id = str(cd["id"])
 		grate.position = pos
 		grate.rotation = Vector3(0.0, ry, 0.0)

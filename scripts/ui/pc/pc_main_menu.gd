@@ -35,8 +35,19 @@ func _ready() -> void:
 	GameManager.set_cursor_captured_safe(false)
 	AudioManager.start_ambient()
 	_build_ui()
-	LocalizationManager.language_changed.connect(func(_l: String) -> void: refresh_texts())
+	LocalizationManager.language_changed.connect(_on_language_changed)
 	GameManager.mutators_changed.connect(refresh_texts)
+	refresh_texts()
+
+
+func _exit_tree() -> void:
+	if LocalizationManager != null and LocalizationManager.language_changed.is_connected(_on_language_changed):
+		LocalizationManager.language_changed.disconnect(_on_language_changed)
+	if GameManager != null and GameManager.mutators_changed.is_connected(refresh_texts):
+		GameManager.mutators_changed.disconnect(refresh_texts)
+
+
+func _on_language_changed(_l: String) -> void:
 	refresh_texts()
 
 

@@ -20,13 +20,26 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	_build_ui()
-	GameManager.shift_ended.connect(func(victory: bool, stats: Dictionary) -> void:
-		_last_victory = victory
-		_last_stats = stats.duplicate()
-		visible = true
-		refresh_texts()
-	)
-	LocalizationManager.language_changed.connect(func(_l: String) -> void: refresh_texts())
+	GameManager.shift_ended.connect(_on_shift_ended)
+	LocalizationManager.language_changed.connect(_on_language_changed)
+	refresh_texts()
+
+
+func _exit_tree() -> void:
+	if GameManager != null and GameManager.shift_ended.is_connected(_on_shift_ended):
+		GameManager.shift_ended.disconnect(_on_shift_ended)
+	if LocalizationManager != null and LocalizationManager.language_changed.is_connected(_on_language_changed):
+		LocalizationManager.language_changed.disconnect(_on_language_changed)
+
+
+func _on_shift_ended(victory: bool, stats: Dictionary) -> void:
+	_last_victory = victory
+	_last_stats = stats.duplicate()
+	visible = true
+	refresh_texts()
+
+
+func _on_language_changed(_l: String) -> void:
 	refresh_texts()
 
 
@@ -124,7 +137,11 @@ func _build_ui() -> void:
 	_menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_menu_btn.pressed.connect(func() -> void:
 		visible = false
-		get_tree().paused = false
+		if AudioManager != null and AudioManager.has_method("stop_all_managed_sfx"):
+			AudioManager.call("stop_all_managed_sfx")
+		if get_tree() != null:
+			get_tree().call_group("game_controller", "close_all_modals_and_stop_audio")
+			get_tree().paused = false
 		NetworkManager.disconnect_session()
 		GameManager.set_state(GameManager.GameState.MENU)
 		SceneTransitionManager.transition_to("main_menu")

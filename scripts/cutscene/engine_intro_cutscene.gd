@@ -83,7 +83,7 @@ func _ready() -> void:
 
 	# 1-frame prewarm under black FadeRect so ReflectionProbe & shaders compile with 0 first-frame stutter
 	await get_tree().process_frame
-	if not is_inside_tree() or _is_finishing:
+	if not is_instance_valid(self) or not is_inside_tree() or _is_finishing:
 		return
 
 	_initialized = true
@@ -314,21 +314,39 @@ func _build_opening_animation() -> void:
 
 
 func _wire_signals() -> void:
-	LocalizationManager.language_changed.connect(func(_loc: String) -> void: _refresh_texts())
+	LocalizationManager.language_changed.connect(_on_language_changed)
 	GameManager.app_focus_lost.connect(_on_app_focus_lost)
-	GameManager.mobile_ui_mode_changed.connect(func(enabled: bool) -> void:
-		skip_hint_label.visible = not enabled
-		skip_mobile_btn.visible = enabled
-	)
+	GameManager.mobile_ui_mode_changed.connect(_on_mobile_ui_mode_changed)
 	skip_mobile_btn.button_down.connect(func() -> void: _mobile_skip_held = true)
 	skip_mobile_btn.button_up.connect(func() -> void: _mobile_skip_held = false)
+
+
+func _exit_tree() -> void:
+	if LocalizationManager != null and LocalizationManager.language_changed.is_connected(_on_language_changed):
+		LocalizationManager.language_changed.disconnect(_on_language_changed)
+	if GameManager != null:
+		if GameManager.app_focus_lost.is_connected(_on_app_focus_lost):
+			GameManager.app_focus_lost.disconnect(_on_app_focus_lost)
+		if GameManager.mobile_ui_mode_changed.is_connected(_on_mobile_ui_mode_changed):
+			GameManager.mobile_ui_mode_changed.disconnect(_on_mobile_ui_mode_changed)
+
+
+func _on_language_changed(_loc: String) -> void:
+	_refresh_texts()
+
+
+func _on_mobile_ui_mode_changed(enabled: bool) -> void:
+	if skip_hint_label != null:
+		skip_hint_label.visible = not enabled
+	if skip_mobile_btn != null:
+		skip_mobile_btn.visible = enabled
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if not _is_finishing:
 			_finish_to_main_menu()
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		if _is_paused_by_os and not _is_finishing and _initialized:
 			_is_paused_by_os = false
 			anim_player.play()
@@ -388,22 +406,23 @@ func seek_cutscene(t: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if not _initialized or _is_finishing or _is_paused_by_os:
 		return
 
 	# Hold-to-skip (0.60 s)
 	if _is_skip_held():
-		_skip_hold_time = minf(SKIP_HOLD_DURATION, _skip_hold_time + delta)
+		_skip_hold_time = minf(SKIP_HOLD_DURATION, _skip_hold_time + dt)
 		skip_bar.value = _skip_hold_time / SKIP_HOLD_DURATION
 		if _skip_hold_time >= SKIP_HOLD_DURATION:
 			_finish_to_main_menu()
 			return
 	elif _skip_hold_time > 0.0:
-		_skip_hold_time = maxf(0.0, _skip_hold_time - delta * 2.5)
+		_skip_hold_time = maxf(0.0, _skip_hold_time - dt * 2.5)
 		skip_bar.value = _skip_hold_time / SKIP_HOLD_DURATION
 
-	_elapsed = minf(DURATION_SEC, _elapsed + delta)
-	_apply_director_state(_elapsed, true, delta)
+	_elapsed = minf(DURATION_SEC, _elapsed + dt)
+	_apply_director_state(_elapsed, true, dt)
 
 	if _elapsed >= DURATION_SEC:
 		_finish_to_main_menu()

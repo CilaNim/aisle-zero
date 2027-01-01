@@ -131,6 +131,9 @@ func _perform_async_swap(target_path: String) -> void:
 					ps = load(target_path) as PackedScene
 					break
 				await tree.process_frame
+				if not is_instance_valid(self) or not is_inside_tree():
+					_is_transitioning = false
+					return
 
 	if ps == null:
 		_is_transitioning = false
@@ -138,31 +141,53 @@ func _perform_async_swap(target_path: String) -> void:
 		return
 
 	await tree.process_frame
-	if _bar != null:
+	if not is_instance_valid(self) or not is_inside_tree():
+		_is_transitioning = false
+		return
+	if _bar != null and is_instance_valid(_bar):
 		_bar.value = 78.0
 
-	var new_scene: Node = ps.instantiate()
 	var old_scene: Node = tree.current_scene
+	if old_scene != null and is_instance_valid(old_scene) and old_scene.has_method("close_all_modals_and_stop_audio"):
+		old_scene.call("close_all_modals_and_stop_audio")
+	if target_path.contains("main_menu"):
+		if AudioManager != null and AudioManager.has_method("stop_all_managed_sfx"):
+			AudioManager.call("stop_all_managed_sfx")
+		tree.paused = false
+
+	var new_scene: Node = ps.instantiate()
 	tree.root.add_child(new_scene)
 	tree.current_scene = new_scene
-	if old_scene != null and old_scene != new_scene:
+	if old_scene != null and is_instance_valid(old_scene) and old_scene != new_scene:
 		old_scene.queue_free()
 
-	if _bar != null:
+	if _bar != null and is_instance_valid(_bar):
 		_bar.value = 92.0
 	await tree.process_frame
-	if is_instance_valid(new_scene) and new_scene.has_method("prepare_async_time_sliced"):
+	if not is_instance_valid(self) or not is_inside_tree():
+		_is_transitioning = false
+		return
+	if new_scene != null and is_instance_valid(new_scene) and new_scene.has_method("prepare_async_time_sliced"):
 		await new_scene.call("prepare_async_time_sliced")
+		if not is_instance_valid(self) or not is_inside_tree():
+			_is_transitioning = false
+			return
 
-	if _bar != null:
+	if _bar != null and is_instance_valid(_bar):
 		_bar.value = 100.0
-	if _fade_tween != null and _fade_tween.is_running():
+	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
-	_fade_tween = create_tween()
-	_fade_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_fade_tween.tween_property(_curtain, "modulate:a", 0.0, 0.15)
-	_fade_tween.tween_callback(func() -> void:
+	if _curtain != null and is_instance_valid(_curtain):
+		_fade_tween = create_tween()
+		_fade_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_fade_tween.tween_property(_curtain, "modulate:a", 0.0, 0.15)
+		_fade_tween.tween_callback(func() -> void:
+			if is_instance_valid(self):
+				visible = false
+				_is_transitioning = false
+				transition_finished.emit(target_path)
+		)
+	else:
 		visible = false
 		_is_transitioning = false
 		transition_finished.emit(target_path)
-	)

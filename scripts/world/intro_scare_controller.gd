@@ -39,6 +39,19 @@ func setup(player_node: Node3D, entity_node: Node3D, lighting_node: Node, wareho
 		begin_intro()
 
 
+func restart_intro() -> void:
+	_started = false
+	_phase = Phase.DONE
+	_phase_timer = 0.0
+	_pulse_val = 0.0
+	_strobe_accum = 0.0
+	_flicker_done_1 = false
+	_flicker_done_2 = false
+	_second_heartbeat_done = false
+	_retreat_moved = false
+	begin_intro()
+
+
 func begin_intro() -> void:
 	if _started:
 		return
@@ -62,20 +75,21 @@ func _start_intro() -> void:
 
 
 func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if not _started:
 		return
 	if _phase == Phase.DONE:
 		if _pulse_val > 0.0:
-			_pulse_val = maxf(0.0, _pulse_val - delta * 1.4)
+			_pulse_val = maxf(0.0, _pulse_val - dt * 1.4)
 			danger_pulse_override.emit(_pulse_val)
 		return
 
 	if GameManager.current_state != GameManager.GameState.PLAYING:
 		return
 
-	_phase_timer += delta
+	_phase_timer += dt
 	if _pulse_val > 0.0:
-		_pulse_val = maxf(0.0, _pulse_val - delta * 0.85)
+		_pulse_val = maxf(0.0, _pulse_val - dt * 0.85)
 		danger_pulse_override.emit(_pulse_val)
 
 	match _phase:
@@ -85,7 +99,7 @@ func _process(delta: float) -> void:
 		Phase.BLACKOUT_WAIT_LOOK:
 			_tick_blackout()
 		Phase.WINDOW_SCARE:
-			_tick_window_scare(delta)
+			_tick_window_scare(dt)
 		Phase.RETREAT:
 			_tick_retreat()
 

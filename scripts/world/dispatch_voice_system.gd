@@ -75,8 +75,33 @@ func _ready() -> void:
 			GameManager.app_focus_lost.connect(_on_app_focus_lost)
 
 
+func reset_for_new_shift() -> void:
+	if _vo_player != null and is_instance_valid(_vo_player):
+		_vo_player.stop()
+		_vo_player.stream_paused = false
+	_current_line_id = ""
+	_current_priority = 0
+	_pending_line_id = ""
+	_pending_priority = 0
+	_paused_by_focus_loss = false
+	_shift_end_fired = false
+	_taunt_timer = 38.0
+	_set_ambient_duck(false)
+	dispatch_subtitle_cleared.emit()
+
+
 func _exit_tree() -> void:
 	_set_ambient_duck(false)
+	if TaskManager != null:
+		if TaskManager.task_updated.is_connected(_on_task_updated):
+			TaskManager.task_updated.disconnect(_on_task_updated)
+		if TaskManager.all_tasks_completed.is_connected(_on_all_tasks_completed):
+			TaskManager.all_tasks_completed.disconnect(_on_all_tasks_completed)
+	if GameManager != null:
+		if GameManager.shift_ended.is_connected(_on_shift_ended):
+			GameManager.shift_ended.disconnect(_on_shift_ended)
+		if GameManager.app_focus_lost.is_connected(_on_app_focus_lost):
+			GameManager.app_focus_lost.disconnect(_on_app_focus_lost)
 
 
 func _notification(what: int) -> void:
@@ -87,6 +112,7 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if GameManager == null or GameManager.current_state != GameManager.GameState.PLAYING:
 		return
 	if get_tree() != null and get_tree().paused:
@@ -95,7 +121,7 @@ func _process(delta: float) -> void:
 		return
 	if _shift_end_fired:
 		return
-	_taunt_timer -= delta
+	_taunt_timer -= dt
 	if _taunt_timer > 0.0:
 		return
 	if is_playing_vo() or _is_entity_chasing_close(TAUNT_SUPPRESS_CHASE_DIST):

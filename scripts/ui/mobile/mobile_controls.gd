@@ -57,6 +57,9 @@ var _spectator_active: bool = false
 var _preview_showcase: bool = false
 var _is_crouching_ctx: bool = false
 var _current_prompt: String = ""
+var _has_explicit_action_state: bool = false
+var _can_interact_now: bool = false
+var _action_verb_key: String = ""
 
 
 func _ready() -> void:
@@ -66,16 +69,41 @@ func _ready() -> void:
 	_build_ui()
 	_wire_buttons()
 	GameManager.app_focus_lost.connect(reset_all_touches)
-	GameManager.state_changed.connect(func(ns: GameManager.GameState) -> void:
-		if ns != GameManager.GameState.PLAYING:
-			reset_all_touches()
-		_refresh_visibility()
-	)
+	GameManager.state_changed.connect(_on_state_changed)
 	GameManager.touch_layout_changed.connect(apply_button_sizes)
-	LocalizationManager.language_changed.connect(func(_l: String) -> void: refresh_texts())
+	LocalizationManager.language_changed.connect(_on_language_changed)
 	if get_viewport() != null and not get_viewport().size_changed.is_connected(apply_button_sizes):
 		get_viewport().size_changed.connect(apply_button_sizes)
 	_refresh_visibility()
+	refresh_texts()
+
+
+func _exit_tree() -> void:
+	if GameManager != null:
+		if GameManager.app_focus_lost.is_connected(reset_all_touches):
+			GameManager.app_focus_lost.disconnect(reset_all_touches)
+		if GameManager.state_changed.is_connected(_on_state_changed):
+			GameManager.state_changed.disconnect(_on_state_changed)
+		if GameManager.touch_layout_changed.is_connected(apply_button_sizes):
+			GameManager.touch_layout_changed.disconnect(apply_button_sizes)
+	if LocalizationManager != null and LocalizationManager.language_changed.is_connected(_on_language_changed):
+		LocalizationManager.language_changed.disconnect(_on_language_changed)
+	if get_viewport() != null and get_viewport().size_changed.is_connected(apply_button_sizes):
+		get_viewport().size_changed.disconnect(apply_button_sizes)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		reset_all_touches()
+
+
+func _on_state_changed(ns: GameManager.GameState) -> void:
+	if ns != GameManager.GameState.PLAYING:
+		reset_all_touches()
+	_refresh_visibility()
+
+
+func _on_language_changed(_lang: String) -> void:
 	refresh_texts()
 
 
@@ -264,7 +292,7 @@ func _wire_buttons() -> void:
 			_player.call("set_mobile_hold_breath", false)
 	)
 	action_btn.button_down.connect(func() -> void:
-		if _action_btn_touch_idx != -1 or (Time.get_ticks_msec() - _last_action_touch_ms) < 350:
+		if _action_btn_touch_idx != -1 or (Time.get_ticks_msec() - _last_action_touch_ms) < 400:
 			return
 		hold_interact = true
 		if _player != null:
@@ -274,7 +302,7 @@ func _wire_buttons() -> void:
 				_player.call("set_mobile_hold_interact", true)
 	)
 	action_btn.button_up.connect(func() -> void:
-		if _action_btn_touch_idx != -1 or (Time.get_ticks_msec() - _last_action_touch_ms) < 350:
+		if _action_btn_touch_idx != -1 or (Time.get_ticks_msec() - _last_action_touch_ms) < 400:
 			return
 		hold_interact = false
 		if _player != null and _player.has_method("set_mobile_hold_interact"):
@@ -328,7 +356,8 @@ func refresh_texts() -> void:
 
 
 func _refresh_visibility() -> void:
-	var show_ui: bool = _preview_showcase or (PlatformRouter.is_mobile() and (GameManager.current_state == GameManager.GameState.PLAYING or _spectator_active))
+	var is_mob: bool = PlatformRouter.is_mobile() or GameManager.is_mobile_ui()
+	var show_ui: bool = _preview_showcase or (is_mob and (GameManager.current_state == GameManager.GameState.PLAYING or _spectator_active))
 	visible = show_ui
 	if gameplay_root != null:
 		gameplay_root.visible = show_ui and (not _spectator_active or _preview_showcase)
@@ -496,7 +525,7 @@ func is_touch_owned_by_controls(idx: int) -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if _preview_showcase or not visible or not PlatformRouter.is_mobile():
+	if _preview_showcase or not visible or not (PlatformRouter.is_mobile() or GameManager.is_mobile_ui()):
 		return
 	var vp: Viewport = get_viewport()
 	var joy_hit: Rect2 = get_joystick_preview_rect().grow(JOYSTICK_HIT_PAD)
@@ -638,23 +667,66 @@ func set_preview_showcase(enabled: bool) -> void:
 		peek_left_btn.visible = _is_crouching_ctx
 		peek_right_btn.visible = _is_crouching_ctx
 		breath_btn.visible = false
-		action_btn.visible = _current_prompt != ""
+		if _has_explicit_action_state:
+			action_btn.visible = _can_interact_now and not _spectator_active
+			action_btn.disabled = not _can_interact_now
+		else:
+			action_btn.visible = _current_prompt != ""
 		_refresh_visibility()
+
+
+func set_action_button_state(can_act: bool, verb_key: String) -> void:
+	_has_explicit_action_state = true
+	_can_interact_now = can_act
+	_action_verb_key = verb_key
+	if action_btn != null:
+		var show_btn: bool = can_act and (not _spectator_active)
+		action_btn.visible = show_btn or _preview_showcase
+		action_btn.disabled = (not can_act) and (not _preview_showcase)
+		if verb_key != "":
+			action_btn.text = LocalizationManager.t(verb_key)
 
 
 func set_prompt_text(prompt: String) -> void:
 	_current_prompt = prompt
-	action_btn.visible = (prompt != "" and not _spectator_active)
-	if prompt != "":
-		var low: String = prompt.to_lower()
-		var key: String = "mob_act_use"
-		if "шкаф" in low or "locker" in low or "hide" in low or "спрят" in low: key = "mob_act_hide"
-		elif "скан" in low or "scan" in low: key = "mob_act_scan"
-		elif "руковод" in low or "manual" in low or "read" in low or "log" in low: key = "mob_act_read"
-		elif "подня" in low or "взя" in low or "take" in low or "pick" in low: key = "mob_act_take"
-		elif "держ" in low or "hold" in low or "вентил" in low or "valve" in low or "clamp" in low: key = "mob_act_hold"
-		elif "откр" in low or "open" in low or "закры" in low or "close" in low: key = "mob_act_open"
-		action_btn.text = LocalizationManager.t(key)
+	if _has_explicit_action_state:
+		return
+	if prompt == "" or _spectator_active:
+		action_btn.visible = false
+		return
+	var low: String = prompt.to_lower()
+	if "уже проверен" in low or "already scanned" in low or "сначала проверьте" in low or "scan first" in low or "положите целевой" in low or "target crate" in low or "нужен целевой" in low:
+		action_btn.visible = false
+		action_btn.disabled = true
+		return
+	var key: String = "mob_act_use"
+	if "прервать" in low or "cancel" in low:
+		key = "mob_act_cancel_scan"
+	elif ("забрать" in low or "pick up" in low) and ("скан" in low or "scan" in low or "%" in low):
+		key = "mob_act_cancel_scan"
+	elif "забрать" in low or "pick up" in low:
+		key = "mob_act_pickup"
+	elif "сдать" in low or "deliver" in low or "drop" in low or "chute" in low or "приёмник" in low:
+		key = "mob_act_deliver"
+	elif "подтвер" in low or "провер" in low or "verify" in low or "confirm" in low:
+		key = "mob_act_verify"
+	elif "полож" in low or "place" in low or "помест" in low:
+		key = "mob_act_place_scan"
+	elif "шкаф" in low or "locker" in low or "hide" in low or "спрят" in low:
+		key = "mob_act_hide"
+	elif "руковод" in low or "manual" in low or "read" in low or "log" in low:
+		key = "mob_act_read"
+	elif "подня" in low or "взя" in low or "take" in low or "pick" in low:
+		key = "mob_act_take"
+	elif "держ" in low or "hold" in low or "вентил" in low or "valve" in low or "clamp" in low:
+		key = "mob_act_hold"
+	elif "откр" in low or "open" in low or "закры" in low or "close" in low:
+		key = "mob_act_open"
+	elif "скан" in low or "scan" in low:
+		key = "mob_act_scan"
+	action_btn.visible = true
+	action_btn.disabled = false
+	action_btn.text = LocalizationManager.t(key)
 
 
 func set_hold_progress(progress: float) -> void:

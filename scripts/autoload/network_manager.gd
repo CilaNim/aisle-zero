@@ -100,7 +100,7 @@ func host_relay_lobby(nickname: String = "", relay_url: String = "") -> Error:
 	var url: String = _resolve_relay_url(relay_url)
 	var rpeer: RelayMultiplayerPeer = RelayMultiplayerPeer.new()
 	rpeer.room_created.connect(_on_relay_room_created)
-	rpeer.relay_status_changed.connect(func(st: String) -> void: relay_status_changed.emit(st))
+	rpeer.relay_status_changed.connect(_on_relay_status_changed)
 	rpeer.relay_error.connect(_on_relay_error)
 	rpeer.peer_info_updated.connect(_on_relay_peer_info)
 	rpeer.host_left.connect(_on_server_disconnected)
@@ -139,7 +139,7 @@ func join_relay_lobby(code: String, nickname: String = "", relay_url: String = "
 	var url: String = _resolve_relay_url(relay_url)
 	var rpeer: RelayMultiplayerPeer = RelayMultiplayerPeer.new()
 	rpeer.room_joined.connect(_on_relay_room_joined)
-	rpeer.relay_status_changed.connect(func(st: String) -> void: relay_status_changed.emit(st))
+	rpeer.relay_status_changed.connect(_on_relay_status_changed)
 	rpeer.relay_error.connect(_on_relay_error)
 	rpeer.peer_info_updated.connect(_on_relay_peer_info)
 	rpeer.host_left.connect(_on_server_disconnected)
@@ -161,6 +161,10 @@ func join_relay_lobby(code: String, nickname: String = "", relay_url: String = "
 	print("NETWORK: joining relay room %s via %s as %s (%s)" % [clean_code, url, local_nickname, get_local_platform_tag()])
 	relay_status_changed.emit("CONNECTING")
 	return OK
+
+
+func _on_relay_status_changed(st: String) -> void:
+	relay_status_changed.emit(st)
 
 
 func _on_relay_room_created(code: String, _pid: int) -> void:
@@ -283,6 +287,19 @@ func disconnect_session() -> void:
 	transport_mode = "none"
 	room_code = ""
 	players.clear()
+	if _relay_peer != null:
+		if _relay_peer.room_created.is_connected(_on_relay_room_created):
+			_relay_peer.room_created.disconnect(_on_relay_room_created)
+		if _relay_peer.room_joined.is_connected(_on_relay_room_joined):
+			_relay_peer.room_joined.disconnect(_on_relay_room_joined)
+		if _relay_peer.relay_status_changed.is_connected(_on_relay_status_changed):
+			_relay_peer.relay_status_changed.disconnect(_on_relay_status_changed)
+		if _relay_peer.relay_error.is_connected(_on_relay_error):
+			_relay_peer.relay_error.disconnect(_on_relay_error)
+		if _relay_peer.peer_info_updated.is_connected(_on_relay_peer_info):
+			_relay_peer.peer_info_updated.disconnect(_on_relay_peer_info)
+		if _relay_peer.host_left.is_connected(_on_server_disconnected):
+			_relay_peer.host_left.disconnect(_on_server_disconnected)
 	if _peer != null:
 		_peer.close()
 		_peer = null

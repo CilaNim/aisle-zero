@@ -2,6 +2,7 @@ class_name PlayerController
 extends CharacterBody3D
 
 signal prompt_updated(text: String)
+signal interact_button_state_updated(can_act: bool, verb_key: String)
 signal hold_progress_updated(progress: float)
 signal hud_stats_updated(stamina: float, battery: float, carrying: bool)
 signal dread_vfx_updated(aberration: float, signal_lost: float)
@@ -169,7 +170,7 @@ var _peek_ray_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.n
 var _current_locker: Node = null
 var _locker_base_yaw: float = 0.0
 
-const INTERACT_COOLDOWN: float = 0.28
+const INTERACT_COOLDOWN: float = 0.30
 
 var _active_hold_target: Node = null
 var _was_hold_pressed: bool = false
@@ -203,6 +204,9 @@ var _capture_crunch_played: bool = false
 var _capture_base_head_y: float = STAND_CAM_Y
 
 var _last_prompt: String = ""
+var _last_can_act: bool = false
+var _last_verb_key: String = ""
+var _has_emitted_btn_state: bool = false
 var _last_hold_progress: float = -1.0
 
 var _beam_ray_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
@@ -285,6 +289,8 @@ func _ready() -> void:
 	_prev_pitch = _pitch
 	if carry_point != null:
 		_carry_base_pos = carry_point.position
+	if interact_ray != null:
+		interact_ray.hit_from_inside = true
 	if flashlight_pivot != null:
 		flashlight_pivot.top_level = true
 		flashlight_pivot.global_position = head.global_position
@@ -378,6 +384,16 @@ func is_holding_interaction() -> bool:
 
 func _exit_tree() -> void:
 	_stop_all_player_sfx(true)
+	if _nudge_tween != null and _nudge_tween.is_valid():
+		_nudge_tween.kill()
+		_nudge_tween = null
+	if GameManager != null:
+		if GameManager.state_changed.is_connected(_on_state_changed):
+			GameManager.state_changed.disconnect(_on_state_changed)
+		if GameManager.upgrades_changed.is_connected(_on_upgrades_changed):
+			GameManager.upgrades_changed.disconnect(_on_upgrades_changed)
+		if GameManager.app_focus_lost.is_connected(reset_mobile_inputs):
+			GameManager.app_focus_lost.disconnect(reset_mobile_inputs)
 
 
 func _stop_all_player_sfx(include_kill: bool = false) -> void:
@@ -477,47 +493,48 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if not is_local_player():
-		_update_remote_avatar(delta)
+		_update_remote_avatar(dt)
 		return
 	if not net_is_alive and not _capture_active:
 		return
 	if _fl_toggle_cd > 0.0:
-		_fl_toggle_cd = maxf(0.0, _fl_toggle_cd - delta)
+		_fl_toggle_cd = maxf(0.0, _fl_toggle_cd - dt)
 	if _interact_cooldown > 0.0:
-		_interact_cooldown = maxf(0.0, _interact_cooldown - delta)
+		_interact_cooldown = maxf(0.0, _interact_cooldown - dt)
 	if _eye_contact_cooldown > 0.0:
-		_eye_contact_cooldown = maxf(0.0, _eye_contact_cooldown - delta)
+		_eye_contact_cooldown = maxf(0.0, _eye_contact_cooldown - dt)
 	if _chill_timer > 0.0:
-		_chill_timer = maxf(0.0, _chill_timer - delta)
+		_chill_timer = maxf(0.0, _chill_timer - dt)
 	if _second_beat_timer > 0.0:
-		_second_beat_timer -= delta
+		_second_beat_timer -= dt
 		if _second_beat_timer <= 0.0:
 			AudioManager.play_sfx_2d("heartbeat", -2.5, 1.04)
 
 	var target_sprint_fov: float = 4.5 if (_is_sprinting_now and _current_locker == null and GameManager.current_state == GameManager.GameState.PLAYING) else 0.0
-	_sprint_fov_offset = DeviceParityManager.damp(_sprint_fov_offset, target_sprint_fov, 5.5, delta)
-	_fov_punch = DeviceParityManager.damp(_fov_punch, 0.0, 5.0, delta)
+	_sprint_fov_offset = DeviceParityManager.damp(_sprint_fov_offset, target_sprint_fov, 5.5, dt)
+	_fov_punch = DeviceParityManager.damp(_fov_punch, 0.0, 5.0, dt)
 	camera.fov = float(GameManager.settings.get("fov", 78.0)) + _fov_punch + _sprint_fov_offset
 
 	if _capture_active:
-		_update_capture_sequence(delta)
+		_update_capture_sequence(dt)
 		_emit_dread_vfx()
 		return
 
 	if _jumpscare_active:
-		_update_jumpscare(delta)
+		_update_jumpscare(dt)
 		return
 
-	_dread_aberration = maxf(0.0, _dread_aberration - delta * 1.15)
-	_signal_lost = maxf(0.0, _signal_lost - delta * 2.0)
+	_dread_aberration = maxf(0.0, _dread_aberration - dt * 1.15)
+	_signal_lost = maxf(0.0, _signal_lost - dt * 2.0)
 	_emit_dread_vfx()
 
 	if GameManager.is_mobile_platform() and GameManager.gyro_aim and GameManager.current_state == GameManager.GameState.PLAYING:
 		var gyro: Vector3 = Input.get_gyroscope()
 		if gyro.length_squared() > 0.0025:
-			var g_yaw: float = gyro.y * delta * 0.55
-			var g_pitch: float = gyro.x * delta * 0.45
+			var g_yaw: float = gyro.y * dt * 0.55
+			var g_pitch: float = gyro.x * dt * 0.45
 			if _current_locker != null:
 				var rel_y: float = wrapf(rotation.y + g_yaw - _locker_base_yaw, -PI, PI)
 				rotation.y = _locker_base_yaw + clampf(rel_y, deg_to_rad(-35.0), deg_to_rad(35.0))
@@ -526,19 +543,20 @@ func _process(delta: float) -> void:
 			_pitch = clampf(_pitch + g_pitch, deg_to_rad(-72.0), deg_to_rad(72.0))
 			head.rotation.x = _pitch
 
-	_update_locomotion_camera(delta)
-	_update_trauma_shake(delta)
-	_update_flashlight(delta)
-	_update_breath_hold(delta)
-	_update_carry_spring(delta)
-	_update_stealth_visibility(delta)
+	_update_locomotion_camera(dt)
+	_update_trauma_shake(dt)
+	_update_flashlight(dt)
+	_update_breath_hold(dt)
+	_update_carry_spring(dt)
+	_update_stealth_visibility(dt)
 
 	if GameManager.current_state == GameManager.GameState.PLAYING:
-		_update_interaction_prompt(delta)
+		_update_interaction_prompt(dt)
 		if is_flashlight_on():
-			GameManager.add_flashlight_time(delta)
+			GameManager.add_flashlight_time(dt)
 	else:
 		_emit_prompt("")
+		_emit_interact_button_state(false, "")
 		_emit_hold_progress(-1.0)
 
 	var inspecting: bool = _current_locker != null and bool(_current_locker.get("is_being_inspected"))
@@ -590,6 +608,7 @@ func _update_remote_avatar(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	delta = minf(delta, 0.05)
 	if not is_local_player() or not net_is_alive:
 		return
 	if _jumpscare_active or GameManager.current_state != GameManager.GameState.PLAYING:
@@ -1298,20 +1317,35 @@ func _get_looked_interactable() -> Node:
 			var resolved: Node = _resolve_interactable_node(col as Node)
 			if resolved != null:
 				return resolved
-	# Magnetic aim assist on mobile (single reusable sphere query, 0 allocations)
-	if GameManager.is_mobile_ui() and camera != null and get_world_3d() != null and get_world_3d().direct_space_state != null:
+	# Magnetic aim assist on mobile (single reusable sphere query, picks closest valid interactable)
+	if (PlatformRouter.is_mobile() or GameManager.is_mobile_ui()) and camera != null and get_world_3d() != null and get_world_3d().direct_space_state != null:
 		var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 		var orig: Vector3 = camera.global_position
 		var fwd: Vector3 = -camera.global_transform.basis.z.normalized()
+		var best_node: Node = null
+		var best_score: float = INF
+		var best_can_act: bool = false
 		for dist_t: float in [1.4, 2.3]:
-			_magnet_shape_query.transform = Transform3D(Basis.IDENTITY, orig + fwd * dist_t)
-			var hits: Array[Dictionary] = space.intersect_shape(_magnet_shape_query, 1)
-			if not hits.is_empty():
-				var hcol: Object = hits[0].get("collider")
-				if hcol is Node:
-					var resolved_m: Node = _resolve_interactable_node(hcol as Node)
-					if resolved_m != null:
-						return resolved_m
+			var q_pos: Vector3 = orig + fwd * dist_t
+			_magnet_shape_query.transform = Transform3D(Basis.IDENTITY, q_pos)
+			var hits: Array[Dictionary] = space.intersect_shape(_magnet_shape_query, 4)
+			for hit: Dictionary in hits:
+				var hcol: Object = hit.get("collider")
+				if not (hcol is Node):
+					continue
+				var resolved_m: Node = _resolve_interactable_node(hcol as Node)
+				if resolved_m == null or not is_instance_valid(resolved_m):
+					continue
+				var can_m: bool = resolved_m.has_method("can_interact") and bool(resolved_m.call("can_interact", self))
+				var d2: float = orig.distance_squared_to((resolved_m as Node3D).global_position) if resolved_m is Node3D else dist_t * dist_t
+				if (can_m and not best_can_act) or (can_m == best_can_act and d2 < best_score):
+					best_can_act = can_m
+					best_score = d2
+					best_node = resolved_m
+			if best_node != null and best_can_act:
+				return best_node
+		if best_node != null:
+			return best_node
 	return null
 
 
@@ -1346,17 +1380,21 @@ func apply_mobile_look_delta(delta_px: Vector2) -> void:
 	head.rotation.x = _pitch
 
 
+func try_interact() -> bool:
+	return try_interact_now()
+
+
 func try_interact_now() -> bool:
 	if GameManager.current_state != GameManager.GameState.PLAYING or not net_is_alive:
 		return false
 	if _interact_cooldown > 0.0:
 		return false
 	_interact_cooldown = INTERACT_COOLDOWN
-	if _current_locker != null:
+	if _current_locker != null and is_instance_valid(_current_locker):
 		_current_locker.call("interact", self)
 		return true
 	var target: Node = _get_looked_interactable()
-	if target != null and target.has_method("can_interact") and bool(target.call("can_interact", self)):
+	if target != null and is_instance_valid(target) and target.has_method("can_interact") and bool(target.call("can_interact", self)):
 		target.call("interact", self)
 		return true
 	return false
@@ -1427,19 +1465,73 @@ func reset_mobile_inputs() -> void:
 		_emit_hold_progress(-1.0)
 
 
+func _resolve_interact_verb(target: Node, can_act: bool, prompt_text: String = "") -> String:
+	if target == null or not is_instance_valid(target):
+		return ""
+	if target is ScanningDesk:
+		var ds: int = int(target.get("desk_state"))
+		match ds:
+			0:
+				if _carried_canister != null:
+					return "mob_act_deliver"
+				if _carried_crate != null and _carried_crate.task_id != "" and not _carried_crate.is_scanned:
+					return "mob_act_place_scan"
+				return ""
+			1:
+				return "mob_act_cancel_scan" if can_act else ""
+			2:
+				return "mob_act_verify" if can_act else ""
+			3:
+				return "mob_act_pickup" if can_act else ""
+		return ""
+	if target is CargoCrate:
+		var cc: CargoCrate = target as CargoCrate
+		if cc.state == CargoCrate.CrateState.MOUNTED_ON_SCANNER and cc.mounted_desk != null and is_instance_valid(cc.mounted_desk):
+			return _resolve_interact_verb(cc.mounted_desk, can_act, prompt_text)
+		if not can_act:
+			return ""
+		return "mob_act_pickup" if cc.is_scanned else "mob_act_take"
+	if target is CargoReceiver:
+		return "mob_act_deliver" if can_act else ""
+	if not can_act:
+		return ""
+	var low: String = prompt_text.to_lower()
+	if "шкаф" in low or "locker" in low or "hide" in low or "спрят" in low:
+		return "mob_act_hide"
+	if "руковод" in low or "manual" in low or "read" in low or "log" in low or "журнал" in low:
+		return "mob_act_read"
+	if "держ" in low or "hold" in low or "вентил" in low or "valve" in low or "clamp" in low or "генератор" in low:
+		return "mob_act_hold"
+	if "откр" in low or "open" in low or "закры" in low or "close" in low:
+		return "mob_act_open"
+	if "подня" in low or "взя" in low or "take" in low or "pick" in low:
+		return "mob_act_take"
+	if "сдать" in low or "deliver" in low:
+		return "mob_act_deliver"
+	return "mob_act_use"
+
+
 func _update_interaction_prompt(delta: float) -> void:
 	if _current_locker != null:
 		_emit_prompt(LocalizationManager.t("prompt_locker_exit"))
+		_emit_interact_button_state(true, "mob_act_open")
 		_emit_hold_progress(-1.0)
 		return
 
 	var target: Node = _get_looked_interactable()
 	var hold_pressed: bool = Input.is_action_pressed("interact") or Input.is_action_pressed("scan_action") or mobile_hold_interact
 
-	if target != null:
+	if target != null and is_instance_valid(target):
 		var text: String = str(target.call("get_prompt_text", self))
 		_emit_prompt(text)
 		var can_hold: bool = target.has_method("can_interact") and bool(target.call("can_interact", self))
+		var can_act_btn: bool = can_hold
+		if target is ScanningDesk and int(target.get("desk_state")) == 0 and _carried_crate != null and _carried_crate.is_scanned:
+			can_act_btn = false
+		var verb_key: String = _resolve_interact_verb(target, can_act_btn, text)
+		if verb_key == "":
+			can_act_btn = false
+		_emit_interact_button_state(can_act_btn, verb_key)
 		# Scanning desk accepts LMB, E, or mobile hold button; other holdables accept E or mobile hold button
 		var wants_hold: bool = Input.is_action_pressed("interact") or mobile_hold_interact or (target is ScanningDesk and Input.is_action_pressed("scan_action"))
 		if can_hold and wants_hold:
@@ -1448,14 +1540,15 @@ func _update_interaction_prompt(delta: float) -> void:
 			_emit_hold_progress(prog)
 		else:
 			if _active_hold_target != null:
-				if _active_hold_target.has_method("interact_release"):
+				if is_instance_valid(_active_hold_target) and _active_hold_target.has_method("interact_release"):
 					_active_hold_target.call("interact_release", self)
 				_active_hold_target = null
 			_emit_hold_progress(-1.0)
 	else:
 		_emit_prompt("")
+		_emit_interact_button_state(false, "")
 		if _active_hold_target != null:
-			if _active_hold_target.has_method("interact_release"):
+			if is_instance_valid(_active_hold_target) and _active_hold_target.has_method("interact_release"):
 				_active_hold_target.call("interact_release", self)
 			_active_hold_target = null
 		_emit_hold_progress(-1.0)
@@ -1467,6 +1560,14 @@ func _emit_prompt(text: String) -> void:
 	if text != _last_prompt:
 		_last_prompt = text
 		prompt_updated.emit(text)
+
+
+func _emit_interact_button_state(can_act: bool, verb_key: String) -> void:
+	if not _has_emitted_btn_state or can_act != _last_can_act or verb_key != _last_verb_key:
+		_has_emitted_btn_state = true
+		_last_can_act = can_act
+		_last_verb_key = verb_key
+		interact_button_state_updated.emit(can_act, verb_key)
 
 
 func _emit_hold_progress(prog: float) -> void:
@@ -1665,7 +1766,10 @@ func _drop_crate_gentle() -> void:
 	_carried_crate = null
 	var drop_pos: Vector3 = global_position + (-transform.basis.z * 0.95) + Vector3(0.0, 0.35, 0.0)
 	drop_pos.y = maxf(drop_pos.y, 0.35)
-	crate.drop_gentle(drop_pos)
+	if NetworkManager != null and NetworkManager.is_online() and NetworkManager.is_authority():
+		crate._rpc_sync_drop.rpc(drop_pos)
+	else:
+		crate.drop_gentle(drop_pos)
 
 
 func _throw_crate() -> void:
@@ -1778,6 +1882,8 @@ func start_capture_sequence(entity_node: Node3D) -> void:
 	_capture_base_head_y = head.position.y
 	_jumpscare_base_cam_pos = camera.position
 	if get_tree() != null:
+		if not get_tree().get_nodes_in_group("game_controller").is_empty():
+			get_tree().call_group("game_controller", "close_scan_minigame", null)
 		get_tree().call_group("scan_math_minigame_ui", "force_close_on_death")
 	if _current_locker != null:
 		_current_locker = null

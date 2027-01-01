@@ -2,6 +2,8 @@ class_name MobileScanMathUI
 extends Control
 
 signal math_solved(desk: Node, crate: Node)
+signal minigame_completed(desk: Node)
+signal minigame_cancelled(desk: Node)
 signal cheat_detected(reason: String)
 
 const TOTAL_LEVELS: int = 5
@@ -28,12 +30,25 @@ func _ready() -> void:
 	visible = false
 	_rng.randomize()
 	_build_ui()
-	LocalizationManager.language_changed.connect(func(_l: String) -> void: refresh_texts())
-	GameManager.state_changed.connect(func(ns: GameManager.GameState) -> void:
-		if ns == GameManager.GameState.JUMPSCARE or ns == GameManager.GameState.GAME_OVER or ns == GameManager.GameState.VICTORY or ns == GameManager.GameState.MENU:
-			force_close_on_death()
-	)
+	LocalizationManager.language_changed.connect(_on_language_changed)
+	GameManager.state_changed.connect(_on_game_state_changed)
 	refresh_texts()
+
+
+func _exit_tree() -> void:
+	if LocalizationManager != null and LocalizationManager.language_changed.is_connected(_on_language_changed):
+		LocalizationManager.language_changed.disconnect(_on_language_changed)
+	if GameManager != null and GameManager.state_changed.is_connected(_on_game_state_changed):
+		GameManager.state_changed.disconnect(_on_game_state_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	refresh_texts()
+
+
+func _on_game_state_changed(ns: GameManager.GameState) -> void:
+	if ns == GameManager.GameState.JUMPSCARE or ns == GameManager.GameState.GAME_OVER or ns == GameManager.GameState.VICTORY or ns == GameManager.GameState.MENU:
+		force_close_on_death()
 
 
 func _style(bg: Color, br: Color, lw: int = 2) -> StyleBoxFlat:
@@ -135,11 +150,17 @@ func refresh_texts() -> void:
 		_input_lbl.text = "> " + (_typed if _typed != "" else "_")
 
 
-func open_for_desk(desk: ScanningDesk, crate: CargoCrate) -> void:
-	if desk == null or crate == null:
+func open_for_desk(desk: Node, crate: Node = null) -> void:
+	var sd: ScanningDesk = desk as ScanningDesk
+	if sd == null:
 		return
-	_active_desk = desk
-	_active_crate = crate
+	var cc: CargoCrate = (crate if crate != null else sd.mounted_crate) as CargoCrate
+	if cc == null:
+		return
+	if visible and _active_desk == sd:
+		return
+	_active_desk = sd
+	_active_crate = cc
 	_current_level = 1
 	_typed = ""
 	_calc_check_done = false
@@ -150,18 +171,28 @@ func open_for_desk(desk: ScanningDesk, crate: CargoCrate) -> void:
 	GameManager.set_state(GameManager.GameState.MINIGAME)
 
 
-func close_minigame() -> void:
+func close_safely(emit_cancel: bool = false) -> void:
+	var d: ScanningDesk = _active_desk
+	var was_visible: bool = visible
 	visible = false
 	_active_desk = null
 	_active_crate = null
 	_typed = ""
 	if GameManager.current_state == GameManager.GameState.MINIGAME:
 		GameManager.set_state(GameManager.GameState.PLAYING)
+	if emit_cancel and was_visible and d != null and is_instance_valid(d):
+		if d.has_method("on_minigame_cancelled"):
+			d.call("on_minigame_cancelled")
+		minigame_cancelled.emit(d)
 
 
-func close_minigame_for_desk(desk: ScanningDesk) -> void:
-	if visible and _active_desk == desk:
-		close_minigame()
+func close_minigame() -> void:
+	close_safely(true)
+
+
+func close_minigame_for_desk(desk: Node) -> void:
+	if visible and (desk == null or _active_desk == desk):
+		close_safely(false)
 
 
 func force_close_on_death() -> void:
@@ -227,9 +258,10 @@ func submit_answer_value(val: int) -> bool:
 		if _current_level >= TOTAL_LEVELS:
 			var d: ScanningDesk = _active_desk
 			var c: CargoCrate = _active_crate
-			close_minigame()
-			if d != null:
+			close_safely(false)
+			if d != null and is_instance_valid(d):
 				d.on_math_solved()
+			minigame_completed.emit(d)
 			math_solved.emit(d, c)
 			return true
 		_current_level += 1

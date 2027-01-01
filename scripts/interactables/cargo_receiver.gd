@@ -1,6 +1,8 @@
 class_name CargoReceiver
 extends InteractableBase
 
+signal crate_delivered(crate: CargoCrate, task_id: String)
+
 var _delivered_count: int = 0
 var _led_light: OmniLight3D = null
 var _flash_timer: float = 0.0
@@ -11,6 +13,17 @@ var _deposit_sfx_handle: int = -1
 func _ready() -> void:
 	add_to_group("cargo_receiver")
 	_build_visuals()
+
+
+func reset_receiver_state() -> void:
+	if _deposit_sfx_handle != -1:
+		AudioManager.stop_managed_sfx(_deposit_sfx_handle, 0.0)
+		_deposit_sfx_handle = -1
+	_flash_timer = 0.0
+	_deposit_lock_timer = 0.0
+	_delivered_count = 0
+	if _led_light != null and is_instance_valid(_led_light):
+		_led_light.light_energy = 0.75
 
 
 func _exit_tree() -> void:
@@ -74,10 +87,11 @@ func _build_visuals() -> void:
 
 
 func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
 	if _deposit_lock_timer > 0.0:
-		_deposit_lock_timer = maxf(0.0, _deposit_lock_timer - delta)
+		_deposit_lock_timer = maxf(0.0, _deposit_lock_timer - dt)
 	if _flash_timer > 0.0:
-		_flash_timer -= delta
+		_flash_timer -= dt
 		if _led_light != null:
 			_led_light.light_energy = 2.8 if _flash_timer > 0.0 else 0.75
 
@@ -170,6 +184,7 @@ func _apply_deliver_crate_local(crate: CargoCrate, player: Node = null) -> void:
 	_play_accept_fx()
 	if crate.task_id != "":
 		TaskManager.complete_task(crate.task_id)
+	crate_delivered.emit(crate, crate.task_id)
 
 
 @rpc("any_peer", "reliable")

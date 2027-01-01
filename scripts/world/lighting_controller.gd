@@ -45,6 +45,11 @@ func _ready() -> void:
 	_apply_breaker_state(TaskManager.is_task_completed("fuse_1"))
 
 
+func _exit_tree() -> void:
+	if TaskManager != null and TaskManager.task_updated.is_connected(_on_task_updated):
+		TaskManager.task_updated.disconnect(_on_task_updated)
+
+
 func _process(delta: float) -> void:
 	if _crackle_cooldown > 0.0:
 		_crackle_cooldown -= delta

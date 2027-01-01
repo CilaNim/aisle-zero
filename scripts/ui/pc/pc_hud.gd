@@ -55,18 +55,55 @@ func _ready() -> void:
 	add_to_group("hud_ui")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui()
-	TaskManager.task_updated.connect(func(_id: String, _ok: bool) -> void: _refresh_clipboard())
+	TaskManager.task_updated.connect(_on_task_updated)
 	TaskManager.all_tasks_completed.connect(_refresh_clipboard)
 	if TaskManager.has_signal("tasks_reconfigured"):
 		TaskManager.connect("tasks_reconfigured", _refresh_clipboard)
-	GameManager.state_changed.connect(func(st: GameManager.GameState) -> void:
-		visible = (st != GameManager.GameState.JUMPSCARE)
-	)
-	LocalizationManager.language_changed.connect(func(_l: String) -> void: refresh_texts())
-	NetworkManager.lobby_updated.connect(func(_p: Dictionary) -> void: _refresh_squad())
-	NetworkManager.player_status_changed.connect(func(_id: int, _al: bool) -> void: _refresh_squad())
+	GameManager.state_changed.connect(_on_game_state_changed)
+	LocalizationManager.language_changed.connect(_on_language_changed)
+	NetworkManager.lobby_updated.connect(_on_lobby_updated)
+	NetworkManager.player_status_changed.connect(_on_player_status_changed)
 	refresh_texts()
 	refresh_fps_visibility()
+
+
+func _exit_tree() -> void:
+	if TaskManager != null:
+		if TaskManager.task_updated.is_connected(_on_task_updated):
+			TaskManager.task_updated.disconnect(_on_task_updated)
+		if TaskManager.all_tasks_completed.is_connected(_refresh_clipboard):
+			TaskManager.all_tasks_completed.disconnect(_refresh_clipboard)
+		if TaskManager.has_signal("tasks_reconfigured") and TaskManager.is_connected("tasks_reconfigured", _refresh_clipboard):
+			TaskManager.disconnect("tasks_reconfigured", _refresh_clipboard)
+	if GameManager != null and GameManager.state_changed.is_connected(_on_game_state_changed):
+		GameManager.state_changed.disconnect(_on_game_state_changed)
+	if LocalizationManager != null and LocalizationManager.language_changed.is_connected(_on_language_changed):
+		LocalizationManager.language_changed.disconnect(_on_language_changed)
+	if NetworkManager != null:
+		if NetworkManager.lobby_updated.is_connected(_on_lobby_updated):
+			NetworkManager.lobby_updated.disconnect(_on_lobby_updated)
+		if NetworkManager.player_status_changed.is_connected(_on_player_status_changed):
+			NetworkManager.player_status_changed.disconnect(_on_player_status_changed)
+
+
+func _on_task_updated(_id: String, _ok: bool) -> void:
+	_refresh_clipboard()
+
+
+func _on_game_state_changed(st: GameManager.GameState) -> void:
+	visible = (st != GameManager.GameState.JUMPSCARE)
+
+
+func _on_language_changed(_l: String) -> void:
+	refresh_texts()
+
+
+func _on_lobby_updated(_p: Dictionary) -> void:
+	_refresh_squad()
+
+
+func _on_player_status_changed(_id: int, _al: bool) -> void:
+	_refresh_squad()
 
 
 func _sb(bg: Color, br: Color, lw: int = 1) -> StyleBoxFlat:

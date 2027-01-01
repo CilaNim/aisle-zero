@@ -20,7 +20,16 @@ func _ready() -> void:
 	add_to_group("pause_menu_ui")
 	visible = false
 	_build_ui()
-	LocalizationManager.language_changed.connect(func(_l: String) -> void: refresh_texts())
+	LocalizationManager.language_changed.connect(_on_language_changed)
+	refresh_texts()
+
+
+func _exit_tree() -> void:
+	if LocalizationManager != null and LocalizationManager.language_changed.is_connected(_on_language_changed):
+		LocalizationManager.language_changed.disconnect(_on_language_changed)
+
+
+func _on_language_changed(_l: String) -> void:
 	refresh_texts()
 
 
@@ -88,7 +97,11 @@ func _build_ui() -> void:
 	_menu_btn = _btn("", false, 48.0)
 	_menu_btn.pressed.connect(func() -> void:
 		visible = false
-		get_tree().paused = false
+		if AudioManager != null and AudioManager.has_method("stop_all_managed_sfx"):
+			AudioManager.call("stop_all_managed_sfx")
+		if get_tree() != null:
+			get_tree().call_group("game_controller", "close_all_modals_and_stop_audio")
+			get_tree().paused = false
 		NetworkManager.disconnect_session()
 		GameManager.set_state(GameManager.GameState.MENU)
 		SceneTransitionManager.transition_to("main_menu")
